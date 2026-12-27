@@ -24,7 +24,7 @@ mod naka {
     use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::Shell::ShellExecuteW;
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, SW_RESTORE, SW_SHOWNORMAL};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL};
     use wry::{MemoryUsageLevel, WebViewBuilderExtWindows, WebViewExtWindows};
 
     pub fn deta() -> PathBuf {
@@ -39,26 +39,24 @@ mod naka {
     /// matsu = 前のアプリが終わるのを待ってから開く
     pub fn mou_hiraiteru(kurasu: &str, matsu: bool) -> bool {
         let na = HSTRING::from(kurasu);
-        unsafe {
-            for _ in 0..if matsu { 60 } else { 1 } {
+        for _ in 0..60 {
+            unsafe {
                 // 取れた物は閉じない。プロセスが終わるまで持っておくと、2 つ目が見つけられる
                 let Ok(m) = CreateMutexW(None, false, PCWSTR(na.as_ptr())) else { return false };
                 if GetLastError() != ERROR_ALREADY_EXISTS {
                     return false;
                 }
                 let _ = CloseHandle(m);
-                sleep(Duration::from_millis(if matsu { 250 } else { 0 }));
-            }
-            for _ in 0..50 {
-                if let Ok(h) = FindWindowW(PCWSTR(na.as_ptr()), None) {
-                    if IsIconic(h).as_bool() {
-                        let _ = ShowWindow(h, SW_RESTORE);
-                    }
+                if let (false, Ok(h)) = (matsu, FindWindowW(PCWSTR(na.as_ptr()), None)) {
+                    let _ = ShowWindow(h, if IsIconic(h).as_bool() { SW_RESTORE } else { SW_SHOW });
                     let _ = SetForegroundWindow(h);
-                    break;
+                    sleep(Duration::from_millis(600));
+                    if FindWindowW(PCWSTR(na.as_ptr()), None).is_ok() {
+                        return true;
+                    } // 閉じている途中だった。終わるのを待って、自分で開く
                 }
-                sleep(Duration::from_millis(100)); // 1 つ目が、まだウィンドウを作っている
             }
+            sleep(Duration::from_millis(250)); // 1 つ目が、まだウィンドウを作っているか、終わる途中
         }
         true
     }

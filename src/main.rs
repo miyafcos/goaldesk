@@ -10,12 +10,13 @@ mod mado;
 mod os;
 mod saba;
 
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::window::WindowBuilder;
 use wry::{NewWindowResponse, WebContext, WebViewBuilder};
 
@@ -29,6 +30,15 @@ enum Jitai {
     Dame(String),      // サーバーを起動できない。その理由
     Yominaosu,         // 画面のプロセスが落ちた
     Hirakinaosu,       // WebView2 の本体が落ちた。アプリごと開き直す
+    Owari,             // 閉じる前にすることが済んだ
+}
+
+/// ms ミリ秒あとに終わる
+fn owaru(p: EventLoopProxy<Jitai>, ms: u64) {
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(ms));
+        let _ = p.send_event(Jitai::Owari);
+    });
 }
 
 fn main() {
@@ -49,8 +59,10 @@ fn main() {
     let url = format!("http://127.0.0.1:{}/", h.port);
     let ugoku = saba::miru(h.port) == Yousu::Iru;
     let (tx, rx) = mpsc::channel::<()>(); // 「もう一度起動する」を押した
-    let (p1, p2, p3) = (el.create_proxy(), el.create_proxy(), el.create_proxy());
+    let (p1, p2, p3, p4) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
     let (jibun, jibun2) = (url.clone(), url.clone());
+    let deta = Arc::new(AtomicBool::new(ugoku)); // サーバーの画面を出したか。出したあとは、「戻る」で起動中の画面に戻さない
+    let deta1 = deta.clone();
     let mut ctx = WebContext::new(Some(h.deta.join("WebView2")));
     let b = WebViewBuilder::new_with_web_context(&mut ctx)
         .with_hotkeys_zoom(true)
@@ -63,8 +75,9 @@ fn main() {
         })
         // このアプリのサーバーのほかは、いつものブラウザで開く
         .with_navigation_handler(move |u| {
-            let naka = u.starts_with(&jibun) || u.starts_with("about:") || u.starts_with("data:");
-            if !naka {
+            let kidouchuu = u.starts_with("about:") || u.starts_with("data:");
+            let naka = u.starts_with(&jibun) || kidouchuu && !deta1.load(Relaxed);
+            if !naka && !kidouchuu {
                 os::hiraku(&u);
             }
             naka
@@ -123,6 +136,7 @@ fn main() {
             Event::UserEvent(Jitai::Dai(t)) => w.set_title(if t.is_empty() || t.starts_with("data:") { "GoalDesk" } else { &t }),
             Event::UserEvent(Jitai::Tsunagatta) if hirakeru => {
                 hirakeru = false;
+                deta.store(true, Relaxed);
                 let _ = web.load_url(&url);
             }
             Event::UserEvent(Jitai::Dame(r)) if hirakeru => {
@@ -136,11 +150,24 @@ fn main() {
                 os::hirakinaosu();
                 *cf = ControlFlow::Exit;
             }
+            Event::UserEvent(Jitai::Owari) => {
+                if w.is_visible() { // 閉じたすぐあとに、また開いた
+                    w.set_visible(true); // ほかのプロセスが出した (os::mou_hiraiteru) ことを、tao は知らない。知らせないと、次に隠せない
+                    let _ = web.set_visible(true);
+                } else {
+                    *cf = ControlFlow::Exit;
+                }
+            }
             Event::WindowEvent { event, .. } => match event {
+                // 画面は、閉じるとき (pagehide) に、取り消しを待っている頼みをすぐに送り、書きかけを控える。急に終わると pagehide は起きないので、こちらから知らせ、済むのを待ってから終わる
                 WindowEvent::CloseRequested => {
                     basho.kakudai = os::kakudai(&web);
                     basho.nokosu(&oboe);
-                    *cf = ControlFlow::Exit;
+                    w.set_visible(false);
+                    let _ = web.set_visible(false);
+                    let p = p4.clone();
+                    let _ = web.evaluate_script_with_callback("dispatchEvent(new Event('pagehide'))", move |_| owaru(p.clone(), 500));
+                    owaru(p4.clone(), 5000); // 画面が応えないとき
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::Focused(_) => {
                     let m = w.is_minimized();
@@ -150,6 +177,10 @@ fn main() {
                     }
                     if !m {
                         basho.miru(&w);
+                    }
+                    if matches!(event, WindowEvent::Focused(false)) { // 急に落ちても、次に開いたときに同じ位置に戻るように
+                        basho.kakudai = os::kakudai(&web);
+                        basho.nokosu(&oboe);
                     }
                 }
                 _ => {}
