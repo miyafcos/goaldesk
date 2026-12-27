@@ -19,8 +19,8 @@ button:focus-visible { outline: 3px solid #2f6fdb; outline-offset: 2px; }
 </main>
 <script>
 const w = document.getElementById('w'), b = document.getElementById('b');
-/* アプリから呼ばれる。起動できなかった理由を出す */
-window.dame = t => { w.textContent = t; b.hidden = false; b.focus(); };
+/* アプリから呼ばれる。起動できなかった理由を出す。mou = もう一度起動できる (ほかの PC の GoalDesk を映すときは、できない) */
+window.dame = (t, mou) => { if (w.textContent !== t) w.textContent = t; b.hidden = !mou; if (mou) b.focus(); };
 b.onclick = () => { b.hidden = true; w.textContent = 'GoalDesk を起動している'; window.ipc.postMessage('mou1do'); };
 </script>
 </html>

@@ -2,8 +2,9 @@
 //!
 //! サーバーが動いていなければ起動し、止まっていたら起動し直す。ウィンドウを閉じても、サーバーと AI のセッションは動き続ける (iPhone からも使えるように)。
 //!
-//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura]
+//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--url アドレス]
 //!   --ura   サーバーが動いているかだけを確かめ、動いていなければ起動して終わる。ウィンドウは出さない (PC を起動したとき用)
+//!   --url   ほかの PC で動いている GoalDesk を映す。サーバーは起動しない (MacBook から、事務所の PC の GoalDesk を使うとき用)
 #![windows_subsystem = "windows"]
 
 mod mado;
@@ -17,8 +18,8 @@ use std::time::{Duration, Instant};
 
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
-use tao::window::WindowBuilder;
-use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+use tao::window::{Window, WindowBuilder};
+use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
 use saba::Yousu;
 
@@ -28,6 +29,7 @@ enum Jitai {
     Dai(String),       // 画面の題が変わった (「答え待ち 3 件・GoalDesk」)
     Tsunagatta,        // サーバーが応答した
     Dame(String),      // サーバーを起動できない。その理由
+    Menyuu(String),    // メニューの項目が押された (Mac)
     Yominaosu,         // 画面のプロセスが落ちた
     Hirakinaosu,       // WebView2 の本体が落ちた。アプリごと開き直す
     Owari,             // 閉じる前にすることが済んだ
@@ -41,25 +43,35 @@ fn owaru(p: EventLoopProxy<Jitai>, ms: u64) {
     });
 }
 
+/// 閉じ始める。画面は、閉じるとき (pagehide) に、取り消しを待っている頼みをすぐに送り、書きかけを控える。急に終わると pagehide は起きないので、こちらから知らせ、済むのを待ってから終わる
+fn tojiru(w: &Window, web: &WebView, p: &EventLoopProxy<Jitai>) {
+    w.set_visible(false);
+    let _ = web.set_visible(false);
+    let q = p.clone();
+    let _ = web.evaluate_script_with_callback("dispatchEvent(new Event('pagehide'))", move |_| owaru(q.clone(), 500));
+    owaru(p.clone(), 5000); // 画面が応えないとき
+}
+
 fn main() {
     let h = saba::Hikisuu::yomu();
     if h.ura {
         std::process::exit(saba::okosu(&h).is_err() as i32);
     }
-    let kurasu = format!("GoalDesk-{}", h.port);
+    let kurasu = format!("GoalDesk-{}", if h.hoka { h.url.clone() } else { h.port.to_string() });
     if os::mou_hiraiteru(&kurasu, h.matsu) {
         return;
     }
-    let el = EventLoopBuilder::<Jitai>::with_user_event().build();
+    let mut el = EventLoopBuilder::<Jitai>::with_user_event().build();
+    os::junbi(&mut el);
     let oboe = h.deta.join("mado.json");
     let mut basho = mado::Basho::yomu(&oboe);
     let w = basho.ireru(WindowBuilder::new().with_title("GoalDesk").with_visible(false), &el);
     let Ok(w) = os::mado_no_shurui(w, &kurasu).build(&el) else { return os::shiraseru("ウィンドウを作れない") };
 
-    let url = format!("http://127.0.0.1:{}/", h.port);
-    let ugoku = saba::miru(h.port) == Yousu::Iru;
+    let url = h.url.clone();
+    let ugoku = h.miru() == Yousu::Iru;
     let (tx, rx) = mpsc::channel::<()>(); // 「もう一度起動する」を押した
-    let (p1, p2, p3, p4) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
+    let (p1, p2, p3, p4, p5, p6) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
     let (jibun, jibun2) = (url.clone(), url.clone());
     let deta = Arc::new(AtomicBool::new(ugoku)); // サーバーの画面を出したか。出したあとは、「戻る」で起動中の画面に戻さない
     let deta1 = deta.clone();
@@ -87,7 +99,10 @@ fn main() {
             os::hiraku(&if u.starts_with('/') { format!("{}{}", jibun2.trim_end_matches('/'), u) } else { u });
             NewWindowResponse::Deny
         });
-    let web = match os::hikisuu(if ugoku { b.with_url(&url) } else { b.with_html(HAJIME) }).build(&w) {
+    let ochita = move || {
+        let _ = p5.send_event(Jitai::Yominaosu);
+    };
+    let web = match os::hikisuu(if ugoku { b.with_url(&url) } else { b.with_html(HAJIME) }, ochita).build(&w) {
         Ok(v) => v,
         Err(e) => return os::shiraseru(&format!("画面を作れない: {e}")),
     };
@@ -97,15 +112,20 @@ fn main() {
     os::ochitara(&web, move |hontai| {
         let _ = p3.send_event(if hontai { Jitai::Hirakinaosu } else { Jitai::Yominaosu });
     });
+    let _menyuu = os::menyuu(move |k| {
+        let _ = p6.send_event(Jitai::Menyuu(k.into()));
+    });
     w.set_visible(true);
-    w.set_focus();
+    if cfg!(windows) {
+        w.set_focus(); // Mac は、OS が前に出す
+    }
 
     // サーバーの番。動いていなければ起動し、起動できなければ理由を画面に出す。画面を開いたあとに止まったら、少し待って (入れ直しの途中かもしれない) から起動し直す
     let hb = h.clone();
     thread::spawn(move || {
         let (mut ochita, mut kai, mut mae): (Option<Instant>, u32, bool) = (None, 0, ugoku);
         loop {
-            let y = saba::miru(hb.port);
+            let y = hb.miru();
             if y == Yousu::Iru {
                 if !mae {
                     let _ = p2.send_event(Jitai::Tsunagatta);
@@ -140,7 +160,7 @@ fn main() {
                 let _ = web.load_url(&url);
             }
             Event::UserEvent(Jitai::Dame(r)) if hirakeru => {
-                let _ = web.evaluate_script(&format!("dame({})", serde_json::Value::from(r)));
+                let _ = web.evaluate_script(&format!("dame({}, {})", serde_json::Value::from(r), !h.hoka));
             }
             Event::UserEvent(Jitai::Yominaosu) => {
                 let _ = web.load_url(&url);
@@ -158,16 +178,29 @@ fn main() {
                     *cf = ControlFlow::Exit;
                 }
             }
-            Event::WindowEvent { event, .. } => match event {
-                // 画面は、閉じるとき (pagehide) に、取り消しを待っている頼みをすぐに送り、書きかけを控える。急に終わると pagehide は起きないので、こちらから知らせ、済むのを待ってから終わる
-                WindowEvent::CloseRequested => {
-                    basho.kakudai = os::kakudai(&web);
+            Event::UserEvent(Jitai::Menyuu(k)) => match k.as_str() {
+                "owari" => {
                     basho.nokosu(&oboe);
-                    w.set_visible(false);
-                    let _ = web.set_visible(false);
-                    let p = p4.clone();
-                    let _ = web.evaluate_script_with_callback("dispatchEvent(new Event('pagehide'))", move |_| owaru(p.clone(), 500));
-                    owaru(p4.clone(), 5000); // 画面が応えないとき
+                    tojiru(&w, &web, &p4);
+                }
+                "yomu" if !hirakeru => {
+                    let _ = web.reload();
+                }
+                "yomu" => {}
+                _ => {
+                    basho.kakudai = if k == "moto" { 1.0 } else { (basho.kakudai * if k == "ookiku" { 1.1 } else { 1.0 / 1.1 }).clamp(0.5, 3.0) };
+                    let _ = web.zoom(basho.kakudai);
+                }
+            },
+            Event::Reopen { .. } => { // Mac で、Dock のアイコンを押した
+                w.set_minimized(false);
+                w.set_focus();
+            }
+            Event::WindowEvent { event, .. } => match event {
+                WindowEvent::CloseRequested => {
+                    basho.kakudai = os::kakudai(&web).unwrap_or(basho.kakudai);
+                    basho.nokosu(&oboe);
+                    tojiru(&w, &web, &p4);
                 }
                 WindowEvent::Resized(_) | WindowEvent::Moved(_) | WindowEvent::Focused(_) => {
                     let m = w.is_minimized();
@@ -179,7 +212,7 @@ fn main() {
                         basho.miru(&w);
                     }
                     if matches!(event, WindowEvent::Focused(false)) { // 急に落ちても、次に開いたときに同じ位置に戻るように
-                        basho.kakudai = os::kakudai(&web);
+                        basho.kakudai = os::kakudai(&web).unwrap_or(basho.kakudai);
                         basho.nokosu(&oboe);
                     }
                 }

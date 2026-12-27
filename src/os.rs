@@ -3,6 +3,7 @@ use std::env;
 use std::path::PathBuf;
 use std::process::Command;
 
+use tao::event_loop::EventLoop;
 use tao::window::WindowBuilder;
 use wry::{WebView, WebViewBuilder};
 
@@ -27,8 +28,14 @@ mod naka {
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL};
     use wry::{MemoryUsageLevel, WebViewBuilderExtWindows, WebViewExtWindows};
 
+    pub const PORT: u16 = 8997;
+
     pub fn deta() -> PathBuf {
         PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default()).join("GoalDesk")
+    }
+
+    pub fn soe() -> PathBuf {
+        PathBuf::new()
     }
 
     pub fn python() -> PathBuf {
@@ -67,7 +74,7 @@ mod naka {
     }
 
     /// 使わない Edge の機能を切る。1 行目は wry の既定と同じ
-    pub fn hikisuu(b: WebViewBuilder) -> WebViewBuilder {
+    pub fn hikisuu(b: WebViewBuilder, _: impl Fn() + 'static) -> WebViewBuilder {
         b.with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,OptimizationHints --disable-background-networking --disable-component-update --disable-sync --autoplay-policy=no-user-gesture-required")
     }
 
@@ -77,13 +84,16 @@ mod naka {
         let _ = v.set_memory_usage_level(if m { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
     }
 
-    pub fn kakudai(v: &WebView) -> f64 {
+    /// いまの拡大の倍率。画面の中のキー操作で変わる
+    pub fn kakudai(v: &WebView) -> Option<f64> {
         let mut z = 1.0;
-        unsafe {
-            let _ = v.controller().ZoomFactor(&mut z);
-        }
-        z
+        unsafe { v.controller().ZoomFactor(&mut z).ok()? };
+        Some(z)
     }
+
+    pub fn menyuu(_: impl Fn(&str) + Send + Sync + 'static) {} // Windows は、コピーや拡大のキーを WebView2 が受ける
+
+    pub fn junbi<T>(_: &mut EventLoop<T>) {}
 
     /// 画面を描くプロセスが落ちたら知らせる。f(true) = WebView2 の本体ごと落ちた
     pub fn ochitara(v: &WebView, f: impl Fn(bool) + 'static) {
@@ -103,14 +113,9 @@ mod naka {
         }
     }
 
-    /// いつものブラウザで開く
-    pub fn hiraku(u: &str) {
-        if let Some(f) = env::var_os("GOALDESK_KENSA") { // 検査。開かずに、アドレスを書き残す
-            let _ = std::fs::OpenOptions::new().create(true).append(true).open(f).map(|mut f| std::io::Write::write_all(&mut f, format!("{u}\n").as_bytes()));
-        } else if ["http://", "https://", "mailto:"].iter().any(|x| u.starts_with(x)) {
-            unsafe {
-                ShellExecuteW(None, w!("open"), &HSTRING::from(u), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
-            }
+    pub fn burauza(u: &str) {
+        unsafe {
+            ShellExecuteW(None, w!("open"), &HSTRING::from(u), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
         }
     }
 
@@ -129,9 +134,20 @@ mod naka {
 #[cfg(target_os = "macos")]
 mod naka {
     use super::*;
+    use muda::accelerator::{Accelerator, Code, Modifiers};
+    use muda::{Menu, MenuEvent, MenuItem, PredefinedMenuItem as Kimari, Submenu};
+    use tao::platform::macos::{EventLoopExtMacOS, WindowBuilderExtMacOS};
+    use wry::WebViewBuilderExtDarwin;
+
+    pub const PORT: u16 = 8987; // Mac の GoalDesk のサーバーのポート (kishu.py と同じ)
 
     pub fn deta() -> PathBuf {
         ie().join("Library/Application Support/GoalDesk")
+    }
+
+    /// .app に入れてある settei.json。本人の settei.json が無いときに使う
+    pub fn soe() -> PathBuf {
+        env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.join("Resources/settei.json"))).unwrap_or_default()
     }
 
     pub fn python() -> PathBuf {
@@ -143,25 +159,46 @@ mod naka {
     }
 
     pub fn mado_no_shurui(b: WindowBuilder, _: &str) -> WindowBuilder {
-        b
+        b.with_automatic_window_tabbing(false) // 使わないタブの項目を、メニューに出さない
     }
 
-    pub fn hikisuu(b: WebViewBuilder) -> WebViewBuilder {
-        b
+    /// 起動したときに、ほかのアプリの前へ自分から出ない。人が開いたときは、OS が前に出す
+    pub fn junbi<T>(el: &mut EventLoop<T>) {
+        el.set_activate_ignoring_other_apps(false);
+    }
+
+    /// ochita = 画面を描くプロセスが落ちたら呼ぶ物
+    pub fn hikisuu(b: WebViewBuilder, ochita: impl Fn() + 'static) -> WebViewBuilder {
+        b.with_back_forward_navigation_gestures(true).with_on_web_content_process_terminate_handler(ochita)
     }
 
     pub fn yasumu(_: &WebView, _: bool) {}
 
-    pub fn kakudai(_: &WebView) -> f64 {
-        1.0
+    pub fn kakudai(_: &WebView) -> Option<f64> {
+        None // 倍率は、メニューから変えたときに、呼ぶ側が控える
     }
 
-    pub fn ochitara(_: &WebView, _: impl Fn(bool) + 'static) {}
+    pub fn ochitara(_: &WebView, _: impl Fn(bool) + 'static) {} // hikisuu で受ける
 
-    pub fn hiraku(u: &str) {
-        if ["http://", "https://", "mailto:"].iter().any(|x| u.starts_with(x)) {
-            let _ = Command::new("/usr/bin/open").arg(u).spawn();
-        }
+    /// メニュー。Mac は、これが無いと ⌘C・⌘V・⌘Q が使えない。返した物を捨てるとメニューも消えるので、持っておく。f には、押された項目の名前を渡す
+    pub fn menyuu(f: impl Fn(&str) + Send + Sync + 'static) -> Option<Menu> {
+        let k = |id: &str, w: &str, c| MenuItem::with_id(id, w, true, Some(Accelerator::new(Some(Modifiers::META), c)));
+        let sen = Kimari::separator;
+        let m = Menu::new();
+        m.append_items(&[
+            &Submenu::with_items("GoalDesk", true, &[&Kimari::about(Some("GoalDesk について"), None), &sen(), &Kimari::hide(Some("GoalDesk を隠す")), &Kimari::hide_others(Some("ほかを隠す")), &Kimari::show_all(Some("すべてを表示")), &sen(), &k("owari", "GoalDesk を終了", Code::KeyQ)]).ok()?,
+            &Submenu::with_items("編集", true, &[&Kimari::undo(Some("取り消す")), &Kimari::redo(Some("やり直す")), &sen(), &Kimari::cut(Some("カット")), &Kimari::copy(Some("コピー")), &Kimari::paste(Some("ペースト")), &Kimari::select_all(Some("すべてを選択"))]).ok()?,
+            &Submenu::with_items("表示", true, &[&k("yomu", "読み込み直す", Code::KeyR), &sen(), &k("moto", "実際のサイズ", Code::Digit0), &k("ookiku", "拡大", Code::Equal), &k("chiisaku", "縮小", Code::Minus), &sen(), &Kimari::fullscreen(Some("フルスクリーンにする"))]).ok()?,
+            &Submenu::with_items("ウィンドウ", true, &[&Kimari::minimize(Some("しまう")), &Kimari::close_window(Some("閉じる"))]).ok()?,
+        ])
+        .ok()?;
+        m.init_for_nsapp();
+        MenuEvent::set_event_handler(Some(move |e: MenuEvent| f(e.id().as_ref())));
+        Some(m)
+    }
+
+    pub fn burauza(u: &str) {
+        let _ = Command::new("/usr/bin/open").arg(u).spawn();
     }
 
     pub fn mado_nashi(c: &mut Command) -> &mut Command {
@@ -174,6 +211,15 @@ mod naka {
 }
 
 pub use naka::*;
+
+/// いつものブラウザで開く
+pub fn hiraku(u: &str) {
+    if let Some(f) = env::var_os("GOALDESK_KENSA") { // 検査。開かずに、アドレスを書き残す
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(f).map(|mut f| std::io::Write::write_all(&mut f, format!("{u}\n").as_bytes()));
+    } else if ["http://", "https://", "mailto:"].iter().any(|x| u.starts_with(x)) {
+        burauza(u);
+    }
+}
 
 /// 自分をもう 1 つ開く。新しい方は、いまのプロセスが終わるのを待ってから始める
 pub fn hirakinaosu() {

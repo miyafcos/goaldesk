@@ -2,7 +2,7 @@
 use std::env;
 use std::fs;
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -14,6 +14,8 @@ const KIDOU: &str = "_work/成果物の木_画面案_261224/_scripts/v4/kidou.py
 #[derive(Clone)]
 pub struct Hikisuu {
     pub port: u16,
+    pub url: String, // 映すアドレス。終わりは /
+    pub hoka: bool,  // ほかの PC の GoalDesk を映す。サーバーは起動しない
     pub kidou: PathBuf,
     pub python: PathBuf,
     pub deta: PathBuf,
@@ -22,14 +24,14 @@ pub struct Hikisuu {
 }
 
 impl Hikisuu {
-    /// 決める順は、起動の引数、設定の置き場の settei.json (kidou・python)、決まった場所
+    /// 決める順は、起動の引数、設定の置き場の settei.json (kidou・python・url)、決まった場所
     pub fn yomu() -> Self {
         let (mut m, mut ura, mut matsu, mut a) = (std::collections::HashMap::new(), false, false, env::args().skip(1));
         while let Some(k) = a.next() {
             match k.as_str() {
                 "--ura" => ura = true,
                 "--matsu" => matsu = true,
-                "--port" | "--kidou" | "--python" | "--deta" => {
+                "--port" | "--kidou" | "--python" | "--deta" | "--url" => {
                     m.insert(k[2..].to_string(), a.next().unwrap_or_default());
                 }
                 _ => {}
@@ -37,9 +39,29 @@ impl Hikisuu {
         }
         let deta = m.get("deta").map(PathBuf::from).unwrap_or_else(os::deta);
         let _ = fs::create_dir_all(&deta);
-        let s: serde_json::Value = fs::read(deta.join("settei.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        let toru = |k: &str, kitei: PathBuf| m.get(k).cloned().or_else(|| s[k].as_str().map(String::from)).map(PathBuf::from).unwrap_or(kitei);
-        Hikisuu { port: m.get("port").and_then(|x| x.parse().ok()).unwrap_or(8997), kidou: toru("kidou", os::ie().join(KIDOU)), python: toru("python", os::python()), deta, ura, matsu }
+        let s: serde_json::Value = [deta.join("settei.json"), os::soe()].iter().find_map(|p| serde_json::from_slice(&fs::read(p).ok()?).ok()).unwrap_or_default();
+        let toru = |k: &str| m.get(k).cloned().or_else(|| s[k].as_str().map(String::from)).filter(|x| !x.is_empty());
+        let basho = |k: &str, kitei: PathBuf| toru(k).map(PathBuf::from).unwrap_or(kitei);
+        let port = m.get("port").and_then(|x| x.parse().ok()).unwrap_or(os::PORT);
+        let hoka = toru("url").map(|u| format!("{}/", u.trim_end_matches('/')));
+        Hikisuu { port, hoka: hoka.is_some(), url: hoka.unwrap_or_else(|| format!("http://127.0.0.1:{port}/")), kidou: basho("kidou", os::ie().join(KIDOU)), python: basho("python", os::python()), deta, ura, matsu }
+    }
+
+    /// サーバーの様子。ほかの PC の物は、つながるかだけを見る
+    pub fn miru(&self) -> Yousu {
+        if !self.hoka {
+            return miru(self.port);
+        }
+        let l = self.saki().and_then(|s| s.to_socket_addrs().ok());
+        if l.is_some_and(|mut l| l.any(|a| TcpStream::connect_timeout(&a, Duration::from_secs(3)).is_ok())) { Yousu::Iru } else { Yousu::Inai }
+    }
+
+    /// url の、相手の名前とポート
+    fn saki(&self) -> Option<(String, u16)> {
+        let (shurui, x) = self.url.split_once("://")?;
+        let x = x.split('/').next()?;
+        let (na, port) = x.rsplit_once(':').unwrap_or((x, if shurui == "https" { "443" } else { "80" }));
+        Some((na.into(), port.parse().ok()?))
     }
 
     /// 「kidou.py --tomeru」で、わざと止めてあるか。止めてある間は、勝手に起動し直さない
@@ -73,9 +95,10 @@ pub fn miru(port: u16) -> Yousu {
 
 /// サーバーを起動して、応答するまで待つ。もう動いていれば、何もしない
 pub fn okosu(h: &Hikisuu) -> Result<(), String> {
-    let y = miru(h.port);
+    let y = h.miru();
     match y {
         Yousu::Iru => return Ok(()),
+        _ if h.hoka => return Err(format!("{} の GoalDesk につながらない。その PC が動いているかと、Tailscale がつながっているかを確かめる。つながると、自動で開く", h.saki().unwrap_or_default().0)),
         Yousu::Betsu => return Err(format!("ポート {} を、ほかのプログラムが使っている", h.port)),
         _ => {}
     }
