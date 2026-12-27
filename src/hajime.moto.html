@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>GoalDesk</title>
+<style>
+html, body { height: 100%; margin: 0; }
+body { display: grid; place-items: center; background: #fff; color: #1a1a1a; font: 15px/1.7 "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+main { width: 420px; text-align: center; }
+img { width: 96px; height: 96px; }
+p { margin: 14px 0 0; }
+button { margin-top: 18px; padding: 8px 20px; font: inherit; font-weight: 600; color: #fff; background: #1a1a1a; border: 0; border-radius: 6px; cursor: pointer; }
+button:focus-visible { outline: 3px solid #2f6fdb; outline-offset: 2px; }
+[hidden] { display: none; }
+</style>
+<main>
+  <img src="data:image/png;base64,__ICON__" alt="">
+  <p id="w" role="status">GoalDesk を起動している</p>
+  <button id="b" type="button" hidden>もう一度起動する</button>
+</main>
+<script>
+const w = document.getElementById('w'), b = document.getElementById('b');
+/* アプリから呼ばれる。起動できなかった理由を出す */
+window.dame = t => { w.textContent = t; b.hidden = false; b.focus(); };
+b.onclick = () => { b.hidden = true; w.textContent = 'GoalDesk を起動している'; window.ipc.postMessage('mou1do'); };
+</script>
+</html>
