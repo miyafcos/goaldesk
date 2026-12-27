@@ -64,7 +64,7 @@ mod naka {
     }
 
     pub fn mado_no_shurui(b: WindowBuilder, kurasu: &str) -> WindowBuilder {
-        let i = |n| <tao::window::Icon as tao::platform::windows::IconExtWindows>::from_resource(1, Some(tao::dpi::PhysicalSize::new(n, n))).ok();
+        let i = |n| <tao::window::Icon as tao::platform::windows::IconExtWindows>::from_resource(32512, Some(tao::dpi::PhysicalSize::new(n, n))).ok();
         b.with_window_classname(kurasu).with_window_icon(i(32)).with_taskbar_icon(i(256))
     }
 
