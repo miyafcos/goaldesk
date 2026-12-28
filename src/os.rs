@@ -96,9 +96,10 @@ mod naka {
         b.with_window_classname(kurasu).with_window_icon(i(32)).with_taskbar_icon(i(256))
     }
 
-    /// 使わない Edge の機能を切る。1 行目は wry の既定と同じ
+    /// 使わない Edge の機能を切る。1 行目は wry の既定と同じ。
+    /// optimize-for-size は、画面の使い終わった部品を、早めに片付けさせる。無いと、使っている量の数倍まで溜める (同じ画面で 191 MB → 118 MB・CPU は同じ・2026-12-28 に 10 分測った)
     pub fn hikisuu(b: WebViewBuilder, _: impl Fn() + 'static) -> WebViewBuilder {
-        b.with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,OptimizationHints --disable-background-networking --disable-component-update --disable-sync --autoplay-policy=no-user-gesture-required")
+        b.with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,msEdgeTranslate,OptimizationHints --disable-background-networking --disable-component-update --disable-sync --autoplay-policy=no-user-gesture-required --js-flags=--optimize-for-size")
     }
 
     /// 最小化している間は描かない。使っていないメモリも返させる
