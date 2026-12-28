@@ -1,0 +1,117 @@
+# GoalDesk
+
+AI に任せた仕事を 1 つの画面で見て、返事を書けるデスクトップアプリ。Claude Code・claude-codex・Codex・Grok・Antigravity (agy) のセッションを扱う。Windows と Mac (Apple Silicon) で動く。mycmux は要らない。
+
+- セッションを始める・返事を書く・質問に答える・止める・閉じる。画面を閉じても、サーバーが落ちても、セッションは動き続ける
+- ふつうのターミナルや mycmux で動いているセッションも一覧に出し、ボタンで GoalDesk に移す。会話は続きから動く
+- アカウントの切り替え、使用量の残り、リセット券、ログインの追加
+- セッションの中の AI が、別のセッションを始めて結果を待つ (`server/goaldesk_seki.py`)
+- 手が空いて 1 時間たった Claude のプロセスを止めてメモリを空ける。返事を書くと、同じ会話の続きから動く
+- iPhone やほかの PC のブラウザで、同じ画面を開く (Tailscale)
+
+## 入れる
+
+Python は入れなくてよい (アプリに入れてある)。`claude`・`codex` などの CLI はアプリに入っていないので、使う物をその PC に入れておく。`~/.local/bin` と PATH から探す。
+
+### Windows
+
+1. `GoalDesk-<版>-setup.exe` を実行する。管理者の権限は要らない
+2. 署名していないので「Windows によって PC が保護されました」と出る。「詳細情報」→「実行」で進む
+
+画面の表示に Microsoft Edge WebView2 ランタイムを使う。Windows 11 には初めから入っている。
+
+### Mac
+
+1. `GoalDesk-<版>-mac.zip` を広げて、`GoalDesk.app` を「アプリケーション」フォルダに置く
+2. 署名していないので、初めて開くと止められる。「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で進む
+
+PC の通知は Windows だけに出る。
+
+### あれば使う物
+
+無くても GoalDesk は動く。その表示だけが出ない。
+
+| 使う物 | 何に使うか |
+|---|---|
+| Microsoft Edge (Windows)・Google Chrome (Mac) | 成果物の縮小画像 |
+| Microsoft Office (Windows) | Word と PowerPoint の紙面の表示 |
+| ffmpeg | 動画の縮小画像 |
+| Tailscale | iPhone やほかの PC から開く |
+
+## データの置き場
+
+| | Windows | Mac |
+|---|---|---|
+| アプリ | `%LOCALAPPDATA%\Programs\GoalDesk\` | `GoalDesk.app` |
+| ゴール・設定・ログ | `%LOCALAPPDATA%\GoalDesk\` | `~/Library/Application Support/GoalDesk/` |
+
+会話の記録は、各 CLI のフォルダ (`~/.claude/projects/` など) にそのまま残る。アプリを入れ直しても、アンインストールしても、データと会話は消えない。
+
+## ほかの端末から使う
+
+サーバーは `127.0.0.1` だけで待ち受ける (Windows は 8997、Mac は 8987)。ほかの端末からは、Tailscale を通して開く。開けるのは、その PC と同じ Tailscale のログインの端末だけ。
+
+```
+tailscale serve --bg --https=8447 http://127.0.0.1:8997      # Mac では 8987
+```
+
+このあと `https://<PC の Tailscale の名前>:8447/` を開く。
+
+Mac のアプリに、ほかの PC の GoalDesk を映すこともできる。設定の置き場に `settei.json` を作り、`{"url": "https://<PC の Tailscale の名前>:8447/"}` と書く。書かなければ、その Mac の中のセッションを出す。
+
+## フォルダ構成
+
+| フォルダ | 中身 |
+|---|---|
+| `src/` | アプリ本体 (Rust。wry と tao)。ウィンドウを出し、サーバーを起動する。止まっていたら起動し直す。引数は `src/main.rs` の先頭 |
+| `server/` | サーバー (Python 3.12) と画面 (JavaScript・CSS)。**ここは直接直さない** |
+| `accounts/` | アカウントの部品 (Rust)。別のプロセスとして動く。`accounts/README.md` |
+| `scripts/` | ビルドとインストーラー、`server/` を作るスクリプト、GitHub に上げる前の検査 |
+| `kensa/` | 偽の Claude とまっさらな PC で、通しで動かす検査 |
+
+### サーバーを直すとき
+
+`server/` は、開発フォルダから `scripts/server_utsusu.py` で作る。開発フォルダの方を直して、流し直す。名前・アドレス・API キーが残っていれば、何も書かずに止まる。人や会社の名前の一覧は、開発フォルダの `buhin/github/` にある (このリポジトリには入れない)。
+
+```
+python -X utf8 scripts/server_utsusu.py <開発フォルダ>
+```
+
+アプリは `server/_ichiran.json` の番号で新しくなったことを見分け、次に開いたときにサーバーを入れ替える。
+
+開発フォルダのサーバーを、ビルドせずにアプリで開くには、設定の置き場の `settei.json` に `{"kidou": "<kidou.py の場所>", "python": "<Python の場所>"}` と書く。
+
+## ビルド
+
+Rust (stable) と Python 3.12 が要る。Python には `scripts/requirements.txt` のパッケージを入れておく。
+
+```
+python -X utf8 scripts/win.py                                  # Windows。NSIS 3 も要る。dekita/GoalDesk-<版>-setup.exe ができる
+PYTHON=<python3.12 の場所> scripts/mac.sh                       # Mac。dekita/GoalDesk.app と dekita/GoalDesk-<版>-mac.zip ができる
+cargo test                                                     # アプリ本体
+cd accounts && cargo test                                      # アカウントの部品。通しの検査は accounts/README.md
+```
+
+## 検査
+
+偽のホームフォルダを一時フォルダに作り、偽の Claude を動かす。本物の CLI・会話の記録・ログイン・動いている GoalDesk は使わない。引数と、先に済ませておくビルドは、各ファイルの先頭にある。
+
+```
+python -X utf8 kensa/kensa_massara.py      # CLI も記録も無い PC で起動して、画面を開く
+python -X utf8 kensa/kensa_ai.py           # セッションを始める。その中の AI が、別のセッションを始めて結果を待つ
+python -X utf8 kensa/kensa_hoka.py         # ふつうのターミナルのセッションを移す
+python -X utf8 kensa/kensa_app_win.py      # Windows のインストーラーで、入れる・開く・新しくする・外す
+python -X utf8 kensa/kensa_app_mac.py      # GoalDesk.app を、開く・新しくする・止める
+```
+
+GitHub に上げる前に、上げる commit に名前・場所・アドレス・API キーが無いかを調べる。1 つでもあれば上げない。
+
+```
+python -X utf8 scripts/konnyuu.py <開発フォルダ> origin/master..master
+```
+
+## ライセンス
+
+- `accounts/` は mycmux から取り込んだコードを含むので GPL-3.0 (`accounts/LICENSE`)
+- アプリに入れる Python のパッケージのうち、PyMuPDF は AGPL-3.0
+- ほかのコードのライセンスは決めていない。このリポジトリやアプリを社外に配る前に決める
