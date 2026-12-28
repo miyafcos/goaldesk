@@ -35,7 +35,12 @@ impl Hikisuu {
                 "--port" | "--kidou" | "--python" | "--deta" | "--url" => {
                     m.insert(k[2..].to_string(), a.next().unwrap_or_default());
                 }
-                k => kaiwa = k.strip_prefix("goaldesk:").and_then(|x| u32::from_str_radix(x.trim_matches('/'), 16).ok()).unwrap_or(kaiwa),
+                k => {
+                    if let Some(x) = k.strip_prefix("goaldesk:") {
+                        kaiwa = u32::from_str_radix(x.trim_matches('/'), 16).unwrap_or(0);
+                        break; // リンクの中に引用符があると、後ろに別の引数を付けて呼べる。ここから後ろは読まない
+                    }
+                }
             }
         }
         let deta = m.get("deta").map(PathBuf::from).unwrap_or_else(os::deta);

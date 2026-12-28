@@ -89,7 +89,7 @@ fn main() {
     let url = h.url.clone();
     let ugoku = h.miru() == Yousu::Iru;
     let (tx, rx) = mpsc::channel::<()>(); // 「もう一度起動する」を押した
-    let (p1, p2, p3, p4, p5, p6) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
+    let (p1, p2, p3, p4, p5, p6, p7) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
     let (jibun, jibun2) = (url.clone(), url.clone());
     let deta = Arc::new(AtomicBool::new(ugoku)); // サーバーの画面を出したか。出したあとは、「戻る」で起動中の画面に戻さない
     let deta1 = deta.clone();
@@ -145,7 +145,7 @@ fn main() {
         loop {
             let y = hb.miru();
             if y == Yousu::Iru {
-                if !mae {
+                if !mae || ochita.is_some() {
                     let _ = p2.send_event(Jitai::Tsunagatta);
                 }
                 (ochita, kai, mae) = (None, 0, true);
@@ -177,6 +177,15 @@ fn main() {
                 hirakeru = false;
                 deta.store(true, Relaxed);
                 let _ = web.load_url(&(url.clone() + &kaiwa(saki)));
+            }
+            // サーバーが止まっている間に読み込み直すと、つながらないという Edge の画面になり、サーバーが戻ってもそのまま残る
+            Event::UserEvent(Jitai::Tsunagatta) => {
+                let p = p7.clone();
+                let _ = web.evaluate_script_with_callback("location.protocol", move |r| {
+                    if !r.contains("http") {
+                        let _ = p.send_event(Jitai::Yominaosu);
+                    }
+                });
             }
             Event::UserEvent(Jitai::Kaiwa(k)) if hirakeru => saki = k,
             Event::UserEvent(Jitai::Kaiwa(k)) => {

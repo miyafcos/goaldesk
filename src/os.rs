@@ -266,6 +266,6 @@ pub fn hiraku(u: &str) {
 /// 自分をもう 1 つ開く。新しい方は、いまのプロセスが終わるのを待ってから始める
 pub fn hirakinaosu() {
     if let Ok(e) = env::current_exe() {
-        let _ = Command::new(e).args(env::args().skip(1).filter(|x| x != "--matsu")).arg("--matsu").spawn();
+        let _ = Command::new(e).arg("--matsu").args(env::args().skip(1).filter(|x| x != "--matsu")).spawn(); // 先に書く。goaldesk: から後ろは読まれない
     }
 }
