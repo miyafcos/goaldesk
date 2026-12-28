@@ -1,0 +1,39 @@
+[package]
+name = "goaldesk-accounts"
+version = "0.1.0"
+description = "GoalDesk のアカウントの部品 (切り替え・枠・リセット券・ログインの追加)"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+# 検査用ビルド。本物のホームフォルダと本物の通信先を使えなくし、引数で渡した偽のフォルダと 127.0.0.1 の偽のサーバーだけを使う
+kensa = []
+
+# 版は mycmux の Cargo.lock とそろえる。手元のクレートだけでビルドできる
+[dependencies]
+tauri = { path = "tauri-shim" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml_edit = { version = "=0.25.5", default-features = false, features = ["parse"] }
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6.0.0"
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+hex = "0.4"
+base64 = "0.22"
+sha2 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = ["Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
+strip = true
