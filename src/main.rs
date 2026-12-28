@@ -2,15 +2,18 @@
 //!
 //! サーバーが動いていなければ起動し、止まっていたら起動し直す。ウィンドウを閉じても、サーバーと AI のセッションは動き続ける (iPhone からも使えるように)。
 //!
-//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--url アドレス]
+//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--url アドレス] [goaldesk:会話の番号]
 //!   --ura   サーバーが動いているかだけを確かめ、動いていなければ起動して終わる。ウィンドウは出さない (PC を起動したとき用)
 //!   --url   ほかの PC で動いている GoalDesk を映す。サーバーは起動しない (MacBook から、事務所の PC の GoalDesk を使うとき用)
+//!   goaldesk:1a2b3c4d   「要確認」のその会話を開く。Windows の通知 (tsuchi.py) を押したときに、この引数で呼ばれる。もう開いていれば、そのウィンドウで開く
 #![windows_subsystem = "windows"]
 
 mod mado;
 mod os;
 mod saba;
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -30,6 +33,8 @@ enum Jitai {
     Tsunagatta,        // サーバーが応答した
     Dame(String),      // サーバーを起動できない。その理由
     Menyuu(String),    // メニューの項目が押された (Mac)
+    Kaiwa(u32),        // 通知が押された。開く会話の番号
+    Mihari,            // 3 秒ごと
     Yominaosu,         // 画面のプロセスが落ちた
     Hirakinaosu,       // WebView2 の本体が落ちた。アプリごと開き直す
     Owari,             // 閉じる前にすることが済んだ
@@ -41,6 +46,11 @@ fn owaru(p: EventLoopProxy<Jitai>, ms: u64) {
         thread::sleep(Duration::from_millis(ms));
         let _ = p.send_event(Jitai::Owari);
     });
+}
+
+/// 会話 k を開いた画面の、アドレスの # から後ろ。0 なら、いつもの画面
+fn kaiwa(k: u32) -> String {
+    if k == 0 { String::new() } else { format!("#ban/s-{k:08x}") }
 }
 
 /// 閉じ始める。画面は、閉じるとき (pagehide) に、取り消しを待っている頼みをすぐに送り、書きかけを控える。急に終わると pagehide は起きないので、こちらから知らせ、済むのを待ってから終わる
@@ -58,10 +68,18 @@ fn main() {
         std::process::exit(saba::okosu(&h).is_err() as i32);
     }
     let kurasu = format!("GoalDesk-{}", if h.hoka { h.url.clone() } else { h.port.to_string() });
-    if os::mou_hiraiteru(&kurasu, h.matsu) {
+    if os::mou_hiraiteru(&kurasu, h.matsu, h.kaiwa) {
         return;
     }
-    let mut el = EventLoopBuilder::<Jitai>::with_user_event().build();
+    let (mut eb, watasu) = (EventLoopBuilder::<Jitai>::with_user_event(), Rc::new(RefCell::new(None::<EventLoopProxy<Jitai>>)));
+    let watasu2 = watasu.clone();
+    os::uketoru(&mut eb, move |k| {
+        if let Some(p) = &*watasu2.borrow() {
+            let _ = p.send_event(Jitai::Kaiwa(k));
+        }
+    });
+    let mut el = eb.build();
+    *watasu.borrow_mut() = Some(el.create_proxy());
     os::junbi(&mut el);
     let oboe = h.deta.join("mado.json");
     let mut basho = mado::Basho::yomu(&oboe);
@@ -102,7 +120,7 @@ fn main() {
     let ochita = move || {
         let _ = p5.send_event(Jitai::Yominaosu);
     };
-    let web = match os::hikisuu(if ugoku { b.with_url(&url) } else { b.with_html(HAJIME) }, ochita).build(&w) {
+    let web = match os::hikisuu(if ugoku { b.with_url(url.clone() + &kaiwa(h.kaiwa)) } else { b.with_html(HAJIME) }, ochita).build(&w) {
         Ok(v) => v,
         Err(e) => return os::shiraseru(&format!("画面を作れない: {e}")),
     };
@@ -145,11 +163,12 @@ fn main() {
                     continue;
                 }
             }
+            let _ = p2.send_event(Jitai::Mihari);
             thread::sleep(Duration::from_secs(if mae { 3 } else { 1 }));
         }
     });
 
-    let (mut hirakeru, mut chiisai) = (!ugoku, false); // hirakeru = 起動中の画面を出している
+    let (mut hirakeru, mut chiisai, mut kakureta, mut saki) = (!ugoku, false, false, h.kaiwa); // hirakeru = 起動中の画面を出している。saki = サーバーにつながったら開く会話
     el.run(move |e, _, cf| {
         *cf = ControlFlow::Wait;
         match e {
@@ -157,7 +176,19 @@ fn main() {
             Event::UserEvent(Jitai::Tsunagatta) if hirakeru => {
                 hirakeru = false;
                 deta.store(true, Relaxed);
-                let _ = web.load_url(&url);
+                let _ = web.load_url(&(url.clone() + &kaiwa(saki)));
+            }
+            Event::UserEvent(Jitai::Kaiwa(k)) if hirakeru => saki = k,
+            Event::UserEvent(Jitai::Kaiwa(k)) => {
+                let _ = web.evaluate_script(&format!("location.hash = '{}'", kaiwa(k)));
+            }
+            // ほかのウィンドウに全部隠れている間は、画面に知らせる。知らせないと、画面が「見えている」と答えるので、質問が来ても通知が出ない。読み込み直すと消えるので、隠れている間は毎回渡す
+            Event::UserEvent(Jitai::Mihari) if !hirakeru => {
+                let k = !chiisai && os::kakureta(&w);
+                if k || kakureta {
+                    kakureta = k;
+                    let _ = web.evaluate_script(&format!("window.KAKURE = {k}"));
+                }
             }
             Event::UserEvent(Jitai::Dame(r)) if hirakeru => {
                 let _ = web.evaluate_script(&format!("dame({}, {})", serde_json::Value::from(r), !h.hoka));

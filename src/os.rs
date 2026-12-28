@@ -3,8 +3,8 @@ use std::env;
 use std::path::PathBuf;
 use std::process::Command;
 
-use tao::event_loop::EventLoop;
-use tao::window::WindowBuilder;
+use tao::event_loop::{EventLoop, EventLoopBuilder};
+use tao::window::{Window, WindowBuilder};
 use wry::{WebView, WebViewBuilder};
 
 pub fn ie() -> PathBuf {
@@ -18,14 +18,17 @@ mod naka {
     use std::thread::sleep;
     use std::time::Duration;
 
-    use tao::platform::windows::WindowBuilderExtWindows;
+    use tao::platform::windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows, WindowExtWindows};
     use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED};
     use webview2_com::ProcessFailedEventHandler;
     use windows::core::{w, HSTRING, PCWSTR};
-    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::Foundation::{CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, POINT, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::Shell::ShellExecuteW;
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, MessageBoxW, SetForegroundWindow, ShowWindow, MB_ICONERROR, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        FindWindowW, GetAncestor, GetClientRect, IsIconic, MessageBoxW, PostMessageW, RegisterWindowMessageW, SetForegroundWindow, ShowWindow, WindowFromPoint, GA_ROOT, MB_ICONERROR, MSG, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL,
+    };
     use wry::{MemoryUsageLevel, WebViewBuilderExtWindows, WebViewExtWindows};
 
     pub const PORT: u16 = 8997;
@@ -42,9 +45,26 @@ mod naka {
         PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default()).join("Programs/Python/Python312/python.exe")
     }
 
-    /// 同じアプリがもう開いていれば、そのウィンドウを前に出す
+    /// 開く会話の番号を、もう開いているアプリに渡すメッセージ
+    fn kaiwa_no() -> u32 {
+        unsafe { RegisterWindowMessageW(w!("GoalDesk-kaiwa")) }
+    }
+
+    /// あとから起動した GoalDesk.exe から、開く会話の番号を受け取る
+    pub fn uketoru<T>(b: &mut EventLoopBuilder<T>, f: impl Fn(u32) + 'static) {
+        let n = kaiwa_no();
+        b.with_msg_hook(move |m| {
+            let m = unsafe { &*(m as *const MSG) };
+            if m.message == n {
+                f(m.wParam.0 as u32);
+            }
+            m.message == n
+        });
+    }
+
+    /// 同じアプリがもう開いていれば、そのウィンドウを前に出す。kaiwa があれば、その会話を開かせる
     /// matsu = 前のアプリが終わるのを待ってから開く
-    pub fn mou_hiraiteru(kurasu: &str, matsu: bool) -> bool {
+    pub fn mou_hiraiteru(kurasu: &str, matsu: bool, kaiwa: u32) -> bool {
         let na = HSTRING::from(kurasu);
         for _ in 0..60 {
             unsafe {
@@ -57,6 +77,9 @@ mod naka {
                 if let (false, Ok(h)) = (matsu, FindWindowW(PCWSTR(na.as_ptr()), None)) {
                     let _ = ShowWindow(h, if IsIconic(h).as_bool() { SW_RESTORE } else { SW_SHOW });
                     let _ = SetForegroundWindow(h);
+                    if kaiwa != 0 {
+                        let _ = PostMessageW(Some(h), kaiwa_no(), WPARAM(kaiwa as usize), LPARAM(0));
+                    }
                     sleep(Duration::from_millis(600));
                     if FindWindowW(PCWSTR(na.as_ptr()), None).is_ok() {
                         return true;
@@ -82,6 +105,19 @@ mod naka {
     pub fn yasumu(v: &WebView, m: bool) {
         let _ = v.set_visible(!m);
         let _ = v.set_memory_usage_level(if m { MemoryUsageLevel::Low } else { MemoryUsageLevel::Normal });
+    }
+
+    /// ほかのウィンドウに全部隠れているか。中の 8×6 の点が、どれもほかのウィンドウの物なら、隠れている
+    pub fn kakureta(w: &Window) -> bool {
+        let (h, mut r) = (HWND(w.hwnd() as _), RECT::default());
+        unsafe {
+            GetClientRect(h, &mut r).is_ok()
+                && (0..48).all(|i| {
+                    let mut p = POINT { x: r.right * (2 * (i % 8) + 1) / 16, y: r.bottom * (2 * (i / 8) + 1) / 12 };
+                    let _ = ClientToScreen(h, &mut p);
+                    GetAncestor(WindowFromPoint(p), GA_ROOT) != h
+                })
+        }
     }
 
     /// いまの拡大の倍率。画面の中のキー操作で変わる
@@ -154,9 +190,11 @@ mod naka {
         ["/opt/homebrew/bin/python3.12", "/usr/local/bin/python3.12", "/usr/bin/python3"].iter().map(PathBuf::from).find(|p| p.is_file()).unwrap_or_default()
     }
 
-    pub fn mou_hiraiteru(_: &str, _: bool) -> bool {
+    pub fn mou_hiraiteru(_: &str, _: bool, _: u32) -> bool {
         false // Mac は、アプリを 2 回開いても 1 つしか起動しない
     }
+
+    pub fn uketoru<T>(_: &mut EventLoopBuilder<T>, _: impl Fn(u32) + 'static) {} // 通知は、Windows だけ
 
     pub fn mado_no_shurui(b: WindowBuilder, _: &str) -> WindowBuilder {
         b.with_automatic_window_tabbing(false) // 使わないタブの項目を、メニューに出さない
@@ -173,6 +211,10 @@ mod naka {
     }
 
     pub fn yasumu(_: &WebView, _: bool) {}
+
+    pub fn kakureta(_: &Window) -> bool {
+        false // 通知は、Windows だけ
+    }
 
     pub fn kakudai(_: &WebView) -> Option<f64> {
         None // 倍率は、メニューから変えたときに、呼ぶ側が控える

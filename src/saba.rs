@@ -21,12 +21,13 @@ pub struct Hikisuu {
     pub deta: PathBuf,
     pub ura: bool,
     pub matsu: bool,
+    pub kaiwa: u32, // 開く会話の番号。0 なら、いつもの画面
 }
 
 impl Hikisuu {
     /// 決める順は、起動の引数、設定の置き場の settei.json (kidou・python・url)、決まった場所
     pub fn yomu() -> Self {
-        let (mut m, mut ura, mut matsu, mut a) = (std::collections::HashMap::new(), false, false, env::args().skip(1));
+        let (mut m, mut ura, mut matsu, mut kaiwa, mut a) = (std::collections::HashMap::new(), false, false, 0, env::args().skip(1));
         while let Some(k) = a.next() {
             match k.as_str() {
                 "--ura" => ura = true,
@@ -34,7 +35,7 @@ impl Hikisuu {
                 "--port" | "--kidou" | "--python" | "--deta" | "--url" => {
                     m.insert(k[2..].to_string(), a.next().unwrap_or_default());
                 }
-                _ => {}
+                k => kaiwa = k.strip_prefix("goaldesk:").and_then(|x| u32::from_str_radix(x.trim_matches('/'), 16).ok()).unwrap_or(kaiwa),
             }
         }
         let deta = m.get("deta").map(PathBuf::from).unwrap_or_else(os::deta);
@@ -44,7 +45,7 @@ impl Hikisuu {
         let basho = |k: &str, kitei: PathBuf| toru(k).map(PathBuf::from).unwrap_or(kitei);
         let port = m.get("port").and_then(|x| x.parse().ok()).unwrap_or(os::PORT);
         let hoka = toru("url").map(|u| format!("{}/", u.trim_end_matches('/')));
-        Hikisuu { port, hoka: hoka.is_some(), url: hoka.unwrap_or_else(|| format!("http://127.0.0.1:{port}/")), kidou: basho("kidou", os::ie().join(KIDOU)), python: basho("python", os::python()), deta, ura, matsu }
+        Hikisuu { port, hoka: hoka.is_some(), url: hoka.unwrap_or_else(|| format!("http://127.0.0.1:{port}/")), kidou: basho("kidou", os::ie().join(KIDOU)), python: basho("python", os::python()), deta, ura, matsu, kaiwa }
     }
 
     /// サーバーの様子。ほかの PC の物は、つながるかだけを見る
