@@ -1,0 +1,39 @@
+/* 会話・試した結果のどちらでも、相手と送る文を同じ行にまとめる。 */
+#bzmen .bz-te{container-type:inline-size;min-width:0;width:100%;margin-top:6px;line-height:1.55;overflow-wrap:anywhere}
+#bzmen .bz-te h3{margin:0 0 7px;color:var(--sumi);font-size:var(--c);font-weight:700}
+.bz-te-gy{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;padding-block:5px 10px;border-bottom:1px solid var(--sen)}
+.bz-te-gy:first-child{border-top:1px solid var(--sen)}
+.bz-te-gy.retsu{grid-template-columns:44px minmax(0,1fr)}
+.bz-te-aite,.bz-te-bun{min-width:0;grid-column:-2/-1}
+.bz-te-na{display:inline-flex;align-items:center;gap:7px;min-width:44px;max-width:100%;min-height:44px;color:var(--navy);text-decoration:none}
+@media (hover:hover){a.bz-te-na:hover{text-decoration:underline;text-underline-offset:3px}}
+.bz-te-na b{min-width:0}
+.bz-te-na>span{display:grid;place-items:center;flex:none}
+.bz-te-aite small,.bz-te-bun>*{display:block}
+.bz-te-aite small{margin-top:1px}
+.bz-te-bun{padding-top:5px}
+.bz-te-bun>span{white-space:pre-wrap}
+#bzmen .bz-te-bun small{font-size:var(--b);margin-top:3px}
+#bzmen .bz-te-kekka{color:var(--navy);font-weight:700}
+#bzmen .bz-te-kekka.bz-te-ng{color:var(--aka)}
+#bzmen .bz-te .bt{min-height:44px;min-width:44px;white-space:normal}
+#bzmen .bz-te .bz-bts{margin-top:10px}
+/* 選ぶ四角は 19px、押せる幅と高さは 44px。隣のリンクにかからない。 */
+#bzmen input.bz-te-erabu{grid-column:1;grid-row:1;display:grid;place-items:center;width:44px;height:44px;margin:0;border:none;padding:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer;outline-offset:-3px}
+#bzmen .bz-te-erabu::before,#bzmen .bz-te-erabu::after{grid-area:1/1;content:"";box-sizing:border-box}
+#bzmen .bz-te-erabu::before{width:19px;height:19px;border:1.5px solid var(--sub);border-radius:5px}
+#bzmen .bz-te-erabu:checked::before{border-color:var(--navy);background:var(--navy)}
+#bzmen .bz-te-erabu:checked::after{width:7px;height:12px;border:solid white;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+#bzmen .bz-te-erabu:disabled{opacity:.55;cursor:default}
+.bz-te-zumi{grid-column:1;grid-row:1;display:grid;place-items:center;width:44px;height:44px;color:var(--navy)}
+.bz-te-zumi.bz-te-ng{color:var(--aka)}
+@container (min-width: 484px){
+  .bz-te-gy{grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:14px}
+  .bz-te-gy.retsu{grid-template-columns:44px minmax(0,2fr) minmax(0,3fr);column-gap:0}
+  .bz-te-aite{grid-column:-3/-2}
+  .bz-te-bun{padding-top:10px}
+  .bz-te-gy.retsu .bz-te-bun{padding-left:14px}
+}
+#bzmen .bz-te-w{margin-bottom:8px;padding:9px 12px!important;border-radius:10px;background:var(--haku);white-space:pre-wrap}
+#bzmen .bz-te-w small{display:block}
+#bzmen .bz-te>.bt{margin-top:6px}

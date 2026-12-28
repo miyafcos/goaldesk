@@ -1,0 +1,2 @@
+# 改行を変換しない。server/ は中身のハッシュで版を見分け、scripts/mac.sh は LF でないと動かない
+* -text

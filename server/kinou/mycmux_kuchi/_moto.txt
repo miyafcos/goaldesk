@@ -1,0 +1,4 @@
+元 D:/mycmux-release-0915c-261227/wt/scripts/mycmux_agent_cli.py
+版 v0.91.4-1442-g4f4fd5b42
+md5 f2990472c49897fb3a8120ee0238a43b
+固定したコミットのファイルと改行をそろえて照合済み。

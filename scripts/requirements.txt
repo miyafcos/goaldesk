@@ -1,0 +1,18 @@
+# サーバー (server/) が使うパッケージ。scripts/python_kumu.py が、ここにある物だけをアプリに入れる
+et-xmlfile==2.0.0
+greenlet==3.3.2 ; sys_platform == "win32"
+greenlet==3.5.6 ; sys_platform == "darwin"
+lxml==6.0.2
+openpyxl==3.1.5
+pillow==12.1.0
+playwright==1.58.0
+psutil==7.2.2
+pyee==13.0.1
+pymupdf==1.27.2.2
+python-docx==1.2.0
+python-pptx==1.0.2
+pywin32==311 ; sys_platform == "win32"
+typing-extensions==4.15.0 ; sys_platform == "win32"
+typing-extensions==4.16.0 ; sys_platform == "darwin"
+xlsxwriter==3.2.9 ; sys_platform == "win32"
+xlsxwriter==3.3.7 ; sys_platform == "darwin"

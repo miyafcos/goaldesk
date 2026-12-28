@@ -291,7 +291,11 @@ async fn login_begin(app: &AppHandle, args: &Value) -> Result<Value, String> {
         return Err(cli_accounts::ERR_LOGIN_ALREADY_RUNNING.into());
     }
     login_watch::spawn(app.clone(), base, LoginWatch { login_id: login_id.clone(), provider, dir: dir.clone(), mode, label: None, cancel });
-    let (command, args, key) = staging::login_command(provider);
+    let (command, mut args, key) = staging::login_command(provider);
+    if provider == CliProvider::Claude {
+        // mycmux は、画面つきの claude を開いて、その中でログインさせる。GoalDesk は、ログインだけをして閉じるコマンドを使う
+        args = vec!["auth".into(), "login".into()];
+    }
     Ok(json!({
         "login_id": login_id, "provider": provider, "command": command, "args": args,
         "env": { key: dir.display().to_string() },

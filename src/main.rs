@@ -1,9 +1,11 @@
 //! GoalDesk のアプリ。ウィンドウを 1 つ持ち、この PC で動く GoalDesk のサーバーの画面を映す。
 //!
-//! サーバーが動いていなければ起動し、止まっていたら起動し直す。ウィンドウを閉じても、サーバーと AI のセッションは動き続ける (iPhone からも使えるように)。
+//! サーバーと Python は、アプリに入れてある。動いていなければ起動し、止まっていたら起動し直す。ウィンドウを閉じても、サーバーと AI のセッションは動き続ける (iPhone からも使えるように)。
 //!
-//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--url アドレス] [goaldesk:会話の番号]
+//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--tomeru] [--url アドレス] [goaldesk:会話の番号]
+//!   --kidou アプリに入れてある物の代わりに、このサーバーを動かす (開発用)。設定の置き場の settei.json に書いてもよい
 //!   --ura   サーバーが動いているかだけを確かめ、動いていなければ起動して終わる。ウィンドウは出さない (PC を起動したとき用)
+//!   --tomeru   ウィンドウを閉じ、アプリに入れてあるサーバーを止めて終わる。止められなければ、終了コードが 1 になる (インストーラー用)
 //!   --url   ほかの PC で動いている GoalDesk を映す。サーバーは起動しない (MacBook から、事務所の PC の GoalDesk を使うとき用)
 //!   goaldesk:1a2b3c4d   「要確認」のその会話を開く。Windows の通知 (tsuchi.py) を押したときに、この引数で呼ばれる。もう開いていれば、そのウィンドウで開く
 #![windows_subsystem = "windows"]
@@ -68,6 +70,9 @@ fn main() {
         std::process::exit(saba::okosu(&h).is_err() as i32);
     }
     let kurasu = format!("GoalDesk-{}", if h.hoka { h.url.clone() } else { h.port.to_string() });
+    if h.tomeru {
+        std::process::exit(saba::tomeru(&h, &kurasu).map_err(|r| os::shiraseru(&r)).is_err() as i32);
+    }
     if os::mou_hiraiteru(&kurasu, h.matsu, h.kaiwa) {
         return;
     }
@@ -87,7 +92,7 @@ fn main() {
     let Ok(w) = os::mado_no_shurui(w, &kurasu).build(&el) else { return os::shiraseru("ウィンドウを作れない") };
 
     let url = h.url.clone();
-    let ugoku = h.miru() == Yousu::Iru;
+    let ugoku = !h.furui() && h.miru() == Yousu::Iru;
     let (tx, rx) = mpsc::channel::<()>(); // 「もう一度起動する」を押した
     let (p1, p2, p3, p4, p5, p6, p7) = (el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy(), el.create_proxy());
     let (jibun, jibun2) = (url.clone(), url.clone());
@@ -122,7 +127,7 @@ fn main() {
     };
     let web = match os::hikisuu(if ugoku { b.with_url(url.clone() + &kaiwa(h.kaiwa)) } else { b.with_html(HAJIME) }, ochita).build(&w) {
         Ok(v) => v,
-        Err(e) => return os::shiraseru(&format!("画面を作れない: {e}")),
+        Err(e) => return os::shiraseru(&format!("画面を作れない: {e}{}", if cfg!(windows) { "\n\nMicrosoft Edge WebView2 ランタイムが入っていない PC では、それを入れると開ける" } else { "" })),
     };
     if basho.kakudai != 1.0 {
         let _ = web.zoom(basho.kakudai);
@@ -142,6 +147,12 @@ fn main() {
     let hb = h.clone();
     thread::spawn(move || {
         let (mut ochita, mut kai, mut mae): (Option<Instant>, u32, bool) = (None, 0, ugoku);
+        if hb.furui() { // 初めて開いたか、アプリが新しくなった。前の版のサーバーが動いていても、入れ直す
+            if let Err(e) = saba::okosu(&hb) {
+                let _ = p2.send_event(Jitai::Dame(e));
+                (ochita, kai) = (Some(Instant::now()), 1);
+            }
+        }
         loop {
             let y = hb.miru();
             if y == Yousu::Iru {

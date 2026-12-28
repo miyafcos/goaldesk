@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import sys
 import threading
 import time
@@ -26,6 +27,7 @@ class Nise:
         self.ken: dict[str, int] = defaultdict(int)
         self.kotowaru: set[str] = set()                       # 更新を断るアカウント
         self.osoi: dict[str, float] = {}                      # 更新の返事を遅らせる秒
+        self.mukou: set[str] = set()                          # 期限の切れたトークン (401 を返す)
         self.kita: list[tuple[str, str, str]] = []            # (どこへ, だれのトークンで, 結果)
 
     def shirusu(self, doko: str, dare: str, kekka: str) -> None:
@@ -86,6 +88,9 @@ class Uke(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         p, t = self.path.split("?")[0].strip("/"), self.token()
         d = dare(t)
+        if t in N.mukou:
+            N.shirusu("401", t, p)
+            return self.kaesu(401, {"error": {"type": "authentication_error", "message": "expired"}})
         if p == "api.anthropic.com/api/oauth/profile":
             N.shirusu("profile", t, "ok")
             return self.kaesu(200, {"account": {"uuid": d, "email": f"{d}@example.test"}, "organization": {"uuid": f"org-{d}"}})
@@ -137,13 +142,30 @@ class Uke(BaseHTTPRequestHandler):
 
 
 class Saba(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        """同じポートを、もう 1 つの検査と分け合わない。Windows は、断らないと 2 つ目もつながり、要求が混ざる"""
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
     def handle_error(self, *_: Any) -> None:
         """部品が終わると、つないだままの通信が切れる。それは失敗ではないので出さない"""
         if not isinstance(sys.exc_info()[1], ConnectionError):
             super().handle_error(*_)
 
 
-def hajimeru() -> ThreadingHTTPServer:
-    s = Saba(("127.0.0.1", PORT), Uke)
+def hajimeru(byou: float = 180) -> ThreadingHTTPServer:
+    """ほかの検査がポートを使っていれば、終わるのを待つ"""
+    t = time.monotonic()
+    while True:
+        try:
+            s = Saba(("127.0.0.1", PORT), Uke)
+            break
+        except OSError:
+            if time.monotonic() - t > byou:
+                raise
+            time.sleep(1)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s

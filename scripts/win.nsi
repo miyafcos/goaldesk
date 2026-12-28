@@ -1,0 +1,114 @@
+; Windows のインストーラー。scripts/win.py が、HAN (版)・DE (できた物の場所) を渡して呼ぶ。
+; 使う人ごとに入れる (管理者の権限は要らない)。置き場は %LOCALAPPDATA%\Programs\GoalDesk に決めてある。
+; 会話やゴールのデータは %LOCALAPPDATA%\GoalDesk にあり、入れ直しても、アンインストールしても消えない。
+; GoalDesk-setup.exe /S で、画面を出さずに入れる。止められない物があれば、何も変えずに終了コード 1 で終わる。
+; -DKENSA=<フォルダ> で、本物の置き場・スタートメニュー・登録を使わない、検査用のインストーラーになる。
+!ifdef KENSA
+  !define OKI "${KENSA}\Programs\GoalDesk"
+  !define MENYUU "${KENSA}"
+  !define TOUROKU "Software\GoalDesk_kensa"
+  SetCompress off
+!else
+  !define OKI "$LOCALAPPDATA\Programs\GoalDesk"
+  !define MENYUU "$SMPROGRAMS"
+  !define TOUROKU "Software"
+  SetCompressor /SOLID lzma
+!endif
+!ifndef SERVER
+  !define SERVER "..\server"
+!endif
+!ifndef AKAUNTO
+  !define AKAUNTO "..\accounts\target\release\goaldesk-accounts.exe"
+!endif
+Unicode true
+RequestExecutionLevel user
+Name "GoalDesk"
+OutFile "${DE}"
+InstallDir "${OKI}"
+BrandingText "GoalDesk ${HAN}"
+ShowInstDetails nevershow
+ShowUninstDetails nevershow
+VIProductVersion "${HAN}.0"
+VIAddVersionKey /LANG=1041 "ProductName" "GoalDesk"
+VIAddVersionKey /LANG=1041 "FileDescription" "GoalDesk のインストーラー"
+VIAddVersionKey /LANG=1041 "FileVersion" "${HAN}"
+VIAddVersionKey /LANG=1041 "LegalCopyright" " "
+
+!include "MUI2.nsh"
+!define MUI_ICON "..\icon\goaldesk.ico"
+!define MUI_UNICON "..\icon\goaldesk.ico"
+!define MUI_FINISHPAGE_TITLE "GoalDesk を入れた"
+!define MUI_FINISHPAGE_TEXT "スタートメニューの GoalDesk からも開ける。"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\GoalDesk.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "GoalDesk を開く"
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "GoalDesk を、この PC から外す。会話やゴールのデータは消さずに、$LOCALAPPDATA\GoalDesk に残す。"
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "Japanese"
+
+!define KESU "${TOUROKU}\Microsoft\Windows\CurrentVersion\Uninstall\GoalDesk"
+!define RINKU "${TOUROKU}\Classes\goaldesk"
+
+; ウィンドウとサーバーを止める。止められなければ、その理由を GoalDesk.exe が出すので、何も変えずに終わる
+!macro TOMERU
+  ${If} ${FileExists} "$INSTDIR\GoalDesk.exe"
+    ExecWait '"$INSTDIR\GoalDesk.exe" --tomeru' $0
+    ${If} $0 != 0
+      SetErrorLevel 1
+      Quit
+    ${EndIf}
+    ; この 2 つのフォルダは、このインストーラーが作った物だけが入っている
+    RMDir /r "$INSTDIR\python"
+    RMDir /r "$INSTDIR\server"
+  ${EndIf}
+!macroend
+
+Function .onInit
+  StrCpy $INSTDIR "${OKI}" ; /D= で、ほかの場所を指しても使わない。上の 2 つを消すので
+FunctionEnd
+
+Section "GoalDesk"
+  !insertmacro TOMERU
+  SetOutPath "$INSTDIR"
+  ClearErrors
+  File "..\target\release\GoalDesk.exe"
+  File "${AKAUNTO}"
+  File /oname=LICENSE-accounts.txt "..\accounts\LICENSE"
+  File /r "..\dekita\win\python"
+  File /r /x __pycache__ /x data "${SERVER}"
+  ${If} ${Errors}
+    MessageBox MB_ICONSTOP "ファイルを置けなかった。GoalDesk を閉じてから、もう一度入れる。" /SD IDOK
+    SetErrorLevel 1
+    Quit
+  ${EndIf}
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  CreateShortcut "${MENYUU}\GoalDesk.lnk" "$INSTDIR\GoalDesk.exe"
+  ; 通知を押したときに開くリンク (goaldesk:会話の番号)
+  WriteRegStr HKCU "${RINKU}" "" "URL:GoalDesk"
+  WriteRegStr HKCU "${RINKU}" "URL Protocol" ""
+  WriteRegStr HKCU "${RINKU}\shell\open\command" "" '"$INSTDIR\GoalDesk.exe" "%1"'
+  WriteRegStr HKCU "${KESU}" "DisplayName" "GoalDesk"
+  WriteRegStr HKCU "${KESU}" "DisplayVersion" "${HAN}"
+  WriteRegStr HKCU "${KESU}" "DisplayIcon" "$INSTDIR\GoalDesk.exe"
+  WriteRegStr HKCU "${KESU}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${KESU}" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKCU "${KESU}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+  WriteRegDWORD HKCU "${KESU}" "EstimatedSize" ${KB}
+  WriteRegDWORD HKCU "${KESU}" "NoModify" 1
+  WriteRegDWORD HKCU "${KESU}" "NoRepair" 1
+SectionEnd
+
+Section "Uninstall"
+  !insertmacro TOMERU
+  Delete "$INSTDIR\GoalDesk.exe"
+  Delete "$INSTDIR\goaldesk-accounts.exe"
+  Delete "$INSTDIR\LICENSE-accounts.txt"
+  Delete "$INSTDIR\uninstall.exe"
+  RMDir "$INSTDIR"
+  Delete "${MENYUU}\GoalDesk.lnk"
+  DeleteRegKey HKCU "${RINKU}"
+  DeleteRegKey HKCU "${TOUROKU}\Classes\AppUserModelId\GoalDesk.Tsuchi"
+  DeleteRegKey HKCU "${KESU}"
+SectionEnd

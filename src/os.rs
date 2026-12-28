@@ -7,10 +7,6 @@ use tao::event_loop::{EventLoop, EventLoopBuilder};
 use tao::window::{Window, WindowBuilder};
 use wry::{WebView, WebViewBuilder};
 
-pub fn ie() -> PathBuf {
-    PathBuf::from(env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default())
-}
-
 #[cfg(windows)]
 mod naka {
     use super::*;
@@ -27,11 +23,22 @@ mod naka {
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetAncestor, GetClientRect, IsIconic, MessageBoxW, PostMessageW, RegisterWindowMessageW, SetForegroundWindow, ShowWindow, WindowFromPoint, GA_ROOT, MB_ICONERROR, MSG, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL,
+        FindWindowW, GetAncestor, GetClientRect, IsIconic, MessageBoxW, PostMessageW, RegisterWindowMessageW, SetForegroundWindow, ShowWindow, WindowFromPoint, GA_ROOT, MB_ICONERROR, MSG, SW_RESTORE, SW_SHOW, SW_SHOWNORMAL, WM_CLOSE,
     };
     use wry::{MemoryUsageLevel, WebViewBuilderExtWindows, WebViewExtWindows};
 
     pub const PORT: u16 = 8997;
+    pub const PYTHON: &str = "python/python.exe"; // アプリに入れてある Python
+
+    /// アプリに入れてある物 (server・python) の置き場。GoalDesk.exe と同じフォルダ
+    pub fn naka() -> PathBuf {
+        env::current_exe().ok().and_then(|p| Some(p.parent()?.to_path_buf())).unwrap_or_default()
+    }
+
+    /// アカウントの切り替えをする部品
+    pub fn akaunto() -> Option<PathBuf> {
+        Some(naka().join("goaldesk-accounts.exe"))
+    }
 
     pub fn deta() -> PathBuf {
         PathBuf::from(env::var_os("LOCALAPPDATA").unwrap_or_default()).join("GoalDesk")
@@ -89,6 +96,26 @@ mod naka {
             sleep(Duration::from_millis(250)); // 1 つ目が、まだウィンドウを作っているか、終わる途中
         }
         true
+    }
+
+    /// 開いているウィンドウを閉じて、そのプロセスが終わるのを待つ。閉じていれば true
+    pub fn tojisaseru(kurasu: &str) -> bool {
+        let na = HSTRING::from(kurasu);
+        for i in 0..80 {
+            unsafe {
+                let Ok(m) = CreateMutexW(None, false, PCWSTR(na.as_ptr())) else { return false };
+                let iru = GetLastError() == ERROR_ALREADY_EXISTS;
+                let _ = CloseHandle(m);
+                if !iru {
+                    return true;
+                }
+                if let (0, Ok(h)) = (i % 20, FindWindowW(PCWSTR(na.as_ptr()), None)) {
+                    let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+                }
+            }
+            sleep(Duration::from_millis(250));
+        }
+        false
     }
 
     pub fn mado_no_shurui(b: WindowBuilder, kurasu: &str) -> WindowBuilder {
@@ -177,14 +204,25 @@ mod naka {
     use wry::WebViewBuilderExtDarwin;
 
     pub const PORT: u16 = 8987; // Mac の GoalDesk のサーバーのポート (kishu.py と同じ)
+    pub const PYTHON: &str = "python/bin/python3.12"; // アプリに入れてある Python
 
     pub fn deta() -> PathBuf {
-        ie().join("Library/Application Support/GoalDesk")
+        PathBuf::from(env::var_os("HOME").unwrap_or_default()).join("Library/Application Support/GoalDesk")
+    }
+
+    /// アプリに入れてある物 (server・python) の置き場。.app の中の Resources
+    pub fn naka() -> PathBuf {
+        env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.join("Resources"))).unwrap_or_default()
+    }
+
+    /// アカウントの切り替えをする部品
+    pub fn akaunto() -> Option<PathBuf> {
+        Some(env::current_exe().ok()?.with_file_name("goaldesk-accounts"))
     }
 
     /// .app に入れてある settei.json。本人の settei.json が無いときに使う
     pub fn soe() -> PathBuf {
-        env::current_exe().ok().and_then(|p| Some(p.parent()?.parent()?.join("Resources/settei.json"))).unwrap_or_default()
+        naka().join("settei.json")
     }
 
     pub fn python() -> PathBuf {
@@ -193,6 +231,10 @@ mod naka {
 
     pub fn mou_hiraiteru(_: &str, _: bool, _: u32) -> bool {
         false // Mac は、アプリを 2 回開いても 1 つしか起動しない
+    }
+
+    pub fn tojisaseru(_: &str) -> bool {
+        true // Mac では、開いているアプリは Finder が上書きさせない
     }
 
     pub fn uketoru<T>(_: &mut EventLoopBuilder<T>, _: impl Fn(u32) + 'static) {} // 通知は、Windows だけ

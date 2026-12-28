@@ -1,0 +1,12 @@
+/* 本番の同じ枠に bot を出す。ほかの画面では #bzmen は場所を取らない。 */
+body:not(.bz) #bzmen,.bz-count[hidden]{display:none!important}
+#bzmen{grid-row:2;min-height:0;min-width:0}
+.bz #migi:has(>#bzmen)>:is(#men,#shita){display:none!important}
+.bz #migi:has(>#bzmen) :is(#ichib,#migib){visibility:hidden}
+.ip.bz #migi:has(>#bzmen){grid-template-rows:0 minmax(0,1fr) auto auto}
+.ip.bz #migi:has(>#bzmen)>#bar,.ip.bz-app #tabs{display:none}
+.ip #tabs:has(.bz-tab) b{min-width:22px;padding:0 5px}
+@media (max-width:359px){
+  .ip #tabs:has(.bz-tab) a>span{gap:3px}
+  .ip #tabs:has(.bz-tab) b{padding:0 4px;font-size:var(--j1)}
+}

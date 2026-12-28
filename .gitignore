@@ -1,5 +1,6 @@
 target/
-build.log
+dekita/
 dist/
 vendor/
 __pycache__/
+build.log

@@ -1,0 +1,101 @@
+/* ホームと、グループを作る・設定する面。ホームは、上が全部の会話から集めた物、下が書く欄。 */
+.hm{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:100%}
+.hm-l{min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.hm-n{max-width:1120px;margin:0 auto;padding:14px 32px 30px}
+.hm-n>h1{min-height:30px}
+.hm-r{display:grid;grid-template-columns:minmax(0,1fr) 290px;align-items:start;gap:0 44px}
+.hm-r>div:only-child{grid-column:1/-1}
+.hm .bz-write>*{max-width:860px}
+.hm-k{margin-top:18px}
+.hm-k h2{padding-bottom:6px!important;border-bottom:1px solid var(--sen);font-size:var(--c);font-weight:700}
+.hm-u{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;min-width:0;line-height:1.5}
+.hm-u b{font-weight:700}
+.hm-u span{color:var(--sub);font-size:var(--b)}
+.hm-u em{color:var(--aos);font-size:var(--a);font-style:normal;font-weight:700}
+.hm-u time{margin-left:auto}
+/* 答えを待っている物 */
+.hm-m{display:grid;grid-template-columns:36px minmax(0,1fr);gap:0 12px;padding:13px 10px;border-bottom:1px solid var(--sen)}
+.hm-m .bz-to{margin-top:4px}
+.hm-b{margin-top:8px!important}
+/* 動いている物 */
+.hm-g{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;padding:3px 0;border-bottom:1px solid var(--sen)}
+.hm-g a,.hm-t{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:0 12px;flex:1;min-width:0;padding:8px 10px;border-radius:10px;color:inherit;text-decoration:none}
+.hm-g .tk-i{flex:none;padding-right:10px!important}
+.hm-w{overflow:hidden;color:var(--sub);font-size:var(--b);text-overflow:ellipsis;white-space:nowrap}
+/* 届いた返事 */
+.hm-t{align-items:start;padding-block:10px}
+.hm-t>:is(.bz-kao,.tk-mk){margin-top:2px}
+.hm-k li+li>.hm-t{margin-top:1px}
+.hm-h{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.6;word-break:normal}
+.hm-t:not(.hm-atara) .hm-u b{font-weight:var(--h5)}
+@media (hover:hover){:is(.hm-t,.hm-g a,.hm-y):hover{background:var(--haku)}}
+/* このあと動く物 */
+.hm-y{display:flex;align-items:center;gap:11px;padding:7px 10px;border-radius:10px;color:inherit;text-decoration:none}
+.hm-y>span:last-child{min-width:0}
+.hm-y b{display:block;overflow:hidden;font-weight:var(--h5);text-overflow:ellipsis;white-space:nowrap}
+.hm-r .bz-os h2{padding:0 0 6px!important;border-bottom:1px solid var(--sen);color:var(--sumi);font-size:var(--c)}
+.hm-r .bz-os{margin-top:18px;padding-top:0;border:0}
+.hm-r .bz-os button{margin-top:3px}
+.hm-ate{display:inline-flex;align-items:center;gap:8px;min-width:0;padding-left:8px}
+.hm-ate span{flex:none;color:var(--sub);font-size:var(--a)}
+#bzmen .hm-ate select{min-width:0;max-width:240px;text-overflow:ellipsis}
+.hm-ate i{display:none;flex:none;color:var(--sub);font-size:var(--a);font-style:normal}
+.hm-kara{margin:20px 0 12px!important;color:var(--sub)}
+@container bz (max-width:1180px){.hm-n{padding-inline:22px}.hm-r{grid-template-columns:minmax(0,1fr) 250px;gap:0 28px}}
+@container bz (max-width:920px){.hm-r{grid-template-columns:minmax(0,1fr)}}
+
+/* グループを作る */
+.gr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:0 40px}
+.gr h2{display:flex;align-items:baseline;gap:9px;margin:20px 0 7px;font-size:var(--c);font-weight:700}
+.gr>section>h2:first-child{margin-top:0}
+.gr-m{display:grid;gap:6px}
+.gr-m button{display:grid;grid-template-columns:auto minmax(0,1fr) 22px;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 13px;border:1px solid var(--sen2);border-radius:12px;background:#fff;text-align:left}
+.gr-m :is(b,small){display:block}
+#bzmen .gr-m small{line-height:1.5}
+.gr-m i{display:grid;place-items:center;width:22px;height:22px;border:1.5px solid #7d8b99;border-radius:6px;color:#fff}
+.gr-m i .ic{width:13px;height:13px}
+.gr-m [aria-checked=true]{border-color:var(--aos);background:#f3f8fe}
+.gr-m [aria-checked=true] i{border-color:var(--aos);background:var(--aos)}
+.gr-m button:disabled{opacity:.55;cursor:default}
+@media (hover:hover){.gr-m button:hover:enabled{border-color:var(--sumi)}}
+.gr-k{margin-top:10px}
+.gr .bz-kt{margin-top:20px}
+/* 右の面: 話とメンバー */
+.gr-w li+li{border-top:1px solid var(--sen)}
+.gr-w a{display:block;margin-inline:-8px;padding:10px 8px;border-radius:9px;color:inherit;text-decoration:none}
+@media (hover:hover){.gr-w a:hover{background:var(--haku)}}
+.gr-w b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:var(--h5);line-height:1.55;word-break:normal}
+#bzmen .gr-w small{display:flex;align-items:center;gap:6px;margin-top:4px}
+.gr-w small .bz-kao+.bz-kao{margin-left:-3px}
+.gr-w small time{margin-left:auto}
+.gr-w small .bz-ow{font-size:var(--a)}
+.gr-l li{display:flex;align-items:center;gap:11px;min-height:54px;padding:7px 0;border-bottom:1px solid var(--sen)}
+.gr-l li>:is(a,span:not(.bz-kao)){flex:1;min-width:0;color:inherit;text-decoration:none}
+.gr-l b{display:block;font-weight:var(--h5)}
+#bzmen .gr-l small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.5}
+#bzmen .gr-l .bt{flex:none;min-height:32px;padding:3px 12px;font-size:var(--b)}
+
+/* iPhone */
+.ip .hm-ue{display:flex;align-items:center;justify-content:space-between}
+.ip .hm-l .bz-w{padding-bottom:20px}
+.ip .hm-k{margin:16px -8px 0}
+.ip .hm-k h2{padding-inline:8px!important}
+.ip .hm-k .bz-cc{padding-inline:8px}
+.ip .hm-m{padding:12px 8px}
+.ip .hm-t{min-height:56px;padding:10px 8px}
+.ip .hm-g{flex-wrap:wrap;padding:4px 0 6px}
+.ip .hm-g a{flex-basis:100%;padding:6px 8px}
+.ip .hm-g .tk-i{padding:0 8px 0 56px!important}
+.ip .hm-y{min-height:48px;padding-inline:8px}
+.ip #bzmen .hm-b :is(.lk,.bt){display:inline-flex;align-items:center;min-height:44px}
+.ip .hm .bz-write{padding-bottom:8px}
+.ip .hm-ate{padding-left:0}
+@media (max-width:374px){.ip .bz-ka.ake .hm-ate i{display:block}}  /* 名前が入りきらない幅では、何体のグループかで見分ける */
+.ip .bz-ka:not(.ake) .hm-ate>span{display:none}
+.ip #bzmen .bz-ka:not(.ake) .hm-ate select{max-width:36vw;border-color:transparent;padding-left:4px;color:var(--sub)}
+.ip .gr{display:block}
+.ip .gr>section>h2:first-child{margin-top:16px}
+.ip .bz-hd:has(+.gr){flex-direction:column;align-items:flex-start;gap:4px}
+.ip #bzmen .gr-l .bt{min-height:44px}
+.ip .gr-l li{min-height:60px}.ip .gr-l li>a{min-height:44px}
+.ip .gr .bz-kt{position:sticky;bottom:0;z-index:1;margin:20px -16px 0;padding:10px 16px;border-top:1px solid var(--sen);background:#fff}

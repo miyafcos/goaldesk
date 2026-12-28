@@ -1,0 +1,196 @@
+/* 会話の 1 件・グループの話・スレッド・左の並び・@ の候補。1 件は、左にアイコン、上に名前と時刻、下に文。
+   heya.css のあとに読まれる。色と文字の大きさは bot.css の変数を使う。 */
+.bz-lo>*{max-width:860px}
+.tk-m{position:relative;display:grid;grid-template-columns:var(--k,36px) minmax(0,1fr);gap:0 12px;padding:7px 10px;border-radius:10px}
+.tk-k>:is(.bz-kao,.tk-mk){margin-top:3px}
+.tk-n{min-width:0}
+.tk-u{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;line-height:1.5}
+.tk-u b{font-weight:700}
+.tk-u .bz-ow{align-self:center}
+.tk-sg{color:var(--sub);font-size:var(--b)}
+.tk-b{line-height:1.7;white-space:pre-wrap}
+.tk-ji .bz-ha{gap:0}
+/* 同じ相手が続けて書いた分は、名前を省く。時刻は、指したときだけ左に出す */
+.tk-tsu{padding-block:1px 5px}
+#bzmen .tk-tsu .tk-k time{display:block;margin:4px 0 0 -6px;opacity:0}
+.tk-hito{background:var(--haku2);box-shadow:none;color:#7d8b99}
+.tk-hito svg{width:74%;height:74%;margin-top:22%}
+/* グループのアイコン。初めの 2 体を重ねる */
+.tk-mk{position:relative;display:block;flex:none;width:var(--s);height:var(--s)}
+.tk-mk .bz-kao{position:absolute;left:0;top:0;margin:0}
+.tk-mk .bz-kao+.bz-kao{inset:auto 0 0 auto;box-shadow:0 0 0 2px var(--ji,#fff)}
+/* 返事にする事。PC では指したときに右上に出す */
+.tk-ax{position:absolute;top:-13px;right:12px;z-index:1;display:flex;border:1px solid var(--sen2);border-radius:9px;background:#fff;box-shadow:0 2px 8px rgba(15,28,42,.08);opacity:0;pointer-events:none}
+.tk-ax>*{display:inline-flex;align-items:center;gap:5px;min-width:32px;height:28px;padding:0 8px;border-radius:8px;color:var(--sub);font-size:var(--a);white-space:nowrap;text-decoration:none}
+.tk-ax .ic{width:15px;height:15px}
+@media (hover:hover){
+  .tk-m:not(.tk-ug,.tk-sys):hover{background:var(--haku)}
+  #bzmen .tk-tsu:hover .tk-k time{opacity:1}
+  .tk-m:hover>.tk-ax{opacity:1;pointer-events:auto}
+  .tk-ax>:hover{background:var(--haku2);color:var(--sumi)}
+}
+.tk-ax:focus-within{opacity:1;pointer-events:auto}
+.tk-sys{display:block;padding-block:9px;color:var(--sub);font-size:var(--b)}
+.tk-sys p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+#bzmen :is(.tk-sys,.tk-mou) .bt{min-height:30px;padding:3px 12px;font-size:var(--b)}
+.tk-mou{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:4px!important;color:var(--sub);font-size:var(--b)}
+/* 見えない所に届いた返事。下にあれば書く欄のすぐ上、上にあれば会話の上の端に重ねる */
+.tk-pi{position:relative;z-index:2;height:0}
+.tk-pi button{position:absolute;left:50%;bottom:10px;display:flex;align-items:center;gap:7px;min-height:34px;padding:0 16px 0 12px;border:1px solid var(--sen2);border-radius:17px;background:#fff;box-shadow:0 3px 14px rgba(15,28,42,.16);color:var(--aos);font-size:var(--b);font-weight:700;white-space:nowrap;transform:translateX(-50%)}
+.tk-pi .ic{width:13px;height:13px;transform:rotate(90deg)}
+.tk-pi .ue .ic{transform:rotate(-90deg)}
+.bz-kw{position:relative}
+.tk-pi:has(.ue){position:absolute;inset:0 0 auto}
+.tk-pi .ue{top:10px;bottom:auto}
+@media (hover:hover){.tk-pi button:hover{border-color:var(--sumi)}}
+.tk-i{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;min-height:30px}
+#bzmen .tk-i .bt{min-height:28px;padding:2px 11px;color:var(--aka);font-size:var(--b)}
+.tk-i .ai{flex:none}
+.tk-i .bt{margin-left:auto}  /* 「考えている」などの言葉の長さが変わっても、「止める」を動かさない */
+/* 日の区切り、まだ見ていない返事の始まり、話の区切り */
+.bz-hi{display:flex;align-items:center;gap:12px;padding:14px 10px 6px!important}
+.bz-hi::before,.bz-hi::after{content:"";flex:1;border-top:1px solid var(--sen)}
+.tk-atara,.tk-kiri{display:flex;align-items:center;gap:12px;padding:8px 10px!important;color:var(--aos);font-size:var(--a);font-weight:700}
+.tk-atara::before,.tk-kiri::before,.tk-kiri::after{content:"";flex:1;border-top:1px solid currentColor}
+.tk-kiri{padding-block:16px!important;color:var(--sub);font-weight:400}
+.tk-kiri::before,.tk-kiri::after{border-top-style:dashed;opacity:.6}
+.tk-kiri .bt{order:3;margin-left:-6px}
+#bzmen .tk-kiri .bt{min-height:28px;padding:2px 9px;font-size:var(--a)}
+.tk-mada{padding:10px!important;color:var(--sub);font-size:var(--b);text-align:center}
+/* 長い返事は、初めだけを出す */
+.tk-ch{width:100%;max-height:230px;overflow:hidden;mask-image:linear-gradient(#000 72%,#0000)}
+.tk-zen{font-size:var(--b)}
+.tk-y{display:flex;align-items:flex-start;gap:8px;color:var(--sub);font-size:var(--b)}
+.tk-y .bz-kao{margin-top:3px}.tk-y b{color:var(--sumi);font-weight:var(--h5)}
+.tk-at1{padding:0 3px;border-radius:5px;background:#e6f0fd;color:#0b4fa8;font-weight:var(--h5)}
+.tk-hikaru{animation:tk-hi 2.4s ease-out}
+@keyframes tk-hi{0%,45%{background:#fff3cf}}
+/* bot とのトークに付いたスレッド */
+.tk-hen{display:inline-flex;align-items:center;gap:8px;margin:5px 0 2px -7px;padding:4px 10px 4px 6px;border:1px solid transparent;border-radius:9px;color:var(--aos);font-size:var(--b);text-decoration:none}
+@media (hover:hover){.tk-hen:hover{border-color:var(--sen2);background:#fff}}
+/* グループの 1 つの話。元の文の下に、返信を 1 段下げて並べる */
+.bz-lo>.tk-wa{margin-block:0 14px;padding:5px 4px 8px;border:1px solid var(--sen);border-radius:14px}
+.tk-re{margin-left:27px;padding-left:9px;border-left:2px solid var(--sen)}
+.tk-re .tk-ax{right:8px}
+.tk-re .tk-atara{padding-inline:6px!important}
+.tk-mae,.tk-hs{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:2px 10px;color:var(--sub);font-size:var(--b);text-decoration:none}
+.tk-mae{color:var(--aos)}
+.tk-hs .ic{width:14px;height:14px}
+@media (hover:hover){.tk-hs:hover{color:var(--sumi)}.tk-mae:hover{text-decoration:underline}}
+/* 右に開いたスレッド */
+.tk-sh{display:flex;align-items:center;gap:10px;min-width:0;padding:0 12px 0 20px;border-bottom:1px solid var(--sen)}
+.tk-sh b{flex:none;font-size:var(--d)}
+#bzmen .tk-sh small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-sh a{display:grid;place-items:center;flex:none;width:34px;height:34px;margin-left:auto;border-radius:9px;color:var(--sub)}
+@media (hover:hover){.tk-sh a:hover{background:var(--haku2);color:var(--sumi)}}
+.bz-pa .bz-lo{padding:10px 10px 18px}
+.bz-pa .bz-write{padding-inline:14px}
+.bz-lo[data-sc^=th]>:first-child{margin-top:0}
+.tk-moto{padding-bottom:4px}
+
+/* 会話の上。だれが居るかと、固定・通知 */
+.tk-men{display:flex;align-items:center;min-width:0;padding:4px 8px;border-radius:9px;color:var(--sub);font-size:var(--b);text-decoration:none}
+@media (hover:hover){.tk-men:hover{background:var(--haku)}}
+.tk-men{flex:none;gap:3px}
+@container bz (max-width:1240px){.tk-men .bz-kao:nth-of-type(n+4){display:none}}
+.tk-men span:last-child{margin-left:5px}
+.tk-fus{display:flex;flex:none;gap:2px;margin:0 -10px 0 auto}
+.tk-fu{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;color:var(--sub)}
+.tk-fu[aria-pressed=true]{color:var(--navy)}
+@media (hover:hover){.tk-fu:hover{background:var(--haku2);color:var(--sumi)}}
+
+/* 書く欄の下の段と、@ の候補 */
+.bz-ka{position:relative}
+.bz-wm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.bz-wm>small{line-height:1.5}
+.tk-at{display:grid;place-items:center;width:32px;height:32px;margin-left:2px;border-radius:9px;color:var(--sub);font-size:var(--d);line-height:1}
+.tk-atarashi{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 9px 0 7px;border-radius:9px;color:var(--sub);font-size:var(--b)}
+.tk-atarashi .ic{width:13px;height:13px}
+@media (hover:hover){:is(.tk-at,.tk-atarashi):hover{background:var(--haku2);color:var(--sumi)}}
+.tk-yobu{position:absolute;left:8px;right:8px;bottom:calc(100% + 7px);z-index:3;display:grid;max-height:min(280px,44dvh);padding:6px;border:1px solid var(--sen2);border-radius:14px;background:#fff;box-shadow:0 10px 30px rgba(15,28,42,.16);overflow-y:auto}
+.tk-yobu button{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 10px;border-radius:9px;text-align:left}
+.tk-yobu b{flex:none;font-weight:var(--h5)}
+#bzmen .tk-yobu small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-yobu [aria-selected=true]{background:var(--aou)}
+@media (hover:hover){.tk-yobu button:hover{background:var(--haku2)}}
+.tk-ark{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;border-radius:14px;background:var(--haku);color:var(--sub)}
+
+/* 左の並び。1 行はアイコン・名前と、右に動いている印・知らせの数 */
+.tk-hd{display:grid;gap:2px;padding:11px 0 0}
+.tk-sq{position:relative;display:block;margin-bottom:7px;color:var(--sub)}
+.tk-sq .ic{position:absolute;left:10px;top:50%;width:15px;height:15px;transform:translateY(-50%);pointer-events:none}
+#bzmen .tk-sq input{width:100%;height:34px;padding:0 8px 0 32px;border-color:var(--sen);background:var(--haku);color:var(--sumi);font-size:var(--b)}
+#bzmen .tk-sq input:focus{border-color:var(--sen2);background:#fff}
+.tk-lb{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 9px 4px 10px;border-radius:10px;color:var(--sumi);text-decoration:none}
+.tk-lb b{flex:1;min-width:0;overflow:hidden;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.tk-lb.on b,.tk-lb[aria-current] b{font-weight:700}
+@media (hover:hover){.tk-lb:hover{background:var(--haku);--ji:var(--haku)}}
+.tk-lb[aria-current]{background:var(--aou);--ji:var(--aou)}
+.tk-ho>.ic{width:18px;height:18px;margin:0 4px;color:var(--sub)}
+.tk-lb .bz-kz1,.bz-kz1{flex:none}
+.tk-mu{display:grid;color:#8b98a5}
+.tk-mu .ic{width:14px;height:14px}
+.tk-ro{display:grid;place-items:center;flex:none}
+.tk-ro i{width:8px;height:8px;border-radius:50%;background:var(--aos)}
+.tk-ks{margin-top:12px}
+.tk-ks h2{display:flex;align-items:center;justify-content:space-between;min-height:30px;padding:0 2px 0 10px!important;color:var(--sub);font-size:var(--a);font-weight:700}
+.tk-pl{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;color:var(--sub)}
+.tk-pl .ic{width:14px;height:14px}
+@media (hover:hover){.tk-pl:hover{background:var(--haku2);color:var(--sumi)}}
+.tk-0{display:block;margin:2px 10px;padding:9px 11px;border:1px dashed var(--sen2);border-radius:10px;color:var(--sub);font-size:var(--b);line-height:1.5;text-decoration:none}
+@media (hover:hover){.tk-0:hover{border-color:var(--sumi);color:var(--sumi)}}
+.tk-smb{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:0 10px;color:var(--sub);font-size:var(--b);text-align:left}
+.tk-smb .ic{width:12px;height:12px;transition:transform .15s}
+.tk-smb[aria-expanded=true] .ic{transform:rotate(90deg)}
+.tk-smb b{margin-left:auto;font-weight:400}
+.tk-sma .bz-sm{padding-left:4px}
+.tk-sma .bz-sm a{display:flex;align-items:center;gap:9px;min-width:0;padding:5px 6px;border-radius:9px;color:var(--sub);text-decoration:none}
+.tk-sma .bz-sm a[aria-current]{background:var(--aou)}
+.tk-sma .bz-sm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 見つかった会話 */
+.tk-toji{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:10px!important;padding-left:10px!important;color:var(--sub);font-size:var(--b)}
+.tk-toji span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-toji .tk-pl{flex:none}
+.tk-mt{display:flex;align-items:flex-start;gap:10px;width:100%;padding:8px 10px;border-radius:10px;text-align:left}
+@media (hover:hover){.tk-mt:hover{background:var(--haku)}}
+.tk-mt>span:last-child{flex:1;min-width:0}
+#bzmen .tk-mt small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.55;word-break:normal}
+.tk-mt mark{background:#fff0c2;color:var(--sumi);font-weight:700}
+
+/* iPhone。指したときに出す物は無いので、コピーと返信は、名前の行の右にいつも置く */
+.ip .bz-lo{gap:0;padding:6px 8px 16px}
+.ip .tk-m{gap:0 11px;padding:8px}
+.ip .tk-tsu{padding-block:0 6px}
+.ip .tk-tsu .tk-k time{display:none!important}
+.ip .tk-ax{top:0;right:-2px;border:0;background:none;box-shadow:none;opacity:1;pointer-events:auto}
+.ip .tk-m:not(.tk-ji):has(>.tk-ax) .tk-u{padding-right:46px}.ip .tk-m:has(>.tk-ax>a) .tk-u{padding-right:88px!important}
+.ip #bzmen .tk-ax>*{justify-content:center;min-width:44px;height:44px}
+.ip .tk-ax .ic{width:16px;height:16px}
+.ip .tk-wa .tk-ax{display:none}  /* 話の中では場所を取るので出さない。スレッドを開くと出る */
+.ip .bz-lo>.tk-wa{padding:4px 2px 6px}
+.ip .tk-re{margin-left:20px;padding-left:4px}
+.ip :is(.tk-mae,.tk-hs,.tk-hen,.tk-zen){min-height:44px}
+.ip .tk-ch{max-height:260px}
+.ip #bzmen :is(.tk-i,.tk-sys,.tk-kiri,.tk-mou) .bt,.ip .tk-pi button{min-height:44px}
+.ip .tk-pi button{border-radius:22px}
+.ip :is(.tk-at,.tk-atarashi){height:44px}
+.ip .tk-at{width:44px;margin:0 0 0 -6px}
+.ip .bz-ka:not(.ake) :is(.tk-dare,.tk-atarashi){display:none}
+.ip .tk-yobu button{min-height:48px}
+.ip .tk-ark{margin-bottom:6px}
+.ip .bz-lb{align-items:start;grid-template-columns:auto minmax(0,1fr)}
+.ip .bz-lb>.tk-mk{grid-area:1/1/span 3/auto;margin-top:1px}
+.ip .bz-lb:not(.on) b{font-weight:var(--h5)}
+.ip .bz-l1 b{flex:1;-webkit-line-clamp:1}
+.ip .tk-ks{margin:18px -8px 0}
+.ip #bzmen .tk-ks .bz-li{margin-inline:0}
+.ip .tk-ks h2{min-height:44px;padding:0 0 0 8px!important;font-size:var(--b)}
+.ip .tk-pl{width:44px;height:44px}
+.ip .tk-0{min-height:44px;margin-inline:8px}
+.ip .tk-smb{min-height:44px;padding-inline:8px}
+.ip .tk-su{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.ip .tk-su .tk-sq{flex:1;margin:0}
+/* 16px より小さい欄に入ると、iPhone の Safari が画面を拡大したままにする */
+.ip #bzmen .tk-sq input{height:44px;padding-left:36px;border-radius:14px;font-size:var(--jr,16px)}
+.ip .tk-mt{min-height:44px;padding:10px 8px}
+.ip .tk-lb{min-height:48px}

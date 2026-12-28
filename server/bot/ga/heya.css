@@ -1,0 +1,135 @@
+/* bot かグループを開いた画面。PC は 左に並び・中央に会話・右に設定かスレッド、iPhone は 1 画面ずつ。
+   会話の 1 件ずつの見た目は kaiwa.css */
+.bz-he{display:grid;grid-template-columns:272px minmax(0,1fr) 400px;height:100%}
+.bz-he2{grid-template-columns:272px minmax(0,1fr)}
+.bz-he>*{min-width:0;min-height:0}
+.bz-nk1{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
+.bz-nk1>header{display:flex;align-items:center;gap:10px;height:56px;padding:0 24px;border-bottom:1px solid var(--sen)}
+.bz-nk1>header b{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;font-size:var(--d);text-overflow:ellipsis;white-space:nowrap}
+.bz-nk1>header:has(.tk-men) b{max-width:none}
+.bz-nk1>header>.bz-kao,.bz-nk1>header>.tk-mk{flex:none}
+.bz-nk1>header p{flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;color:var(--sub);font-size:var(--b);line-height:1.5;word-break:normal}
+.bz-kw{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;min-width:0;min-height:0}
+.bz-lo{display:flex;flex-direction:column;min-width:0;overflow:auto;padding:12px 20px 18px;outline:0;overscroll-behavior:contain}
+.bz-lo>*{flex:none;width:100%;max-width:720px;margin:0 auto}
+.bz-lo>:first-child{margin-top:auto}
+.bz-hi{color:var(--sub);font-size:var(--a)}
+.bz-kita{animation:bz-usu .28s ease-out}
+/* bot の文。仕事を動かした回だけ、上に終わり方と仕事の名前が付く */
+.bz-ha{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:6px}
+.bz-ha>*{min-width:0}
+.bz-ha :is(p,li){line-height:1.75}
+.bz-hh{white-space:pre-wrap}
+.bz-hh.on{font-weight:700}
+.bz-body{width:100%;min-width:0;line-height:1.75;overflow-x:auto}
+.bz-ha li{position:relative;padding-left:14px;white-space:pre-wrap}
+.bz-ha li+li{margin-top:4px}
+.bz-ha li::before{content:"";position:absolute;left:2px;top:.8em;width:4px;height:4px;border-radius:50%;background:var(--sub)}
+.bz-body ol li::before{content:none}
+.bz-mf{display:flex;align-items:center;gap:12px;width:min(100%,400px);margin-top:4px;padding:10px 14px;border:1px solid var(--sen2);border-radius:12px;color:inherit;text-decoration:none}
+@media (hover:hover){.bz-mf:hover{border-color:var(--sumi)}}
+.bz-mf span{flex:1;min-width:0}.bz-mf :is(b,small){display:block}
+.bz-mf .ic{flex:none;color:var(--sub)}
+/* bot からの質問 */
+.bz-to{display:grid;gap:8px;width:min(100%,460px);margin-top:6px}
+.bz-to button{display:flex;align-items:center;gap:12px;min-height:44px;padding:7px 14px;border:1px solid var(--sen2);border-radius:12px;background:#fff;text-align:left}
+.bz-to button:first-of-type{border-color:var(--aos);background:#f3f8fe}
+@media (hover:hover){.bz-to button:hover:enabled{border-color:var(--sumi)}}
+.bz-to button:disabled{opacity:.5;cursor:default}
+.bz-to em{margin-left:auto;color:var(--aos);font-size:var(--a);font-style:normal;font-weight:700;white-space:nowrap}
+.bz-kota{display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 14px!important;border:1px solid var(--sen);border-radius:12px;background:var(--haku)}
+.bz-kota .ic{flex:none;color:var(--navy)}
+.bz-memory{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;color:var(--sub);font-size:var(--b)}
+#bzmen .bz-memory .bt{min-height:30px;padding:3px 10px;font-size:var(--b)}
+/* まだ話していない bot */
+.bz-kara{display:grid;justify-items:center;gap:5px;margin-bottom:auto!important;padding:20px 0;text-align:center}
+.bz-kara b{margin-top:7px;font-size:var(--d)}.bz-kara p{color:var(--sub)}
+
+/* 仕事のボタン。会話の終わりに並べる */
+.bz-ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 10px 4px 58px}
+.bz-ch p{flex-basis:100%;color:var(--sub);font-size:var(--a)}
+.bz-ch button{display:inline-flex;align-items:center;gap:7px;flex:none;max-width:100%;min-height:34px;padding:0 14px 0 12px;border:1px solid var(--sen2);border-radius:17px;background:#fff;font-size:var(--b)}
+@media (hover:hover){.bz-ch button:hover:enabled{border-color:var(--sumi)}}
+.bz-ch button:disabled{cursor:default}
+.bz-ch button>.ic{flex:none;width:11px;height:11px;color:var(--navy)}
+.bz-ch button>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bz-ch button>small{white-space:nowrap}
+/* 書く欄 */
+.bz-write{position:relative;min-width:0;padding:0 24px 18px}
+/* 会話が書く欄の上で途中から切れるときは、薄くして消す */
+.bz-write::before{content:"";position:absolute;inset:-8px 0 auto;height:8px;background:linear-gradient(#fff0,#fff);pointer-events:none}
+.bz-write>*{max-width:860px;margin:0 auto}
+.bz-ka{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:12px 12px 10px 18px;border:1.5px solid var(--sen2);border-radius:16px;background:#fff;box-shadow:0 8px 26px rgba(15,28,42,.1)}
+/* 枠の色と角は、セッションに書く欄 (#kaku) と同じ */
+.bz-ka:focus-within{border-color:var(--sumi)}
+#bzmen .bz-ka .bz-rb{grid-column:1/-1;width:100%;min-height:28px;max-height:26dvh;padding:0;border:0;border-radius:4px;background:none;font-size:var(--c);line-height:1.6;overflow-y:auto}
+#bzmen .bz-ka .bz-rb:focus-visible{outline:none}
+.bz-ka .bz-rb::placeholder{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bz-ka .bz-wm{min-width:0;margin-left:-8px}
+.bz-ok{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--navy);color:#fff}
+.bz-ok:disabled,.bz-ka:has(.bz-rb:placeholder-shown) .bz-ok{background:var(--haku2);color:var(--sub)}
+.bz-ok:disabled{cursor:default}
+
+/* 右の面。仕事・作った物・記録・設定 */
+.bz-pa{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);border-left:1px solid var(--sen)}
+.bz-tb1{display:flex;gap:4px;padding:0 14px;border-bottom:1px solid var(--sen)}
+.bz-tb1 a{display:flex;align-items:center;justify-content:center;gap:5px;padding:3px 8px 0;border-bottom:3px solid transparent;color:var(--sub);font-weight:700;text-decoration:none;white-space:nowrap}
+@media (hover:hover){.bz-tb1 a:hover{color:var(--sumi)}}
+.bz-tb1 a[aria-current]{border-color:var(--sumi);color:var(--sumi)}
+.bz-tb1 b{color:var(--sub);font-size:var(--a);font-weight:400}
+.bz-pn{min-width:0;min-height:0;padding:12px 20px 32px;overflow:auto;overscroll-behavior:contain}
+@container bz (max-width:1500px){.bz-he{grid-template-columns:256px minmax(0,1fr) 372px}.bz-he2{grid-template-columns:256px minmax(0,1fr)}}
+@container bz (max-width:1240px){
+  .bz-he{grid-template-columns:250px minmax(0,1fr) 352px}.bz-he2{grid-template-columns:250px minmax(0,1fr)}
+  .bz-pn{padding-inline:18px}
+}
+@container bz (max-width:1040px){
+  .bz-he{grid-template-columns:242px minmax(0,1fr) 312px}.bz-he2{grid-template-columns:242px minmax(0,1fr)}
+  .bz-ra{padding-inline:6px}
+  .bz-write,.bz-nk1>header{padding-inline:18px}.bz-lo{padding-inline:10px}.bz-ch{padding-left:10px}
+  .bz-pn{padding-inline:14px}
+  .bz-tb1{padding-inline:6px}.bz-tb1 a{padding-inline:6px}
+  .bz-md.bz-err{max-width:288px}  /* 右の面の幅に収める。書く欄にかかると、その上まで上がって面の真ん中を隠す */
+}
+@container bz (max-width:900px){.bz-he{grid-template-columns:184px minmax(0,1fr) 288px}.bz-he2{grid-template-columns:184px minmax(0,1fr)}.bz-md.bz-err{max-width:264px}}
+
+/* iPhone。上は丸い戻る・アイコンと名前・丸い「…」。書く欄は、書いていない間は 1 段 */
+.bz-ipk,.bz-ipn{display:grid;grid-template-columns:minmax(0,1fr);height:100%}
+.bz-ipk{grid-template-rows:auto minmax(0,1fr)}.bz-ipn{grid-template-rows:auto auto minmax(0,1fr)}
+.bz-ih{display:flex;align-items:center;gap:11px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 8px}
+.bz-ih>div{flex:1;min-width:0}
+.bz-ih b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--d);line-height:1.5}
+#bzmen .bz-ih small{display:block;overflow:hidden;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+.bz-maru{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--sen);border-radius:50%;background:#fff;color:var(--sumi);box-shadow:0 2px 10px rgba(15,28,42,.07)}
+.ip .bz-to button{min-height:48px}
+.ip .bz-mf{min-height:56px}
+.ip .bz-write{padding:0 12px calc(env(safe-area-inset-bottom,0px) + 8px)}
+.ip.kbd .bz-write{padding-bottom:8px}
+/* 仕事のボタンは、2 つまでは全部見せ、3 つからは横 1 列にして送る */
+.ip .bz-lo>.bz-ch:not(.bz-2){flex-wrap:nowrap;width:auto;margin-inline:-8px;padding:12px 16px 2px;overflow:auto hidden;scrollbar-width:none}
+.ip .bz-ch:not(.bz-2) p{flex:none;max-width:7em;line-height:1.45}
+.ip .bz-ch button{max-width:min(300px,86vw);border-radius:22px;padding:0 17px 0 14px}
+.ip .bz-2{padding:12px 8px 2px}
+.ip .bz-2 button{max-width:100%}
+.ip.kbd .bz-lo>.bz-ch{display:none}  /* 書いている間は、会話を広く見せる */
+.ip .bz-ka{padding:10px 10px 8px 18px;border-radius:20px;box-shadow:0 2px 12px rgba(15,28,42,.1)}
+.ip .bz-ka.ake .bz-ok{width:44px;height:44px}
+.ip .bz-ka:not(.ake){grid-template-columns:minmax(0,1fr) auto auto;gap:0 2px;padding:5px 6px 5px 18px;border-radius:29px}
+.ip #bzmen .bz-ka .bz-rb{min-height:44px;padding:9px 0;font-size:var(--jr,16px)}
+.ip #bzmen .bz-ka:not(.ake) .bz-rb{grid-column:1;height:44px}
+.ip .bz-ka:not(.ake) .bz-wm{margin:0}
+/* たたんだ欄にも、モデルの名前は出す。同じ会社の中で変えたときも、変わったと分かる。幅は、案内文が切れない分まで */
+.ip .bz-ka:not(.ake) :is(.bz-disabled,.bz-pick>small){display:none}
+.ip #bzmen .bz-ka:not(.ake) .bz-pick{gap:6px;max-width:calc(100vw - 90px - 7*var(--jr,16px));padding:0 4px 0 2px;background-image:none;color:var(--sub)}
+.ip .bz-ka:not(.ake) .bz-pick>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container bz (max-width:365px){.ip #bzmen .bz-ka:not(.ake) .bz-pick{max-width:calc(100vw - 84px - 7*var(--jr,16px))}}
+@container bz (max-width:350px){.ip .bz-ka:not(.ake) .bz-pick>span{font-size:var(--a)}}
+.ip #bzmen .bz-ka:not(.ake) .bz-pick .ai{width:18px;height:18px}
+.ip .bz-tb1{padding:0 8px}
+.ip .bz-tb1 a{flex:1;min-height:46px;padding-inline:4px}
+.ip .bz-pn{padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 32px);scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
+@media (max-width:365px){
+  .bz-ih b{font-size:var(--c)}
+  .ip .bz-tb1 a{gap:2px;padding-inline:1px;font-size:var(--b)}
+  .ip .bz-write{padding-inline:8px}
+}

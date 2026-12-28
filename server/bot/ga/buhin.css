@@ -1,0 +1,201 @@
+/* 知らせ・設定の行・モデルの面 */
+.bz-loading{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;height:70%;padding:0 16px!important;color:var(--sub)}
+/* 「〜している」「元に戻す」と、うまくいかなかった事。重ねて出し、下の画面を動かさない。PC は操作した右の面の下に出し、書く欄に重ねない */
+.bz-undo{position:absolute;z-index:3;inset:auto 20px 16px auto;pointer-events:none}
+.ip .bz-undo{inset:auto 0 calc(14px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
+.bz-md{position:relative;display:flex;align-items:center;gap:12px;max-width:96%;padding:5px 6px 5px 14px!important;overflow:hidden;border-radius:12px;background:#fff;box-shadow:0 3px 18px #17293b30;font-size:var(--b);pointer-events:auto;animation:bz-fade .6s 7.4s forwards}
+.bz-md>span{white-space:nowrap}
+.bz-md.bz-wait{min-height:40px;padding-inline:16px!important;color:var(--sub);animation:none}
+.bz-md.bz-err{max-width:332px;padding:6px 8px 6px 16px!important;color:var(--aka);animation:none}
+.bz-md.bz-err>span{flex:1;min-width:0;white-space:normal;line-height:1.55;word-break:normal}
+.bz-md.bz-err .bt{flex:none;white-space:nowrap}
+.bz-md.bz-err:has(.bz-saki){display:grid;gap:2px}
+.bz-saki{display:flex;flex-wrap:wrap;gap:4px 6px}.bz-saki .bt{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ip .bz-md.bz-err{max-width:min(420px,calc(100vw - 24px))}
+.bz-md:is(.bz-wait,.bz-err)::after{content:none}
+/* 知らせが出ている間も、下に隠れた所までスクロールできる */
+.bz-page.bz-aki :is(.bz-w,.bz-pn){padding-bottom:100px}
+.ip .bz-page.bz-aki .bz-w:has(.bz-kt){padding-bottom:0}
+.ip .bz-page.bz-aki .bz-ki .bz-kt{margin-top:100px}
+.ip .bz-page.bz-aki .bz-pn{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+.ip .bz-page.bz-aki .bz-lo{padding-bottom:84px}
+.bz-md::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--aos);transform-origin:left;animation:bz-out 8s linear forwards}
+@keyframes bz-fade{to{opacity:0}}
+@keyframes bz-out{to{transform:scaleX(0)}}
+/* 保存できていない欄 */
+.bz-mi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-top:6px;color:var(--aka);font-size:var(--b)}
+.bz-futa{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--sen2);border-radius:12px;background:#fff}
+#bzmen .bz-futa p:nth-child(2){max-height:9.6em;overflow:auto;color:var(--sumi);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* 開け閉めする 1 件: 仕事・作った物・記録 */
+#bzmen .bz-pn h3{margin:24px 0 2px;color:var(--sub);font-size:var(--b);font-weight:700;scroll-margin-top:14px}
+#bzmen .bz-pn>h3:first-child{margin-top:4px}
+.bz-sh,.bz-kil li{border-bottom:1px solid var(--sen)}
+.bz-sr{display:flex;align-items:center;gap:10px}
+.bz-st{display:flex;align-items:center;gap:10px;flex:1;width:100%;min-width:0;min-height:54px;padding:8px 0;color:inherit;text-align:left;text-decoration:none}
+@media (hover:hover){:is(a,button).bz-st:hover b{text-decoration:underline;text-decoration-color:var(--sen2);text-underline-offset:3px}}
+.bz-st>span{flex:1;min-width:0}.bz-st :is(b,small){display:block}
+.bz-st>.ic{flex:none;color:var(--sub);transition:transform .15s}
+.on>.bz-sr .bz-st>.ic,.on>.bz-st>.ic{transform:rotate(90deg)}
+.bz-sb{min-width:0;padding:2px 0 12px}
+.bz-sb>.bz-bts>.bz-shizu:first-child{margin-left:-14px}
+.bz-ts{margin-top:14px}
+.bz-bn{padding:12px 15px!important;border-radius:10px;background:var(--haku);line-height:1.75;overflow-x:auto}
+.bz-bn+.bt{margin-top:8px}
+.bz-bn>:first-child{margin-top:0}.bz-bn>:last-child{margin-bottom:0}
+/* 記録。左に結果と、終わり方・仕事の名前。右に時刻とかかった時間 */
+.bz-kil .bz-st b{font-weight:var(--h5)}
+#bzmen .bz-kig{display:flex;flex-wrap:wrap;align-items:center;gap:0 9px;margin-top:2px}
+.bz-kig .bz-ow{font-size:var(--a)}
+.bz-kil .bz-st>time{align-self:flex-start;padding-top:3px;text-align:right}
+.bz-kil div.bz-st{padding-left:26px}
+.bz-kil .bz-ha{padding:0 0 16px 26px}
+
+/* 設定の 1 行。左に項目、右に選んだ値 */
+.bz-gy{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;min-height:46px;padding:5px 0;border-bottom:1px solid var(--sen)}
+.bz-gy>div{min-width:0;max-width:100%}
+.bz-gy>div:last-child{display:flex;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.bz-gy :is(b,small){display:block}.bz-gy b{font-weight:var(--h5)}
+.bz-gy :disabled{opacity:.6}
+/* 右へ 7px はみ出させて、▼ を行の右端にそろえる。幅の上限も同じだけ広げないと、値の字が切れる */
+#bzmen .bz-gy select{max-width:calc(100% + 7px);margin-right:-7px;padding:0 21px 0 9px;border-color:transparent;background-color:transparent;background-position:right 7px center;color:var(--sumi);text-align:right;text-align-last:right;field-sizing:content}
+@media (hover:hover){#bzmen .bz-gy select:hover{background-color:var(--haku2)}}
+.bz-gy.oboe{flex-wrap:nowrap}.bz-gy.oboe>div:last-child{flex:none;margin-right:-14px}
+.bz-gy:has(+:is(.bz-jk,.bz-gh)){border-bottom:0}
+.bz-gh{margin-top:-8px!important;padding-bottom:9px!important;border-bottom:1px solid var(--sen);color:var(--sub);font-size:var(--a);text-align:right}
+.bz-gl{margin-top:16px;border-top:1px solid var(--sen)}
+.bz-gl .bz-ran{margin:0;padding:10px 0;border-bottom:1px solid var(--sen)}
+.bz-gl>:last-child{border-bottom:0}
+.bz-unavailable,.bz-disabled{color:var(--sub)}
+/* 選べない訳を添えた行も、選んだ値は名前と同じ高さに置く */
+.bz-gy.bz-unavailable{flex-wrap:nowrap;align-items:flex-start;padding-top:9px}
+.bz-gy.bz-unavailable>div:last-child{flex:none;margin-top:-4px}
+/* 選べない物は、まとめて 1 行ずつ */
+.bz-nashi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;padding:5px 0!important;color:var(--sub);font-size:var(--b);line-height:1.65}
+.bz-nashi b{font-weight:var(--h5)}
+.bz-pn .bz-nashi b{min-width:9em}
+.bz-gy+.bz-nashi{margin-top:5px!important}
+.bz-dl .bz-nashi{padding:0!important;color:var(--sumi);font-size:var(--c)}.bz-dl .bz-nashi+.bz-nashi{margin-top:4px!important}.bz-dl .bz-nashi b{min-width:7em;color:var(--sub);font-size:var(--b);line-height:1.8}
+/* 見る所 */
+.bz-miru{display:flex;align-items:baseline;justify-content:space-between;gap:4px 14px;min-width:0}
+.bz-miru>:is(span,div){flex:1;min-width:0;line-height:1.7}
+.bz-miru .lk{flex:none;font-size:var(--b)}
+/* PC: 字の高さ (21px) より広く押せるようにする。位置は変えない */
+body:not(.ip) #bzmen :is(.bz-miru,h3) .lk{padding:3px 5px;margin-block:-3px;margin-right:-5px}
+.bz-miru>b{font-weight:var(--h5)}
+.bz-dl .bz-miru>b{display:none}
+.bz-gl .bz-sources{padding:11px 0;border-bottom:1px solid var(--sen)}
+.bz-gl .bz-miru{flex-wrap:wrap}
+.bz-gl .bz-miru>span{order:3;flex-basis:100%;color:var(--sub);font-size:var(--b)}
+.bz-source-list{margin-top:8px;border-top:1px solid var(--sen)}
+.bz-folder{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 0;border-bottom:1px solid var(--sen);font-size:var(--b)}
+.bz-folder input{flex:1 1 222px;min-width:min(222px,100%)}
+/* 文を書く欄 */
+.bz-ran{display:block;margin-top:14px}.bz-sb>.bz-ran:first-child{margin-top:2px}
+.bz-ran span{display:block;margin-bottom:5px;color:var(--sub);font-size:var(--b)}
+#bzmen .bz-1{padding-block:7px;line-height:1.55}
+#bzmen .bz-pn .bz-nh>div{flex:1;justify-items:stretch}
+.bz-ob{display:flex;gap:10px;margin-top:12px}.bz-ob input{flex:1;min-width:0}.bz-ob .bt{white-space:nowrap}
+.bz-ak{margin-top:28px;padding-top:12px;border-top:1px solid var(--sen)}
+.bz-ak .bz-tm{margin-top:0}
+.bz-ak>.bt{margin-left:-14px}
+/* 日と時刻 */
+/* 左に日、右に時刻を縦に並べる。時刻が 1 つなら「時刻を足す」は横に置く */
+.bz-jk{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.bz-jk>div{display:flex;flex-wrap:wrap;gap:8px}
+.bz-jk>.bz-jl{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:6px 4px}
+.bz-jl>span{display:contents}
+.bz-jl>.lk{margin-left:5px;min-height:34px}
+.bz-jl:has(.bz-x)>.lk{grid-column:1/-1;margin-left:2px;min-height:26px}
+.bz-jk small{flex-basis:100%}
+.bz-jk .lk{font-size:var(--b)}
+#bzmen .bz-jk input{max-width:100%;padding:4px 8px;font-variant-numeric:tabular-nums}
+.bz-x{display:grid;place-items:center;width:28px;height:34px;color:var(--sub)}
+@media (hover:hover){.bz-x:hover{color:var(--sumi)}}
+.bz-gl>.bz-jk{justify-content:flex-end;padding:0 0 11px;border-bottom:1px solid var(--sen)}
+
+/* モデル。PC は選ぶ欄の中にロゴを出し、iPhone は 1 つのボタンから下の面を開く */
+.bz-model{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:100%}
+#bzmen .bz-as{display:inline-flex;align-items:center;gap:0;flex:0 1 auto;min-width:0;max-width:100%;padding-left:9px;border:1px solid var(--sen2);border-radius:8px;background:#fff}
+@media (hover:hover){#bzmen .bz-as:hover{border-color:var(--sumi)}}
+#bzmen :is(.bz-as,.bz-pick) .ai{flex:none;width:17px;height:17px}
+#bzmen .bz-model select{padding:0 26px 0 8px;background-position:right 8px center}
+#bzmen .bz-model .bz-mos{height:32px;min-width:0;border:0;background-color:transparent}
+#bzmen .bz-pick{display:flex;align-items:center;gap:7px;min-height:34px;width:auto;padding:4px 24px 4px 9px;border:1px solid var(--sen2);background:#fff var(--bz-ya) no-repeat right 9px center;font-size:var(--b)}
+#bzmen .bz-pick small{font-size:inherit}
+#bzmen :is(.bz-ka,.bz-gy) :is(.bz-as,.bz-pick){border-color:transparent;background-color:transparent}
+@media (hover:hover){#bzmen :is(.bz-ka,.bz-gy) :is(.bz-as,.bz-pick):hover{background-color:var(--haku2)}}
+#bzmen .bz-ka .bz-model{gap:2px}
+#bzmen .bz-ka .bz-model>select{border-color:transparent;background-color:transparent;color:var(--sub);field-sizing:content}
+@media (hover:hover){#bzmen .bz-ka .bz-model>select:hover{background-color:var(--haku2);color:var(--sumi)}}
+#bzmen .bz-gy .bz-model{gap:0;max-width:calc(100% + 7px);margin-right:-7px}
+#bzmen .bz-gy .bz-model select{max-width:100%;margin-right:0;padding:0 21px 0 7px;background-position:right 7px center}
+/* PC の選ぶ欄は、モデルも、いつ動かすなども、同じ形の一覧を開く。iPhone は iOS の選ぶ面を使う */
+@supports (appearance:base-select){
+body:not(.ip) #bzmen select,body:not(.ip) #bzmen select::picker(select){appearance:base-select}
+body:not(.ip) #bzmen select{display:inline-flex;align-items:center;gap:6px;min-height:0;white-space:nowrap;field-sizing:content}
+body:not(.ip) #bzmen .bz-jk select{min-width:104px}
+#bzmen select::picker-icon{display:none}
+body:not(.ip) #bzmen select::picker(select){min-width:max(150px,anchor-size(width));max-width:min(460px,96vw);max-height:min(790px,calc(100% - 12px));position-try-order:most-block-size;margin:6px 0;padding:6px;border:1px solid var(--sen2);border-radius:12px;background:#fff;color:var(--sumi);box-shadow:0 10px 30px rgba(21,32,44,.18);overflow-y:auto;scrollbar-width:thin}
+body:not(.ip) #bzmen .bz-mos::picker(select){min-width:212px}
+/* 長い一覧は広い側へ開き、画面に入る高さで止めて、中をスクロールする。12 行までは、下に入れば下へ、入らなければ上へ開く */
+@position-try --bz-naka{position-area:block-end span-inline-end;max-height:calc(100% - 12px)}
+@position-try --bz-naka-migi{position-area:block-end span-inline-start;max-height:calc(100% - 12px)}
+body:not(.ip) #bzmen select:not(:has(optgroup,:nth-child(13)))::picker(select){max-height:none;position-try-order:normal;position-try-fallbacks:block-start span-inline-end,--bz-naka}
+/* 右端の欄は、右端をそろえて開く */
+body:not(.ip) #bzmen .bz-gy select::picker(select){position-area:block-end span-inline-start;position-try-fallbacks:block-start span-inline-start}
+body:not(.ip) #bzmen .bz-gy select:not(:has(optgroup,:nth-child(13)))::picker(select){position-try-fallbacks:block-start span-inline-start,--bz-naka-migi}
+#bzmen select optgroup{padding:0;text-align:left;text-align-last:left;color:var(--sub);font-size:12px;font-weight:700;white-space:normal}
+#bzmen select optgroup+optgroup{margin-top:6px;padding-top:6px;border-top:1px solid var(--sen)}
+#bzmen select optgroup:disabled :is(option,legend){color:var(--sub);cursor:default}
+#bzmen select option{display:flex;align-items:center;gap:9px;min-height:32px;padding:0 10px;border-radius:7px;color:var(--sumi);font-size:13px;font-weight:400;text-align:left;text-align-last:auto;white-space:nowrap;cursor:pointer}
+#bzmen select option svg{flex:none}
+#bzmen select option::checkmark{order:9;margin-left:auto;content:"✓";color:var(--aos);font-weight:700}
+#bzmen select option:is(:hover,:focus-visible){background:var(--haku2);outline:none}
+#bzmen select option:checked{background:#e3eefb;font-weight:700}
+}
+.bz-picks{width:min(440px,96vw);max-height:min(78dvh,720px);margin:auto;padding:0;border:1px solid var(--sen);border-radius:16px;background:#fff;color:var(--sumi);overflow:auto;overscroll-behavior:contain}
+.bz-picks:focus{outline:0}
+.bz-picks::backdrop{background:#1425364f}
+.bz-picks header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 18px;background:#fff}
+.bz-picks header b{font-size:var(--d)}
+.bz-ef{display:grid;gap:6px;padding:2px 18px 12px;border-bottom:1px solid var(--sen)}
+.bz-ef b{color:var(--sub);font-size:var(--b)}
+.bz-ef>div{display:flex;padding:3px;border-radius:12px;background:var(--haku2)}
+.bz-ef button{flex:1 1 auto;padding:0 6px;text-align:center;border-radius:9px;font-size:var(--b);min-height:36px}
+.bz-ef button[aria-checked=true]{background:#fff;box-shadow:0 1px 4px rgba(15,28,42,.16)}
+.bz-picklist{padding:4px 8px calc(env(safe-area-inset-bottom,0px) + 12px)}
+.bz-picklist h3{padding:10px 10px 4px;color:var(--sub);font-size:var(--b)}
+#bzmen .bz-picklist .bt{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:0 12px 0 10px;border:0;border-radius:10px;background:none}
+@media (hover:hover){#bzmen .bz-picklist .bt:hover{background:var(--haku)}}
+#bzmen .bz-picklist .bt[aria-pressed=true]{background:var(--aou)}
+.bz-picklist .ai{flex:none;width:18px;height:18px}
+.bz-picklist .bt>.ic{margin-left:auto;color:var(--aos)}
+
+/* iPhone */
+
+.ip .bz-gy{min-height:50px;padding:3px 0}
+.ip .bz-gy.oboe{flex-wrap:wrap}
+.ip .bz-gl .bz-miru{align-items:center}
+.ip .bz-gl .bz-sources{padding:3px 0 11px}
+.ip .bz-gl .bz-miru>b{line-height:44px}
+.ip .bz-x{width:44px;height:44px}
+/* iPhone の時刻の欄は min-height を受け付けず、枠の分を高さの外に足す。42 + 2 で、隣の欄と同じ 44 になる */
+.ip #bzmen input[type=time]{height:42px;padding-block:0}
+.ip .bz-jk .lk{display:inline-flex;align-items:center}
+.ip #bzmen .lk{text-align:right}
+.ip #bzmen .bz-ka .bz-model>.bz-pick{padding-left:8px}
+.ip #bzmen :is(.bz-pick,.bz-pick small){font-size:var(--c)}
+.ip #bzmen .bz-memory .bt{min-height:44px}
+/* 下から出る面 */
+.ip .bz-picks{width:100vw;max-width:none;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 40px);margin:auto 0 0;border-width:1px 0 0;border-radius:22px 22px 0 0}
+.ip :is(.bz-picks,.bz-kd)>header{padding-top:18px}
+.ip :is(.bz-picks,.bz-kd)>header::before{content:"";position:absolute;top:8px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--sen2)}
+.ip #bzmen .bz-ef button{min-width:0}
+.ip #bzmen .bz-picklist .bt{min-height:48px;font-size:var(--c)}
+:root:not(.tomeu) .ip :is(.bz-picks,.bz-kd)[open]{animation:bz-ue .24s cubic-bezier(.2,.8,.3,1)}
+:root:not(.tomeu) :is(.bz-picks,.bz-kd)[open]::backdrop{animation:bz-usu .2s ease-out}
+@keyframes bz-ue{from{transform:translateY(100%)}}
+@keyframes bz-usu{from{opacity:0}}
+/* 「画面のアニメーションを切る」のときは、ここの動きも全部止める */
+.tomeu #bzmen *,.tomeu #bzmen ::before,.tomeu #bzmen ::after{animation:none!important;transition:none!important}
