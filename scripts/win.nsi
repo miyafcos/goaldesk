@@ -63,18 +63,25 @@ VIAddVersionKey /LANG=1041 "LegalCopyright" " "
       SetErrorLevel 1
       Quit
     ${EndIf}
-    ; この 2 つのフォルダは、このインストーラーが作った物だけが入っている
-    RMDir /r "$INSTDIR\python"
-    RMDir /r "$INSTDIR\server"
   ${EndIf}
 !macroend
 
 Function .onInit
-  StrCpy $INSTDIR "${OKI}" ; /D= で、ほかの場所を指しても使わない。上の 2 つを消すので
+  StrCpy $INSTDIR "${OKI}" ; /D= で、ほかの場所を指しても使わない。python・server・mae のフォルダを消すので
 FunctionEnd
 
 Section "GoalDesk"
   !insertmacro TOMERU
+  ; 前の版を mae へ動かしてから置く。アカウントの部品は、サーバーが止まってからも、仕事を済ませるまで最長 60 秒動く。AI が打ったコマンドの Python も、動いていることがある。動いている物は、上書きも削除もできないが、フォルダごと動かすことはできる。mae に残った物は、次に入れるときに消える
+  RMDir /r "$INSTDIR\mae"
+  StrCpy $2 1
+  ${While} ${FileExists} "$INSTDIR\mae\$2\*.*"
+    IntOp $2 $2 + 1
+  ${EndWhile}
+  CreateDirectory "$INSTDIR\mae\$2"
+  Rename "$INSTDIR\python" "$INSTDIR\mae\$2\python"
+  Rename "$INSTDIR\server" "$INSTDIR\mae\$2\server"
+  Rename "$INSTDIR\goaldesk-accounts.exe" "$INSTDIR\mae\$2\goaldesk-accounts.exe"
   SetOutPath "$INSTDIR"
   ClearErrors
   File "..\target\release\GoalDesk.exe"
@@ -87,6 +94,7 @@ Section "GoalDesk"
     SetErrorLevel 1
     Quit
   ${EndIf}
+  RMDir /r "$INSTDIR\mae"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "${MENYUU}\GoalDesk.lnk" "$INSTDIR\GoalDesk.exe"
   ; 通知を押したときに開くリンク (goaldesk:会話の番号)
@@ -107,7 +115,18 @@ SectionEnd
 Section "Uninstall"
   !insertmacro TOMERU
   Delete "$INSTDIR\GoalDesk.exe"
-  Delete "$INSTDIR\goaldesk-accounts.exe"
+  ${ForEach} $2 1 65 + 1 ; 動いている部品が、仕事を済ませて終わるのを待つ
+    RMDir /r "$INSTDIR\python"
+    RMDir /r "$INSTDIR\server"
+    RMDir /r "$INSTDIR\mae"
+    Delete "$INSTDIR\goaldesk-accounts.exe"
+    ${IfNot} ${FileExists} "$INSTDIR\python\*.*"
+    ${AndIfNot} ${FileExists} "$INSTDIR\mae\*.*"
+    ${AndIfNot} ${FileExists} "$INSTDIR\goaldesk-accounts.exe"
+      ${ExitFor}
+    ${EndIf}
+    Sleep 1000
+  ${Next}
   Delete "$INSTDIR\LICENSE-accounts.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

@@ -178,7 +178,8 @@ pub fn okosu(h: &Hikisuu) -> Result<(), String> {
 /// 止められなければ、先に止めた bot を戻して、理由を kidou.log にも書く
 pub fn tomeru(h: &Hikisuu, kurasu: &str) -> Result<(), String> {
     let _ = fs::write(kiroku(h), "");
-    let naka = h.moto.is_some() && h.kidou.is_file(); // 指定した場所のサーバーは、アプリを入れ替えても変わらないので、止めない
+    // 指定した場所のサーバーは、アプリを入れ替えても変わらないので、止めない。Python が無いのは、前に入れる途中で止まったとき。止める手段が無いので、先へ進ませる
+    let naka = h.moto.is_some() && h.kidou.is_file() && h.python.is_file();
     if naka && hitotsu(h, &h.bot(), &["--tomeru", "--koko"])? != 0 {
         return Err("bot が仕事をしている。終わってから、もう一度する".into());
     }
