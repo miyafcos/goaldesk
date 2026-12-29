@@ -107,7 +107,7 @@ def kakikaeru(saki: Path) -> None:
     for f, l in {"kishu.py": [("(8987, 8988) if MAC else (8997, 8998)", f"({PORT}, {PORT + 1})"), ('"/opt/homebrew/bin", "/usr/local/bin", ', "")], "haishin.py": [("else 8975 if", f"else {BOT} if")], "bot/bot_kidou.py": [("default=8975", f"default={BOT}")],
                  "bot/bot_sv.py": [("default=8975", f"default={BOT}"), ("x.port != 8975", f"x.port != {BOT}")], "tsuchi.py": [('AUMID = "GoalDesk.Tsuchi"', 'AUMID = "GoalDesk.Kensa"')],
                  "kinou/soto.py": [('    return any(_na(x[1]) == "mycmux" for x in _hitotoori().values())\n', '    return (HOME / "mycmux_ga_ugoiteiru").exists()\n')],
-                 "kinou/akaunto_buhin.py": [('"--shared", str(shared)]', '"--shared", str(shared), "--home", str(Path.home())]')]}.items():
+                 "kinou/akaunto_buhin.py": [('"--shared", str(kyuu)]', '"--shared", str(kyuu), "--home", str(Path.home())]')]}.items():
         p = saki / f
         w = p.read_text(encoding="utf-8")
         for a, b in l:

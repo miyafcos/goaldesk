@@ -8,10 +8,13 @@
   ASK            質問を開く。ASKK なら、答えの欄に書きかけがある
   OSOI: <秒>     このあと「/exit」で終わるときに、その秒だけかかる (PC が混んでいるときの本物と同じに、様子のファイルを先に片付ける)
   KAKI: <文>     番が終わったあと、その文を入力欄に書きかけにする
+  GAZOU          画像のファイルを開いた記録を書く
+  ASSHUKU: <秒>  その秒だけ、圧縮中の表示を出す。記録は増えない
 「/exit」と、Mac では親のプロセスが SIGTERM で終わったときに、片付けて終わる。
 """
 from __future__ import annotations
 
+import base64
 import codecs
 import datetime as dt
 import json
@@ -20,12 +23,14 @@ import queue
 import re
 import select
 import shlex
+import struct
 import subprocess
 import sys
 import threading
 import time
 import unicodedata
 import uuid
+import zlib
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -33,6 +38,13 @@ from typing import Any
 WIN = sys.platform == "win32"
 IE, PID = Path.home() / ".claude", int(os.environ["NISE_PID"])
 SEN = "─" * 60
+
+
+def png(yoko: int = 40, tate: int = 30) -> bytes:
+    """検査用の画像 1 枚"""
+    def kata(na: bytes, b: bytes) -> bytes:
+        return struct.pack(">I", len(b)) + na + b + struct.pack(">I", zlib.crc32(na + b))
+    return b"\x89PNG\r\n\x1a\n" + kata(b"IHDR", struct.pack(">IIBBBBB", yoko, tate, 8, 2, 0, 0, 0)) + kata(b"IDAT", zlib.compress(b"".join(b"\0" + os.urandom(yoko * 3) for _ in range(tate)))) + kata(b"IEND", b"")
 
 
 def haba(w: str) -> int:
@@ -147,6 +159,14 @@ class Claude:
                 f.with_suffix(".tmp").write_text(json.dumps([p.returncode, p.stdout, p.stderr]), encoding="utf-8")
                 f.with_suffix(".tmp").replace(f)
                 r = [f"終了コード {p.returncode}"]
+            elif x == "GAZOU":
+                i = "toolu_" + uuid.uuid4().hex
+                self.kaku("assistant", [{"type": "tool_use", "id": i, "name": "Read", "input": {"file_path": f"{self.cwd}/e.png"}}], "tool_use")
+                self.kaku("user", [{"type": "tool_result", "tool_use_id": i, "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png()).decode()}}]}])
+            elif m := re.match(r"ASSHUKU: ([\d.]+)", x):
+                self.l.append(f"✻ Compacting conversation… ({m[1]}s)")
+                self.egaku()
+                time.sleep(float(m[1]))
             elif m := re.match(r"OSOI: ([\d.]+)", x):
                 self.osoi = float(m[1])
             elif x in ("ASK", "ASKK"):

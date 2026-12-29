@@ -13,7 +13,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from kensa_dai import PORT, Dai, dai, ima, matsu, miru, owari, rep, ryou, tanomu, ugoku
+from kensa_dai import PORT, Dai, dai, ima, matsu, miru, owari, rep, ryou, tanomu, ugoku, zenbu
+from kensa_dai import ko as toru
 
 
 def yaru(d: Dai, i: str, w: str, byou: float = 20) -> tuple[int, dict[str, Any]]:
@@ -55,6 +56,11 @@ def tooshi(d: Dai) -> None:
     miru("40 行の文が、1 字も変わらずに届く", r["ok"] and matsu(lambda: len(rep(oya)) > n, 30) and kiita(d, oya) == nagai, (r, kiita(d, oya)[:600], d.log()[-900:]))
     c, r = yaru(d, oya, "list")
     miru("セッションの中から、一覧を読める", c == 0 and [z["relation"] for z in r.get("sessions", [])] == ["self"], (c, r))
+    asu = str(tanomu("/api/tanomu", w="GAZOU\nASSHUKU: 60", n="圧縮中のセッション", ai="Claude").get("id") or "")
+    e = matsu(lambda: ima().get(asu, {}).get("e"), 20) or [""]
+    s, b = toru(f"/e/{e[0]}.jpg")
+    miru("AI が開いた画像が出る", s == 200 and b.startswith(b"\xff\xd8"), (e, s, len(b), ima().get(asu)))
+    miru("60 分の帯が出る", json.loads(toru("/api/nagare")[1]).get(asu), ima().get(asu))
     sh = (d.ie / "shigoto").as_posix()
     (d.ie / "shigoto/spec.md").write_text("子の仕事\nSLEEP: 4\n", encoding="utf-8")
     c, r = yaru(d, oya, f"start --prompt-file {sh}/spec.md --cwd {sh} --name 子のセッション --effort medium", 60)
@@ -101,6 +107,10 @@ def tooshi(d: Dai) -> None:
     miru("待つコマンドは、質問が開いたことを知らせる", c == 0 and r["finished"][0].get("question") == "どちらにする？", (c, r))
     q = [subprocess.run([sys.executable, "-X", "utf8", str(d.saki / "goaldesk_seki.py"), "list"], env={**d.env, **e}, capture_output=True, encoding="utf-8", timeout=30) for e in ({"GOALDESK_SEKI": "0" * 12, "GOALDESK_PORT": str(PORT)}, {})]
     miru("GoalDesk のセッションの外からは使えない", [y.returncode for y in q] == [1, 2], [(y.returncode, y.stdout, y.stderr) for y in q])
+    j = matsu(lambda: (zenbu().get("jou") or {}).get(asu), 40)
+    miru("記録が増えない間も、圧縮中だと分かる", j and j[0] == "a", (j, ima().get(asu)))
+    tanomu("/api/tojiru", s=asu)
+    matsu(lambda: asu not in ima(), 15)
     mae = {p.pid for p in ugoku(d.ne) if "claude" in p.name()}
     d.kidou("--tomeru")
     d.hajimeru()
