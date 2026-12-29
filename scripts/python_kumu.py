@@ -50,6 +50,15 @@ def sagasu(site: list[Path], na: str, han: str) -> Iterator[tuple[Path, Path]]:
             yield p, Path(f.as_posix())
 
 
+def basho_kesu(moto: Path, saki: Path, lib: Path) -> None:
+    """Mac の Python に書いてある、コピー元の場所を消す。使う Mac には無い場所で、ビルドした人の名前が入っている"""
+    for p in lib.glob("_sysconfigdata_*.py"):
+        p.write_text(p.read_text(encoding="utf-8").replace(str(moto), "/install"), encoding="utf-8")
+    for p in (saki / "lib").glob("libpython3.12*.dylib"):
+        subprocess.run(["install_name_tool", "-id", f"@rpath/{p.name}", str(p)], check=True, capture_output=True)
+        subprocess.run(["codesign", "--force", "-s", "-", str(p)], check=True, capture_output=True)
+
+
 def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("saki", type=Path)
@@ -77,6 +86,8 @@ def main() -> None:
     for p, r in l:
         (saki / r).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(p, saki / r)
+    if not WIN:
+        basho_kesu(moto, saki, saki / lib)
     s = saki / lib / "site.py"
     w = s.read_text(encoding="utf-8")
     assert w.count("\nENABLE_USER_SITE = None\n") == 1

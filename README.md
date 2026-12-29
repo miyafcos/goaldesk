@@ -1,6 +1,6 @@
 # GoalDesk
 
-AI に任せた仕事を 1 つの画面で見て、返事を書けるデスクトップアプリ。Claude Code・claude-codex・Codex・Grok・Antigravity (agy) のセッションを扱う。Windows と Mac (Apple Silicon) で動く。mycmux は要らない。
+AI に任せた仕事を 1 つの画面で見て、返事を書けるデスクトップアプリ。Claude Code・claude-codex・Codex・Grok・Antigravity (agy) のセッションを扱う。Windows と Mac (Apple Silicon・macOS 14.4 以降) で動く。mycmux は要らない。
 
 - セッションを始める・返事を書く・質問に答える・止める・閉じる。画面を閉じても、サーバーが落ちても、セッションは動き続ける
 - ふつうのターミナルや mycmux で動いているセッションも一覧に出し、ボタンで GoalDesk に移す。会話は続きから動く
@@ -22,8 +22,10 @@ Python は入れなくてよい (アプリに入れてある)。`claude`・`code
 
 ### Mac
 
-1. `GoalDesk-<版>-mac.zip` を広げて、`GoalDesk.app` を「アプリケーション」フォルダに置く
-2. 署名していないので、初めて開くと止められる。「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で進む
+1. [GoalDesk-mac.zip](https://github.com/miyafcos/goaldesk/releases/latest/download/GoalDesk-mac.zip) を広げて、`GoalDesk.app` を「アプリケーション」フォルダに置く
+2. 開く。Developer ID で署名し、Apple の公証を通してある
+
+自分でビルドした `.app` をほかの Mac で開くと止められる。「システム設定」→「プライバシーとセキュリティ」→「このまま開く」で進む。
 
 PC の通知は Windows だけに出る。
 
@@ -98,6 +100,7 @@ Rust (stable) と Python 3.12 が要る。Python には `scripts/requirements.tx
 ```
 python -X utf8 scripts/win.py                                  # Windows。NSIS 3 も要る。dekita/GoalDesk-<版>-setup.exe ができる
 PYTHON=<python3.12 の場所> scripts/mac.sh                       # Mac。dekita/GoalDesk.app と dekita/GoalDesk-<版>-mac.zip ができる
+scripts/mac_haifu.sh                                           # Mac。配る zip を作る (Developer ID の署名と公証)。使い方はファイルの先頭
 cargo test                                                     # アプリ本体
 cd accounts && cargo test                                      # アカウントの部品。通しの検査は accounts/README.md
 ```
@@ -123,7 +126,7 @@ python -X utf8 scripts/konnyuu.py <開発フォルダ> origin/master..master
 
 ## ライセンス
 
-- `accounts/` は mycmux から取り込んだコードを含むので GPL-3.0 (`accounts/LICENSE`)
-- アプリに入れる Python のパッケージのうち、PyMuPDF は AGPL-3.0
-- ほかのコードのライセンスは決めていない。このリポジトリやアプリを社外に配る前に決める
-- できたアプリの中には、ビルドした PC のユーザー名がフォルダの場所として残る。社外に配る物は、GitHub Actions など別の環境でビルドする
+- GoalDesk は AGPL-3.0 (`LICENSE`)。PDF の表示に使う PyMuPDF が AGPL-3.0 なので、それに合わせた
+- `accounts/` は mycmux から取り込んだコードを含むので GPL-3.0 (`accounts/LICENSE`)。別のプログラムとして動く
+- アプリに入れた Rust の部品のライセンスは、`GoalDesk.app/Contents/Resources/LICENSE-buhin.txt` にまとめてある (`scripts/raisensu.py` が作る)。Python のパッケージの物は、それぞれの `*.dist-info` にある。入れた版は `scripts/requirements.txt` のとおりで、ソースは PyPI にある
+- Windows のアプリには、ビルドした PC のユーザー名がフォルダの場所として残る。社外に配る前に消す。Mac のアプリには残らない (`scripts/mac.sh` が調べて、残っていれば止まる)

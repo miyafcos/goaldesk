@@ -9,6 +9,8 @@
 #   OFFLINE=1   手元にあるクレートだけでビルドする
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# 実行ファイルに残る場所から、ビルドした人のフォルダ名を消す。あとに書いた方が先に当たる
+export RUSTFLAGS="--remap-path-prefix=$HOME=home --remap-path-prefix=$PWD=goaldesk" MACOSX_DEPLOYMENT_TARGET=14.4
 HAN=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
 cargo build --release ${OFFLINE:+--offline}
 D=dekita/GoalDesk.app
@@ -25,7 +27,9 @@ if [ -n "${URL:-}" ]; then
 else
   (cd accounts && cargo build --release ${OFFLINE:+--offline})
   cp accounts/target/release/goaldesk-accounts "$A/MacOS/goaldesk-accounts"
+  cp LICENSE "$A/Resources/LICENSE.txt"
   cp accounts/LICENSE "$A/Resources/LICENSE-accounts.txt"
+  python3 scripts/raisensu.py "$A/Resources/LICENSE-buhin.txt" ${OFFLINE:+--offline}
   cp -R server "$A/Resources/server"
   if [ ! -x dekita/mac/python/bin/python3.12 ]; then
     # shellcheck disable=SC2086
@@ -48,7 +52,7 @@ cat >"$A/Info.plist" <<P
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleIdentifier</key><string>local.goaldesk</string>
+  <key>CFBundleIdentifier</key><string>io.github.miyafcos.goaldesk</string>
   <key>CFBundleName</key><string>GoalDesk</string>
   <key>CFBundleExecutable</key><string>GoalDesk</string>
   <key>CFBundleIconFile</key><string>GoalDesk</string>
@@ -57,12 +61,17 @@ cat >"$A/Info.plist" <<P
   <key>CFBundleVersion</key><string>$HAN</string>
   <key>CFBundleDevelopmentRegion</key><string>ja</string>
   <key>CFBundleLocalizations</key><array><string>ja</string></array>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.4</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>
 P
+NOKORI=$(grep -rlF "$HOME" "$D" || true)
+if [ -n "$NOKORI" ]; then
+  printf 'ビルドした人のフォルダ名が残っている\n%s\n' "$NOKORI" >&2
+  exit 1
+fi
 [ -e "$A/MacOS/goaldesk-accounts" ] && codesign --force -s - "$A/MacOS/goaldesk-accounts"
 codesign --force -s - "$D"
 codesign --verify --strict "$D"
