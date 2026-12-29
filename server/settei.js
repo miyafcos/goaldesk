@@ -27,6 +27,7 @@ function sttIcon(k){
     ai:'<path d="M6 4v5m0 4v7M18 4v9m0 4v3M12 4v1m0 4v11"/><circle cx="6" cy="11" r="2"/><circle cx="18" cy="15" r="2"/><circle cx="12" cy="7" r="2"/>',
     skill:'<path d="m12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 4-9 5-9-5"/>',
     gamen:'<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+    reset:'<circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l3.7 2.2"/>',
     koushin:'<path d="M20.3 9a8.5 8.5 0 0 0-15-2.3L3 9m0-5v5h5m-4.3 6a8.5 8.5 0 0 0 15 2.3L21 15m0 5v-5h-5"/>',
     kiri:'<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4 4-4-4 4-4"/>',
     tsugi:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
@@ -214,7 +215,8 @@ function sttHiraita(x,g){
   const quotas = [...(g.wk || !g.mo.length ? [['週',g.wk]] : []),
     ...(g.h5 || ['Claude','Codex'].includes(a) ? [['5時間',g.h5]] : []), ...g.mo.map(([k,p,t])=>[k,[p,t]])];
   const mode = STT.nokori?'残り':'使用率';
-  const stats = quotas.map(([k,m])=>`<div><strong>${esc(k)}</strong><b>${sttValue(m)}</b><span>${m?sttHi(m[1]):'—'}</span></div>`).join('');
+  const now = imaS(), next = sttResetNext(g,now);
+  const stats = quotas.map(([k,m])=>`<div><strong>${esc(k)}</strong><b>${sttValue(m)}</b><span>${m?sttResetTime(m[1],next,now):'—'}</span></div>`).join('');
   const l = [];
   if (g.plan) l.push(['プラン',g.plan]);
   if (g.kc) {
@@ -405,16 +407,40 @@ function sttFilters(x,groups){
   return `<h3>サービスで絞り込み</h3>${['',...groups].map(item).join('')}`;
 }
 
-function sttMeter(label,m,cl='',model=false){
+// 取得時刻や券の期限と混ぜず、各枠が返した日時だけを比較する。
+function sttResetNext(g,now){
+  const times = [g.wk?.[1],g.h5?.[1],...g.mo.map(m=>m[2])];
+  return Math.min(...times.filter(t=>sttResetValid(t,now)));
+}
+
+function sttResetValid(t,now){
+  return Number.isFinite(t) && t>now && t<253402300800;
+}
+
+function sttResetLabel(t,now){
+  if (!sttResetValid(t,now)) return '時刻不明';
+  return sttMD(t)+' '+sttHM(t).padStart(5,'0');
+}
+
+function sttResetTime(t,next,now){
+  if (!sttResetValid(t,now)) return '<span class="gd-unknown">時刻不明</span>';
+  const first = t===next, date = new Date(t*1000);
+  const label = (first?'次のリセット':'リセット')+' '+date.getFullYear()+'/'+sttResetLabel(t,now);
+  return `<time class="gd-reset${first?' gd-first':''}" datetime="${date.toISOString()}" title="${label}" aria-label="${label}"><span>${first?sttIcon('reset'):''}${sttMD(t)}</span> <span>${sttHM(t).padStart(5,'0')}</span></time>`;
+}
+
+function sttMeter(label,m,next,now,cl='',model=false){
   const p = m?.[0], t = m?.[1], have = Number.isFinite(p);
   const left = Math.max(0,Math.round((100-p)*100)/100);
   const value = STT.nokori ? left : p;
-  const time = t ? sttHi(t) : '時刻不明';
-  const tip = have ? `${label}の使用率 ${p}%　残り ${left}%　リセット ${time}` : label+'の使用率は不明';
+  const reset = sttResetValid(t,now);
+  const info = (reset && t===next ? '次のリセット' : 'リセット')+' '+sttResetLabel(t,now);
+  const tip = (have ? `${label}の使用率 ${p}%　残り ${left}%` : label+'の使用率は不明')+(m?'　'+info:'');
   const level = !have ? 'empty' : p>=100 ? 'limit' : p>=80 ? 'low' : 'ok';
   return `<span class="gd-meter ${cl}" data-level="${level}" role="img" aria-label="${esc(tip)}" title="${esc(tip)}">
     ${model?`<span class="gd-model-name">${esc(label)}</span>`:''}
-    ${have?`<span class="gd-track"><i style="width:${Math.min(100,Math.max(0,value))}%"></i></span><b>${value}%</b><span class="stt-toki">${time}</span>`:'<span class="gd-none">—</span>'}</span>`;
+    ${have?`<span class="gd-track"><i style="width:${Math.min(100,Math.max(0,value))}%"></i></span><b>${value}%</b>`:'<span class="gd-none">—</span>'}
+    ${m?`<span class="stt-toki">${sttResetTime(t,next,now)}</span>`:''}</span>`;
 }
 
 function sttStatus(x,g){
@@ -455,17 +481,20 @@ function sttRowAction(x,g){
 function sttAccount(x,g){
   const {i,ai:a,wk,h5} = g;
   const na = !x.account_mode && (g.na==='使用中' || g.na==='名前なし') ? '名前不明' : g.na;
-  const models = !wk && g.mo.length>0;
-  const only = models && a==='agy' && !h5 && x.l.filter(r=>r.ai===a).length===1;
+  const now = imaS(), next = sttResetNext(g,now);
+  // 週の枠にまとめたモデルでも、次に戻るものは一覧に出す。
+  const visible = wk ? g.mo.filter(m=>m[2]===next) : g.mo;
+  const models = visible.length>0;
+  const only = !wk && models && a==='agy' && !h5 && x.l.filter(r=>r.ai===a).length===1;
   const why = g.dame_kirikae || g.w || '';
   const title = `${sttServiceName(a)}　${only?'モデル別の枠':na}`;
   const label = `<span class="stt-na"><span>${esc(na)}</span>${sttStatus(x,g)}</span>`;
-  const cells = only ? '' : label + sttMeter('週',wk,'stt-wk') + sttMeter('5時間',h5,'stt-h5');
-  const more = models ? `<span class="gd-models">${g.mo.map(([k,p,t])=>sttMeter(k,[p,t],'',true)).join('')}</span>` : '';
+  const cells = only ? '' : label + sttMeter('週',wk,next,now,'stt-wk') + sttMeter('5時間',h5,next,now,'stt-h5');
+  const more = models ? `<span class="gd-models">${visible.map(([k,p,t])=>sttMeter(k,[p,t],next,now,'',true)).join('')}</span>` : '';
   const ops = IP || only ? '' : `<div class="gd-actions">${sttRowAction(x,g)}
     ${sttBotan('sonota',i,'⋯',false,` aria-label="${esc(title)} のその他の操作" aria-haspopup="dialog"`)}</div>`;
   const note = g.w && !['login','dame','furui'].includes(g.st) ? g.w : '';
-  const full = !models ? g.mo.filter(m=>m[1]>=100 && wk?.[0]!==100).map(m=>m[0]+' の枠が上限') : [];
+  const full = g.mo.filter(m=>!visible.includes(m) && m[1]>=100 && wk?.[0]!==100).map(m=>m[0]+' の枠が上限');
   const info = [note,...full].filter(Boolean).join('　');
   return `<div class="stt-gyo gd-account${only?' gd-model-row':''}" data-row="${esc(i)}" role="listitem">
     <button type="button" class="stt-motto" data-stt-act="motto" data-i="${esc(i)}" data-f="stt-motto-${esc(i)}" aria-haspopup="dialog" title="${esc(why || title+' の詳細')}">
@@ -536,7 +565,8 @@ function sttKoushin(x){
   const ago = t ? (sttMD(t)===sttMD(imaS()) ? sttHM(t) : sttHi(t))+' ' : '';
   const button = sttBotan('koushin','waku',yomi?'更新中':ago+'更新',yomi || Date.now()<STT.osenai,
     ' aria-label="枠を更新" title="枠を更新"').replace('>', '>'+sttIcon('koushin'));
-  return mode + button + (IP?'':sttAddButton(x));
+  const key = `<span class="gd-reset-key">${sttIcon('reset')}次のリセット</span>`;
+  return `<div class="gd-reading">${mode}${key}</div>` + button + (IP?'':sttAddButton(x));
 }
 
 function sttEgaku(){
@@ -553,6 +583,12 @@ function sttEgaku(){
   irekae($('.stt-shira'),sttShirase());
   const add = x?.account_mode===2 && (STT.tasu || !x.l.length);
   irekae(tab,(add?sttTsuika(x):'')+sttRoster(x,groups));
+  // 次の境目で表示だけを更新する。利用枠を取りに行く間隔は変えない。
+  clearTimeout(STT.resetTimer);
+  const now = imaS(), next = Math.min(...(x?.l || []).map(g=>sttResetNext(g,now)));
+  if (Number.isFinite(next)) STT.resetTimer = setTimeout(()=>{
+    if (sttAka() && !document.hidden) sttEgaku();
+  },Math.min(2147483647,Math.ceil((next-now)*1000)+50));
   const d = STT.dialog;
   if (d?.open && d.dataset.rowId) {
     const g = x?.l.find(r=>r.i===d.dataset.rowId);
@@ -673,7 +709,7 @@ function sttKiriHtml(o){
     if (g.h5) items.push(['5 時間',...g.h5]);
     if (!items.length) items.push(['週',null,null]);
     const start = `<th scope="row" rowspan="${items.length}">${w}</th><td rowspan="${items.length}">${esc(g.na)}</td>`;
-    return items.map(([k,p,t],j)=>`<tr>${j?'':start}<td>${kuwashiku?sttHojo(k):''}${sttValue([p])}</td><td>${sttHi(t)}</td></tr>`).join('');
+    return items.map(([k,p,t],j)=>`<tr>${j?'':start}<td>${kuwashiku?sttHojo(k):''}${sttValue([p])}</td><td>${sttResetLabel(t,imaS())}</td></tr>`).join('');
   };
   const h = sttSekiHtml(o);
   return `<table class="stt-hikaku"><thead><tr><th></th><th>アカウント</th><th>${kuwashiku?'':'週の'}${STT.nokori?'残り':'使用率'}</th><th>リセット日時</th></tr></thead><tbody>${row('いま',o.ima)}${row('次',o.tsugi)}</tbody></table>
