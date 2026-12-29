@@ -1,18 +1,38 @@
 /* bot かグループを開いた画面。PC は 左に並び・中央に会話・右に設定かスレッド、iPhone は 1 画面ずつ。
    会話の 1 件ずつの見た目は kaiwa.css */
-.bz-he{display:grid;grid-template-columns:272px minmax(0,1fr) 400px;height:100%}
+.bz-he{display:grid;height:100%}
+/* 本文の行幅と入力欄の両端をそろえる。幅は外の稼働中の欄を除いた領域を基準にする。 */
+:is(.bz-he:not(.bz-he2),.bz-ipk,.bz-ipn){
+  --gd-nav:clamp(176px,18.5cqi,252px);--gd-pane:clamp(276px,27cqi,368px);--gd-line:700px;
+  --gd-avatar:32px;--gd-name:var(--gd-letter);--gd-letter:max(15px,var(--c));--gd-heading:var(--d);
+  --gd-row:5px;--gd-leading:1.66
+}
+html[data-gd-layout="a"] :is(.bz-he:not(.bz-he2),.bz-ipk,.bz-ipn){
+  --gd-nav:clamp(190px,22cqi,304px);--gd-pane:clamp(276px,27cqi,352px);--gd-line:760px;
+  --gd-avatar:28px;--gd-name:var(--gd-letter);--gd-letter:max(14px,var(--b),calc(var(--c) - 1px));--gd-heading:var(--c);
+  --gd-row:3px;--gd-leading:1.58
+}
+html[data-gd-layout="c"] :is(.bz-he:not(.bz-he2),.bz-ipk,.bz-ipn){
+  --gd-nav:clamp(182px,19.5cqi,268px);--gd-pane:clamp(276px,25cqi,348px);--gd-line:800px;
+  --gd-avatar:36px;--gd-name:var(--gd-letter);--gd-letter:max(16px,var(--d),calc(var(--c) + 1px));--gd-heading:calc(var(--d) + 2px);
+  --gd-row:6px;--gd-leading:1.62
+}
+.bz-he:not(.bz-he2){grid-template-columns:var(--gd-nav) minmax(0,1fr) var(--gd-pane)}
 .bz-he2{grid-template-columns:272px minmax(0,1fr)}
 .bz-he>*{min-width:0;min-height:0}
 .bz-nk1{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
-.bz-nk1>header{display:flex;align-items:center;gap:10px;height:56px;padding:0 24px;border-bottom:1px solid var(--sen)}
-.bz-nk1>header b{flex:0 1 auto;min-width:0;max-width:60%;overflow:hidden;font-size:var(--d);text-overflow:ellipsis;white-space:nowrap}
-.bz-nk1>header:has(.tk-men) b{max-width:none}
-.bz-nk1>header>.bz-kao,.bz-nk1>header>.tk-mk{flex:none}
-.bz-nk1>header p{flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;overflow:hidden;color:var(--sub);font-size:var(--b);line-height:1.5;word-break:normal}
-.bz-kw{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;min-width:0;min-height:0}
-.bz-lo{display:flex;flex-direction:column;min-width:0;overflow:auto;padding:12px 20px 18px;outline:0;overscroll-behavior:contain}
-.bz-lo>*{flex:none;width:100%;max-width:720px;margin:0 auto}
-.bz-lo>:first-child{margin-top:auto}
+.bz-nk1>header{display:flex;align-items:center;gap:8px;min-height:56px;padding:4px clamp(10px,1.3cqi,20px);border-bottom:1px solid var(--sen)}
+.gd-chat-title{flex:1;min-width:0}
+.gd-chat-title b,.gd-chat-title p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;line-height:1.38}
+.gd-chat-title b{-webkit-line-clamp:2;font-size:var(--gd-heading)}
+.gd-chat-title p{-webkit-line-clamp:1;color:var(--sub);font-size:var(--b)}
+.gd-chat-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px}
+.ip .gd-chat-ico{width:44px;height:44px}
+@media (hover:hover){.gd-chat-ico:hover{box-shadow:0 0 0 2px var(--aos)}}
+.bz-kw{container:gd-chat/inline-size;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;min-width:0;min-height:0}
+.bz-lo{display:flex;flex-direction:column;min-width:0;overflow:auto;padding:8px clamp(8px,2cqi,16px) 10px;outline:0;overscroll-behavior:contain}
+.bz-kw .bz-lo>*{flex:none;width:100%;max-width:var(--gd-line);margin:0 auto}
+.bz-kw .bz-lo>:first-child{margin-top:auto}
 .bz-hi{color:var(--sub);font-size:var(--a)}
 .bz-kita{animation:bz-usu .28s ease-out}
 /* bot の文。仕事を動かした回だけ、上に終わり方と仕事の名前が付く */
@@ -78,27 +98,27 @@
 .bz-tb1 a[aria-current]{border-color:var(--sumi);color:var(--sumi)}
 .bz-tb1 b{color:var(--sub);font-size:var(--a);font-weight:400}
 .bz-pn{min-width:0;min-height:0;padding:12px 20px 32px;overflow:auto;overscroll-behavior:contain}
-@container bz (max-width:1500px){.bz-he{grid-template-columns:256px minmax(0,1fr) 372px}.bz-he2{grid-template-columns:256px minmax(0,1fr)}}
+@container bz (max-width:1500px){.bz-he2{grid-template-columns:256px minmax(0,1fr)}}
 @container bz (max-width:1240px){
-  .bz-he{grid-template-columns:250px minmax(0,1fr) 352px}.bz-he2{grid-template-columns:250px minmax(0,1fr)}
+  .bz-he2{grid-template-columns:250px minmax(0,1fr)}
   .bz-pn{padding-inline:18px}
 }
 @container bz (max-width:1040px){
-  .bz-he{grid-template-columns:242px minmax(0,1fr) 312px}.bz-he2{grid-template-columns:242px minmax(0,1fr)}
+  .bz-he2{grid-template-columns:242px minmax(0,1fr)}
   .bz-ra{padding-inline:6px}
-  .bz-write,.bz-nk1>header{padding-inline:18px}.bz-lo{padding-inline:10px}.bz-ch{padding-left:10px}
+  .bz-write{padding-inline:18px}.bz-ch{padding-left:10px}
   .bz-pn{padding-inline:14px}
   .bz-tb1{padding-inline:6px}.bz-tb1 a{padding-inline:6px}
   .bz-md.bz-err{max-width:288px}  /* 右の面の幅に収める。書く欄にかかると、その上まで上がって面の真ん中を隠す */
 }
-@container bz (max-width:900px){.bz-he{grid-template-columns:184px minmax(0,1fr) 288px}.bz-he2{grid-template-columns:184px minmax(0,1fr)}.bz-md.bz-err{max-width:264px}}
+@container bz (max-width:900px){.bz-he2{grid-template-columns:184px minmax(0,1fr)}.bz-md.bz-err{max-width:264px}}
 
 /* iPhone。上は丸い戻る・アイコンと名前・丸い「…」。書く欄は、書いていない間は 1 段 */
 .bz-ipk,.bz-ipn{display:grid;grid-template-columns:minmax(0,1fr);height:100%}
 .bz-ipk{grid-template-rows:auto minmax(0,1fr)}.bz-ipn{grid-template-rows:auto auto minmax(0,1fr)}
-.bz-ih{display:flex;align-items:center;gap:11px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 8px}
+.bz-ih{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 4px) 8px 4px;border-bottom:1px solid var(--sen)}
 .bz-ih>div{flex:1;min-width:0}
-.bz-ih b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--d);line-height:1.5}
+.bz-ih b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:var(--gd-heading);line-height:1.35}
 #bzmen .bz-ih small{display:block;overflow:hidden;line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
 .bz-maru{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--sen);border-radius:50%;background:#fff;color:var(--sumi);box-shadow:0 2px 10px rgba(15,28,42,.07)}
 .ip .bz-to button{min-height:48px}
@@ -129,7 +149,43 @@
 .ip .bz-tb1 a{flex:1;min-height:46px;padding-inline:4px}
 .ip .bz-pn{padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 32px);scroll-padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
 @media (max-width:365px){
-  .bz-ih b{font-size:var(--c)}
+  .bz-ih{gap:4px;padding-inline:5px}
   .ip .bz-tb1 a{gap:2px;padding-inline:1px;font-size:var(--b)}
   .ip .bz-write{padding-inline:8px}
+}
+
+/* 会話だけの書く欄。ホームと新規作成の欄には適用しない。 */
+.bz-kw .bz-write{padding:0 clamp(8px,2cqi,16px) 12px}
+.bz-kw .bz-write>*{max-width:var(--gd-line)}
+.bz-kw .bz-ka{gap:3px 6px;padding:9px 9px 7px 14px;border-radius:14px;box-shadow:0 2px 10px #0f1c2a0d}
+.bz-kw .bz-wm{gap:2px 5px;max-width:100%;margin-left:-6px}
+.bz-kw .bz-wm>*{min-width:0;max-width:100%}
+.bz-kw .tk-dare{flex:1;overflow-wrap:anywhere;max-height:4.5em;overflow:auto}
+.bz-kw .bz-wm .bz-pick span{min-width:0;overflow-wrap:anywhere}
+#bzmen .bz-kw .bz-ka .bz-rb{font-size:var(--gd-letter)}
+.bz-kw .bz-ka:has(>.bz-wm:empty){grid-template-columns:minmax(0,1fr) auto;padding-block:6px}
+.bz-kw .bz-wm:empty{display:none}
+#bzmen .bz-pa .bz-ka .bz-rb::placeholder{font-size:var(--b)}
+#bzmen .bz-kw .bz-ka:has(>.bz-wm:empty) .bz-rb{grid-column:1}
+.ip .bz-kw .bz-write{padding:0 8px calc(env(safe-area-inset-bottom,0px) + 7px)}
+.ip.kbd .bz-kw .bz-write{padding-bottom:6px}
+.ip .bz-kw .bz-ka{padding:5px 6px 5px 13px;row-gap:0;border-radius:17px}
+.ip .bz-kw .bz-ka:not(.ake){border-radius:28px}
+.ip #bzmen .bz-kw .bz-ka .bz-rb{font-size:max(var(--jr,16px),var(--gd-letter))}
+.ip .bz-kw .bz-ok{width:44px;height:44px}
+.bz-kw .bz-ch{gap:6px;padding:7px 6px 2px}
+.bz-kw .bz-ch button{max-width:100%;height:auto;padding-block:5px;border-radius:14px}
+.bz-kw .bz-ch button>span{white-space:normal;line-height:1.4;text-align:left;overflow-wrap:anywhere}
+.ip .bz-kw .bz-lo>.bz-ch:not(.bz-2){margin-inline:0;padding-inline:0}
+.ip .bz-kw .bz-ch:not(.bz-2) button{max-width:min(300px,86vw)}
+.bz-he:not(.bz-he2) .bz-tb1{gap:2px;padding-inline:6px}
+.bz-he:not(.bz-he2) .bz-tb1 a{gap:3px;padding-inline:5px}
+@container bz (max-width:980px){
+  .bz-he:not(.bz-he2) .bz-pn{padding-inline:10px}
+  .bz-he:not(.bz-he2) .tk-men .bz-kao:nth-of-type(n+3){display:none}
+}
+@container bz (max-width:780px){
+  .bz-he:not(.bz-he2){grid-template-columns:170px minmax(0,1fr) 266px}
+  .bz-he:not(.bz-he2) .bz-tb1 a{padding-inline:3px}
+  .bz-he:not(.bz-he2) .tk-men .bz-kao{display:none}
 }

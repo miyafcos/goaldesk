@@ -521,8 +521,9 @@ class Hanashi:
         with self.lock:
             rows = self.yomimono(u) if u.rows is None else u.rows
             hoka = hy.hoka(self.dai.log[u.h], u.oya) if u.h else []
+            mae = hy.bunki_mae(self.dai.log[u.b], u.oya, self._na(u.b)) if u.oya and not u.h else []
             kara = (self._na(u.kara) or "ほかの bot") if u.kara else ""
-        return ko.hanasu(u.bot, u.shi, u.w, kara, rows, naka, u.heya, u.men, hoka, u.nokori, u.issho)
+        return ko.hanasu(u.bot, u.shi, u.w, kara, rows, naka, u.heya, u.men, hoka, u.nokori, u.issho, mae=mae)
 
     def owaru(self) -> list[threading.Thread]:
         l = [wa.thread for wa in self.wa.values() if wa.thread]

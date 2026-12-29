@@ -65,8 +65,11 @@
     if (!loading) tick(data.updated || error ? 12500 : 0);
     const [kind,w] = state(), link = `href="#bot/storage"${route().a === 'storage' ? ' aria-current="true"' : ''}`;
     const dot = `<span class="sb-dot sb-${kind}" role="img" aria-label="${w}"></span>`;
-    return IP ? `<li><a class="bz-lb sb-mobile" ${link}>${icon}<span class="bz-l1"><b>${title}</b>${dot}</span><small class="bz-l2">${w}${data.space && !error && !data.stale ? '　C の空き '+gib(data.space.C.free) : ''}</small></a></li>` :
-      `<li><a class="tk-lb sb-list" ${link} title="${title}　${w}">${icon}<b>${title}</b>${dot}</a></li>`;
+    const fresh = !error && !data.stale && data.updated;
+    const when = fresh ? `<time>${BZ.time(data.updated)} 時点</time>` : '';
+    const space = fresh && data.space?.C ? '　C の空き '+gib(data.space.C.free) : '';
+    return IP ? `<li class="nr-storage"><a class="bz-lb sb-mobile" ${link}>${icon}<span class="bz-l1"><b>${title}</b>${when}</span><small class="bz-l2">${dot}${w}${space}</small></a></li>` :
+      `<li><a class="tk-lb sb-list" ${link} title="${title}　${w}${space}">${icon}<b>${title}</b>${dot}</a></li>`;
   }
   function line(k,v) { return `<div class="sb-line"><dt>${k}</dt><dd>${v}</dd></div>`; }
   function rules() {

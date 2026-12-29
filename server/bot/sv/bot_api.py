@@ -25,7 +25,7 @@ RAN = {
     "tame": "b s d", "tomeru": "b tame an oya", "oboe": "b w n", "hazusu": "b s",
     "shimau": "b", "modosu": "b", "ushi": "moto", "undo": "n",
     "mita": "b n", "tsuzukeru": "b s n", "kaoire": "e",
-    "heya": "d", "kiri": "b", "mou": "b n", "fu": "b s tome mute dasu",
+    "heya": "d", "kiri": "b n", "mou": "b n", "fu": "b s tome mute dasu",
 }
 JIDOU_DAME = "自動で動かすのは、いま全部止めてある"
 MATSU = 3600  # 自動の仕事を、ほかの仕事が終わるか GoalDesk が開くまで待たせる秒数
@@ -75,6 +75,16 @@ def _dasu(row: Obj) -> Obj:
                 t["kekka"] = re.sub(r"mycmux\s*", "アプリ", t["kekka"]).replace("席", "セッション")
             x["te"].append(t)
     return x
+
+
+def _kikuka(row: Obj) -> bool:
+    """画面の kikuka と同じ条件。古い記録で kiku がないときだけ設定値 v を使う。"""
+    if row.get("jibun"):
+        return False
+    if not row.get("sumi") and (row.get("toi") or {}).get("w"):
+        return True
+    return any(t["st"] == "mada" and (t.get("kiku") if t.get("kiku") is not None else t.get("v") == "kiku")
+               for t in row.get("te", []))
 
 
 def _byou(t: str | None) -> float:
@@ -158,14 +168,29 @@ class Api:
         log = self.dai.log[h]
         rows, saki = bot_tokoro.mado(log)
         ijou = [dict(self.u.ijou[h])] if h in self.u.ijou else []
-        return {"log": [*(self._miseru(x) for x in rows), *ijou], "saki": saki,
-                "mono": [m.copy() for x in reversed(log) for m in x.get("mono", [])]}
+        view = {"log": [*(self._miseru(x) for x in rows), *ijou], "saki": saki, "mono": []}
+        # 作った物を集める一巡で、60 行より前の未回答も拾う。返信の親として届く行は重ねない。
+        shown = {x["id"] for x in rows} if saki else set()
+        machi = []
+        for x in reversed(log):
+            if x.get("mono"):
+                view["mono"].extend(m.copy() for m in x["mono"])
+            if shown and ("toi" in x or x.get("te")) and x["id"] not in shown and bot_heya.aru(x) and _kikuka(x):
+                # 実行中の質問は _dasu で伏せる。画面に渡せる状態の行だけで判定する。
+                row = self._miseru(x)
+                if _kikuka(row):
+                    machi.append(row)
+        if machi:
+            view["machi"] = machi[::-1]
+        return view
 
     def _bot(self, bot: Obj) -> Obj:
         log = self.dai.log[bot["id"]]
         ima = time.time()
         shigoto = [{**deepcopy(s), "yameru": _yameru(bot, s, log, ima)} for s in bot["shigoto"]]
-        return {**deepcopy(bot), "shigoto": shigoto, **self._tokoro(bot["id"])}
+        last = bot_tokoro.kiri_last(log)
+        kiri_last = {"id": last["id"], "kiri": int("kiri" in last)} if last else None
+        return {**deepcopy(bot), "shigoto": shigoto, "kiriLast": kiri_last, **self._tokoro(bot["id"])}
 
     def _miseru(self, row: Obj) -> Obj:
         """グループに出した仕事の「確認あり」は、元の行が片付いたら外す。"""
@@ -332,7 +357,7 @@ class Api:
             bot_tokoro.fu(d, o)
             return {"ok": True, "w": "変更した"}
         if k == "kiri":
-            return {"ok": True, "w": bot_tokoro.kiri(d, u, b)}
+            return {"ok": True, "w": bot_tokoro.kiri(d, u, b, n)}
         if k == "mita":
             d.tokoro(b)
             bot_tokoro.mita(d, b, n)

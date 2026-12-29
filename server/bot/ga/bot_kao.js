@@ -9,18 +9,22 @@
   let ichiran;  // 絵文字の一覧は、開いたときに 1 回だけ読む
   const yomu = () => ichiran ||= fetch('/bot_kao/emoji.json',{signal:AbortSignal.timeout(15000)}).then(r => r.ok ? r.json() : Promise.reject()).catch(e => { ichiran = null; throw e; });
 
-  function openKao() {
+  function openKao(target,origin=document.activeElement) {
     if (q('dialog[open]')) return;
-    const f = route().a === 'tsukuru' ? BZ.form() : null, aite = f ? f.d : BZ.tokoro();
-    if (!aite) return;
+    const f = !target && route().a === 'tsukuru' ? BZ.form() : null, aite = f ? f.d : BZ.tokoro(target);
+    if (!aite || aite.archive) return;
+    const page = location.hash, pet = !!(BZ.petCatalog?.length && BZ.petPicker);
+    const tabs = [['w','絵文字・文字'],['e','画像']];
+    if (pet) tabs.unshift(['p','ペット']);
     const w = /^w\/([0-9a-f]{6})\/([0-9a-f]{6})\/(.+)$/su.exec(aite.kao || ''), e = /^e\//.test(aite.kao || '');
-    const c = {tab:e ? 'e' : 'w',w:w ? w[3] : '',ao:w ? w[1] : e ? 'ffffff' : '17324f',ji:w && w[2] !== hiru(w[1]) ? w[2] : '',img:null,x:0,y:0,z:0,kaeta:false,machi:false};
+    const c = {tab:pet ? 'p' : e ? 'e' : 'w',w:w ? w[3] : '',ao:w ? w[1] : e ? 'ffffff' : '17324f',ji:w && w[2] !== hiru(w[1]) ? w[2] : '',img:null,x:0,y:0,z:0,kaeta:false,machi:false};
     const box = document.createElement('dialog'), $1 = s => q(s,box);
     box.className = 'bz-kd';
     box.setAttribute('aria-label','アイコン');
-    box.innerHTML = `<header><b>アイコン</b>${bt('kd-toji','閉じる','bz-shizu')}</header>
-      <div class="kd-n"><div class="kd-z"><div class="kd-m"></div><canvas width="${K}" height="${K}" tabindex="0" aria-label="切り抜く所。矢印キーでも動かせる" hidden></canvas><div class="kd-s" aria-hidden="true"></div></div>
-      <div class="kd-t"><div class="kd-g" role="tablist">${[['w','絵文字・文字'],['e','画像']].map(([k,l]) => `<button type="button" role="tab" data-t="${k}">${l}</button>`).join('')}</div>
+    box.innerHTML = `<header><b>アイコン</b><span class="kd-owner">${esc(aite.na)}</span>${bt('kd-toji','キャンセル','bz-shizu')}</header>
+      <div class="kd-n"><div class="kd-z"><div class="gd-pet-preview" hidden></div><div class="kd-m"></div><canvas width="${K}" height="${K}" tabindex="0" aria-label="切り抜く所。矢印キーでも動かせる" hidden></canvas><div class="kd-s" aria-hidden="true"></div></div>
+      <div class="kd-t"><div class="kd-g" role="tablist" aria-label="アイコンの種類">${tabs.map(([k,l]) => `<button type="button" role="tab" data-t="${k}" id="kd-tab-${k}" aria-controls="kd-pane-${k}">${l}</button>`).join('')}</div>
+        <div data-p="p" class="gd-pet-panel" hidden></div>
         <div data-p="w"><div class="kd-w"><label><span>アイコンの字　<span class="bz-ne">3 文字まで</span></span><input data-k="w" value="${esc(c.w)}" aria-label="絵文字か文字" placeholder="絵文字か文字" autocomplete="off"></label><label><span>絵文字を探す</span><input type="search" data-k="sagasu" aria-label="絵文字を探す" placeholder="例: 請求書" autocomplete="off"></label></div>
           <div class="kd-e" tabindex="-1"><p class="bz-cc">読み込んでいる</p></div></div>
         <div data-p="e"><div class="kd-f"><label class="bt"><input type="file" accept="image/*" data-k="file">画像を選ぶ</label>${IP ? '' : '<span class="bz-cc">ここに落とすか、コピーした画像を貼り付けてもよい</span>'}</div>
@@ -30,6 +34,13 @@
       <p class="kd-x" role="alert" hidden></p>
       <footer>${bt('kd-nashi','名前の 1 文字にする','bz-shizu')}${bt('kd-kimeru','決める','teib')}</footer>`;
     const cv = $1('canvas'), cx = cv.getContext('2d'), kesu = new AbortController(), on = {signal:kesu.signal};
+    const picker = pet && BZ.petPicker(box,aite);
+    let emojis = false;
+    for (const p of all('[data-p]',box)) {
+      p.setAttribute('role','tabpanel');
+      p.setAttribute('aria-labelledby','kd-tab-'+p.dataset.p);
+      p.id = 'kd-pane-'+p.dataset.p;
+    }
     const ng = t => { const p = $1('.kd-x'); p.textContent = t; p.hidden = !t; };
     const moji = () => jiL(c.w.trim()).slice(0,3).join('');
     const ji = () => c.ji || hiru(c.ao);
@@ -40,17 +51,31 @@
       return a*(b/a)**(c.z/100);
     };
     function egaku() {
-      const wT = c.tab === 'w';
-      for (const t of all('[role=tab]',box)) t.setAttribute('aria-selected',t.dataset.t === c.tab);
+      const wT = c.tab === 'w', pT = c.tab === 'p';
+      for (const t of all('[role=tab]',box)) {
+        t.setAttribute('aria-selected',t.dataset.t === c.tab);
+        t.tabIndex = t.dataset.t === c.tab ? 0 : -1;
+      }
       for (const p of all('[data-p]',box)) p.hidden = p.dataset.p !== c.tab;
+      box.classList.toggle('kd-pet',pT);
+      $1('.gd-pet-preview').hidden = !pT;
+      $1('.kd-i2').hidden = pT;
+      $1('.kd-s').hidden = pT;
+      cv.hidden = c.tab !== 'e' || !c.img;
+      $1('.kd-m').hidden = pT || !cv.hidden;
+      box.classList.toggle('kd-gazou',!cv.hidden);
+      const use = $1('[data-a=kd-kimeru]');
+      if (!c.machi) use.textContent = pT ? '使う' : '決める';
+      if (pT) picker.show();
+      use.disabled = c.machi || (pT && !picker.key());
+      if (pT) return;
+      if (wT && !emojis) { emojis = true; sagasu(); }
       for (const x of all('[data-c]',box)) x.setAttribute('aria-pressed',x.dataset.c === c.ao);
       const hoka = !IRO.includes(c.ao); $1('.kd-hoka').classList.toggle('on',hoka); $1('.kd-hoka').style.setProperty('--c',hoka ? '#'+c.ao : '#fff');
       $1('[data-k=ao]').value = '#' + c.ao; $1('[data-k=ji]').value = '#' + ji();
       $1('.kd-j').hidden = !wT || !!moji() && emoji(moji());
       $1('.kd-o2').hidden = !c.img;
-      cv.hidden = wT || !c.img; $1('.kd-m').hidden = !cv.hidden;
       const x = {na:aite.na,kao:wT ? jika(moji()) : e && !c.img ? aite.kao : ''};
-      box.classList.toggle('kd-gazou',!cv.hidden);
       if (cv.hidden) {
         $1('.kd-m').innerHTML = wT || x.kao ? kao(x,120) : '<span class="bz-kao kd-ara2" style="--s:120px">画像なし</span>';
         $1('.kd-s').innerHTML = wT || x.kao ? kao(x,48) + kao(x,32) : '';
@@ -111,7 +136,9 @@
     const machi = on1 => { // 保存している間は、閉じるのほかは押せない
       c.machi = on1;
       for (const x of all('button:not([data-a=kd-toji]),input',box)) x.disabled = on1;
-      $1('[data-a=kd-kimeru]').textContent = on1 ? '保存している' : '決める';
+      if (on1) box.setAttribute('aria-busy','true'); else box.removeAttribute('aria-busy');
+      $1('[data-a=kd-kimeru]').textContent = on1 ? '保存している' : c.tab === 'p' ? '使う' : '決める';
+      $1('[data-a=kd-toji]').textContent = on1 ? '閉じる' : 'キャンセル';
     };
     const riyuu = () => { const t = S.error; S.error = ''; machi(false); ng(t || '保存できなかった。もう一度押してほしい'); };
     /* 相手は、開いた時の bot。いま見えている画面からは決めない。保存できてから閉じる。 */
@@ -126,6 +153,10 @@
     }
     async function kimeru() {
       if (c.machi) return;
+      if (c.tab === 'p') {
+        const code = picker.key();
+        return code ? ireru(code) : ng('絵を読み込めませんでした。別のペットを選んでください。');
+      }
       if (c.tab === 'w') {
         if (jiL(c.w.trim()).length > 3) { ng('3 文字までにしてほしい'); $1('[data-k=w]').focus(); return; }
         return ireru(jika(c.w.trim()));
@@ -149,11 +180,12 @@
       if (ev.target === box) { const r = box.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) box.close(); return; }
       if (!t || c.machi && t.dataset.a !== 'kd-toji') return;
       const {a,t:tab,c:iro,e:em} = t.dataset;
+      if (t.closest('.gd-pet-panel,.gd-pet-preview')) return;
       if (a === 'kd-toji') return box.close();
       if (a === 'kd-nashi') return ireru('');
       if (a === 'kd-kimeru') return kimeru();
       ng('');
-      if (tab) c.tab = tab;
+      if (tab) { c.tab = tab; ++ban; }
       if (iro) { c.ao = iro; c.kaeta = !!c.img; }
       if (em) {
         if (!c.w.trim() && c.ao === '17324f') c.ao = 'eaf0f6';
@@ -162,6 +194,7 @@
       egaku();
     });
     box.addEventListener('input',ev => {
+      if (ev.target.closest('.gd-pet-panel')) return;
       const {k} = ev.target.dataset, v = ev.target.value;
       if (k === 'sagasu') return sagasu();
       if (k === 'z') return zoom(+v);
@@ -172,6 +205,11 @@
     });
     box.addEventListener('change',ev => { if (ev.target.dataset.k === 'file' && ev.target.files[0]) { gazou(ev.target.files[0]); ev.target.value = ''; } });
     box.addEventListener('keydown',ev => {
+      if (ev.target.matches('[role=tab]') && !c.machi && ['ArrowLeft','ArrowRight','Home','End'].includes(ev.key)) {
+        const l = all('[role=tab]',box), i = l.indexOf(ev.target);
+        const b = l[ev.key === 'Home' ? 0 : ev.key === 'End' ? l.length-1 : (i + (ev.key === 'ArrowLeft' ? -1 : 1) + l.length)%l.length];
+        ev.preventDefault(); b.click(); b.focus(); return;
+      }
       if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229 && ev.target.dataset.k === 'w') { ev.preventDefault(); kimeru(); }
       const d = {ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[ev.key];
       if (d && ev.target.dataset.e) {
@@ -206,11 +244,18 @@
     };
     if (IP && vv) for (const t of ['resize','scroll']) vv.addEventListener(t,takasa,on);
     BZ.men.append(box);
-    box.addEventListener('close',() => { kesu.abort(); box.remove(); if (S.pending) BZ.paint(); });
+    box.addEventListener('close',() => {
+      kesu.abort(); box.remove();
+      if (S.pending) BZ.paint();
+      if (page !== location.hash || !S.live || q('dialog[open]')) return;
+      const again = origin?.isConnected ? origin : all('button[data-gd-icon],button[data-a=nrMore],button[data-a=kao]').find(t =>
+        origin?.hasAttribute('data-gd-icon') ? t.dataset.gdIcon === aite.id :
+        origin?.dataset?.a === 'nrMore' ? t.dataset.a === 'nrMore' && t.dataset.p === aite.id : t.dataset.a === 'kao');
+      again?.focus({preventScroll:true});
+    });
     if (IP) { box.tabIndex = -1; box.autofocus = true; } // 最初のボタンに枠を付けない
     box.showModal();
     egaku();
-    sagasu();
     if (!IP) $1(`[role=tab][data-t=${c.tab}]`).focus();
     if (e) { // いまの画像も、大きさと位置を直せる
       const img = new Image();

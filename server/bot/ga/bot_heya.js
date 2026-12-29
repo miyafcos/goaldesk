@@ -9,7 +9,7 @@
   const hoshiO = sv(hoshi + '/>'), hoshiX = sv(hoshi + ' fill="currentColor"/>');
   /* 仕事のボタン。会話の終わりに置き、押すと 1 回動く。モデルが書く欄と違うときは名前も、聞かずに送る bot ならその事も出す。 */
   function chip(b) {
-    if (b.archive || BZ.ugoki(b)) return '';  // 動いている間は、同じ所に「止める」の行が出る
+    if (b.archive || BZ.ugoki(b) || !jobs(b).length) return '';  // 動いている間は、同じ所に「止める」の行が出る
     const off = busy(b) ? ' disabled' : '';  // 送る前の確認を送っている間は、場所を空けずに押せなくするだけ
     const kikazu = (b.hani || []).some(x => x.id !== 'mono' && x.v === 'jibun');
     return `<div class="bz-ch${jobs(b).length < 3 ? ' bz-2' : ''}" role="group" aria-label="仕事を動かす">${kikazu ? '<p>押すと、聞かずに送る</p>' : ''}${jobs(b).map(s =>
@@ -32,12 +32,18 @@
   }
   const kaiwa = (sc,na) => `<section class="bz-kw"><div class="bz-lo" data-sc="${sc}" tabindex="-1" aria-label="${na}"></div><div class="tk-pi"></div><div class="bz-write"></div></section>`;
   const pn = '<nav class="bz-tb1" aria-label="設定など"></nav><div class="bz-pn"></div>';
-  const ue = p => isH(p) ? `<a class="tk-men" href="#bot/${p.id}/men" aria-label="メンバー ${p.men.length} 体">${p.men.slice(0,5).map(i => kao(dareka(i),24)).join('')}<span>${p.men.length}</span></a>` : `<p>${ne(p.yaku)}</p>`;
+  const headKao = p => isH(p) || p.archive ? BZ.kaoP(p,36) :
+    `<button type="button" class="gd-chat-ico" data-gd-icon="${esc(p.id)}" aria-haspopup="dialog" aria-label="${esc(p.na)} のアイコンを変更" title="アイコンを変更">${BZ.kaoP(p,36)}</button>`;
+  const ue = p => `<div class="gd-chat-title"><b title="${esc(p.na)}">${esc(p.na)}</b>${isH(p) ? '' : `<p title="${esc(p.yaku)}">${ne(p.yaku)}</p>`}</div>` +
+    (isH(p) ? `<a class="tk-men" href="#bot/${p.id}/men" aria-label="メンバー ${p.men.length} 体">${p.men.slice(0,5).map(i => kao(dareka(i),24)).join('')}<span>${p.men.length}</span></a>` : '');
   /* 書く欄の左下。bot はモデルと「新しい話」、グループは @ と、だれが答えるか。 */
   function shita(p,oya) {
     if (isH(p)) return `<button type="button" class="tk-at" data-a="yobi" aria-label="bot を呼ぶ" title="bot を呼ぶ">@</button><small class="tk-dare">${BZ.kotaeruW(p,oya,BZ.draft(dkey(p.id,oya)))}</small>`;
-    const l = (p.log || []).filter(x => !x.oya);
-    return oya ? '' : BZ.models(p,'b') + (l.length && !l.at(-1).kiri && !BZ.ugoki(p) ? `<button type="button" class="tk-atarashi" data-a="kiri" title="ここから前の会話を読まずに答える">${IC.plus}<span>新しい話</span></button>` : '');
+    const tail = BZ.nrLast(p);
+    if (oya) return '';
+    const hasNew = tail && !tail.kiri && !BZ.busy(p);
+    const more = IP && hasNew ? `<button type="button" class="tk-more" data-a="replyHere" aria-label="入力欄を広げて、モデルと新しい話を表示" title="入力欄を広げる">${IC.plus}</button>` : '';
+    return more + BZ.models(p,'b') + (hasNew ? `<button type="button" class="tk-atarashi" data-a="kiri" data-n="${tail.id}" title="ここから前の会話を読まずに答える">${IC.plus}<span>新しい話</span></button>` : '');
   }
   const shitaKae = (ka,p,oya) => BZ.put(q('.bz-wm',ka),shita(p,oya));
   function kaku(el,p,oya,label) {
@@ -52,20 +58,31 @@
     const lo = q('.bz-lo',el);
     if (lo.dataset.sc !== 'th'+oya) lo.dataset.sc = 'th'+oya;
     BZ.put(lo,BZ.sureH(p,oya));
-    kaku(q('.bz-write',el),p,oya,'返信を書く');
+    const area = q('.bz-write',el);
+    if (!q('.tk-moto',lo)) { BZ.put(area,''); return; }
+    kaku(area,p,oya,'返信を追加する');
   }
   function heya(el,p) {
     const put = BZ.put, r = route(), sure = r.b === 's' && r.c, hajime = TAB(p)[0][0];
-    const k = TAB(p).some(t => t[0] === r.b) ? r.b : IP ? '' : hajime, panel = IP && !!k, ima = isH(p) ? '新しい話を書く' : '頼むことを書く';
+    const k = TAB(p).some(t => t[0] === r.b) ? r.b : IP ? '' : hajime, panel = IP && !!k, ima = isH(p) ? 'グループにメッセージ' : 'メッセージを書く';
     if (IP) {
       put(el,`<div class="${panel ? 'bz-ipn' : 'bz-ipk'}"><header class="bz-ih"></header>${panel ? pn : kaiwa('lo','会話')}</div>`);
       const tsugi = panel || isH(p) ? '' : BZ.tsugiB(p);  // iPhone の会話からは仕事の設定が見えないので、名前の下に出す
-      const shitaW = sure ? esc(p.na) : isH(p) && !panel ? p.men.map(i => esc(dareka(i).na)).join('・') : tsugi;
-      put(q('.bz-ih'),`<a class="bz-maru" href="#bot${panel || sure ? '/'+p.id : S.sagasuKara === p.id ? '/sagasu' : ''}" aria-label="${panel || sure ? '会話に戻る' : S.sagasuKara === p.id ? '検索に戻る' : 'ホームに戻る'}">${IC.back}</a>${sure ? '' : BZ.kaoP(p,36)}<div><b>${sure ? 'スレッド' : esc(p.na)}</b>${shitaW ? `<small>${shitaW}</small>` : ''}</div>${panel || sure ? '' : `<a class="bz-maru" href="#bot/${p.id}/${hajime}" aria-label="${isH(p) ? '話・メンバー・作った物・設定' : '仕事・作った物・記録・設定'}">${ten}</a>`}`);
+      const root = q('.bz-ipk,.bz-ipn',el);
+      root.classList.toggle('tk-thread',!!sure);
+      const name = esc(p.na);
+      const back = panel || sure ? '/'+p.id : S.sagasuKara === p.id ? '/sagasu' : S.nrReturn || '';
+      const backName = panel || sure ? '会話に戻る' : S.sagasuKara === p.id ? '検索に戻る' : S.nrReturn ? '絞り込んだ一覧に戻る' : 'ホームに戻る';
+      const middle = sure ? `<div class="tk-room"><b>スレッド</b><small>${BZ.kaoP(p,16)}${name}</small></div>` :
+        panel || p.archive ? `<div><b>${name}</b></div>` :
+        `<button type="button" class="tk-room" data-a="nrHistory" data-p="${p.id}" aria-label="${name}の${isH(p) ? '話の一覧' : '会話履歴'}"><b>${name}</b>${tsugi ? `<small>${tsugi}</small>` : ''}</button>`;
+      const end = sure ? `<button type="button" class="bz-maru" data-a="threadTop" aria-label="元の発言へ" title="元の発言へ">${sv('<path d="M3 3h10M4 10l4-4 4 4M8 6v8"/>')}</button>` :
+        panel ? '' : `<a class="bz-maru" href="#bot/${p.id}/${hajime}" aria-label="${isH(p) ? '話・メンバー・作った物・設定' : '仕事・作った物・記録・設定'}">${ten}</a>`;
+      put(q('.bz-ih'),`<a class="bz-maru" href="#bot${back}" aria-label="${backName}">${IC.back}</a>${sure ? '' : headKao(p)}${middle}${end}`);
     } else {
       put(el,`<div class="bz-he"><nav class="bz-ra" data-sc="ra" aria-label="グループと bot の一覧"></nav><div class="bz-nk1"><header></header>${kaiwa('lo','会話')}</div><aside class="bz-pa"></aside></div>`);
       put(q('.bz-ra'),BZ.ichiran());
-      put(q('.bz-nk1>header'),`${BZ.kaoP(p,36)}<b>${esc(p.na)}</b>${ue(p)}${p.archive ? '' : `<div class="tk-fus">${fuB(p)}</div>`}`);
+      put(q('.bz-nk1>header'),`${headKao(p)}${ue(p)}${p.archive ? '' : `<div class="tk-fus">${fuB(p)}</div>`}`);
       put(q('.bz-pa'),sure ? `<header class="tk-sh"><b>スレッド</b><small>${esc(p.na)}</small><a href="#bot/${p.id}" aria-label="スレッドを閉じる" title="閉じる">${IC.x}</a></header>${kaiwa('th'+sure,'スレッド')}` : pn);
     }
     const mannaka = q('.bz-nk1') || el;
@@ -90,7 +107,8 @@
     const e = S.hikaru && all(`[data-r="${S.hikaru}"]`).at(-1);
     if (!e) return;
     S.hikaru = '';
-    e.scrollIntoView({block:'center'});
+    const target = e.querySelector('.bz-te,.bz-to') || e;
+    target.scrollIntoView({block:target.offsetHeight > BZ.men.clientHeight * .6 ? 'start' : 'center'});
     e.classList.add('tk-hikaru');
   }
   Object.assign(BZ,{heya,fuH,hikaraseru,ie,bellX,shitaKae});

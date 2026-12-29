@@ -1,0 +1,132 @@
+/* トーク一覧。会話と同じ深い紺に、名前・返事・時刻を明度の順で置く。
+   一覧以外の設定や、別タブの配色は引き継がない。 */
+#bzmen :is(.hm,.bz-ra,.tk-sp){
+  --yo-base:#010120;--yo-accent:#91befc;--yo-glass:#23234b;--yo-faint:#aaaac5;
+  --sumi:#fafaff;--sub:var(--yo-faint);--sen:rgba(213,216,255,.12);--sen2:rgba(213,216,255,.23);
+  --haku:#151539;--haku2:var(--yo-glass);--aou:#23264f;--aos:var(--yo-accent);--navy:#b4cbff;
+  --ban:#ffd498;--aka:#ffa8b7;--ji:var(--yo-base);
+  color:var(--sumi);background:var(--yo-base);color-scheme:dark;
+  font-family:system-ui,"Yu Gothic UI",sans-serif;scrollbar-color:#393960 transparent
+}
+#bzmen :is(.hm,.bz-ra,.tk-sp) :is(.bz-sm .bt,.bz-to button,.tk-i .bt,.rn-iri){background:var(--haku);border-color:var(--sen2);color:var(--sumi)}
+#bzmen .hm .bz-to button:first-of-type{background:var(--aou);border-color:var(--aos)}
+#bzmen .hm .bt.teib{color:#121234;background:var(--aos);border-color:var(--aos)}
+#bzmen .hm .hm-k h2{font-size:var(--b);font-weight:650;color:#c2c1d9;letter-spacing:.015em}
+.ip #bzmen .hm .hm-m,.ip #bzmen .hm .hm-g{border:0}
+#bzmen .hm .hm-m+.hm-m,.ip #bzmen .hm .hm-g+.hm-g{border-top:1px solid var(--sen)}
+#bzmen .hm .hm-u b{font-weight:680;letter-spacing:0}
+#bzmen .hm .hm-t .hm-h,#bzmen .hm .hm-m .hm-u+p{color:#d9d9ed}
+#bzmen .hm .hm-g .tk-i .bt{font-weight:600;color:var(--aka);background:transparent;border:none}
+#bzmen .hm .hm-g .tk-i .bt:hover{background:#f48fb11a}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .ai{color:#e2e3f4}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .sb-icon{background:var(--aou)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .sb-on{background:#70e3b8}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .sb-bad{background:var(--ban)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .bz-kz1{color:#131537;background:#a2c7ff;font-size:max(11px,calc(var(--a) - 1px));line-height:18px;padding:0 5px;min-width:18px;box-shadow:0 0 0 2px var(--ji);font-variant-numeric:tabular-nums}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .bz-kao:not(.gd-pet){border-radius:38%;box-shadow:0 0 0 1px var(--sen)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-fold>span{color:var(--sub);font-weight:550}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-fold>i{background:transparent}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-fold>.ic{color:var(--sub)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-more{color:var(--sub)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-branch{color:var(--sub)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .nr-row:active{background:var(--haku2)}
+#bzmen :is(.hm,.bz-ra,.tk-sp) .tk-mt mark{background:#3e4269;color:#ffe3ac;border-radius:3px}
+#bzmen :is(.tk-sp,.bz-ra) .tk-sq input{border-radius:999px;background-color:var(--haku);border-color:var(--sen)}
+#bzmen :is(.tk-sp,.bz-ra) .tk-sq input:focus{background-color:#1f1f45;border-color:var(--aos)}
+#bzmen .tk-sp{max-width:none}
+
+/* 見出しの横と入力欄は同じ質感。押せる所だけに薄い縁を残す。 */
+#bzmen .hm .nr-layout,.ip #bzmen :is(.hm-ue,.tk-su) :is(.bz-maru,.nr-filter,.nr-layout){
+  background:linear-gradient(160deg,#303055,#1c1c42);
+  color:var(--sumi);border:1px solid #d3d4ff33;box-shadow:inset 0 1px 2px #d3d4ff20;
+}
+#bzmen .hm .nr-layout{border-radius:20px;padding-inline:14px}
+.ip #bzmen .hm .hm-ue .nr-layout{border-radius:50%;padding-inline:0}
+.ip #bzmen .hm .hm-ue{gap:8px;margin-right:0;padding:3px 0 8px}
+.ip #bzmen .hm .hm-ue h1{font-size:max(22px,var(--e));letter-spacing:-.025em;font-weight:760}
+.ip #bzmen .hm .hm-ue .nr-filter.on{background:#293665;color:#c1dbff;border-color:#7eb8fa}
+.ip #bzmen .hm .hm-ue .bz-maru .ic{width:19px;height:19px}
+#bzmen .hm .bz-write{background:var(--yo-base)}
+#bzmen .hm .bz-write::before{top:-16px;height:16px;background:linear-gradient(transparent,var(--yo-base))}
+#bzmen .hm .bz-ka{background:#20204a;color:var(--sumi);border:1px solid #484978;box-shadow:inset 0 1px 2px #ffffff1f;border-radius:24px}
+#bzmen .hm .bz-ka:focus-within{border-color:#899ce7}
+#bzmen .hm .bz-ka .bz-rb{color:var(--sumi);caret-color:var(--aos)}
+#bzmen .hm .hm-ate select{color:#cbcae4;border-radius:18px;background-color:#17173b;border-color:var(--sen)}
+#bzmen .hm .hm-ate :is(option,optgroup){color:var(--sumi);background:var(--haku)}
+#bzmen .hm .bz-ok{background:#667ada;color:white;box-shadow:inset 0 1px 2px #ffffff55}
+#bzmen .hm .bz-ok:disabled,#bzmen .hm .bz-ka:has(.bz-rb:placeholder-shown) .bz-ok{color:#aaaac8;background:#46476d}
+.ip #bzmen .hm .bz-write{padding-inline:clamp(9px,3.34cqi,16px)}
+.ip #bzmen .hm .bz-ka:not(.ake){padding-block:2px;padding-right:3px;border-radius:28px}
+.ip #bzmen .hm .bz-ka:not(.ake) .bz-ok{width:44px;height:44px}
+.ip #bzmen .hm .bz-ka:not(.ake) .hm-ate select{color:#c8c8e5;background-color:transparent;border-color:transparent}
+#bzmen .hm .bz-ka .hm-ate select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23c8c8e5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E")}
+
+/* スマホでは名前の真下に返事をそろえる。履歴と操作は別々のタップ領域。 */
+.ip #bzmen .hm .hm-g .hm-w{color:#c6c6dd}
+.ip #bzmen .hm .hm-g .tk-i .bt{padding-inline:8px}
+.ip #bzmen .hm .hm-g .tk-i{padding-right:4px!important}
+.ip #bzmen .hm .hm-machi .nr-decide{color:#a6caff;font-weight:650}
+.ip #bzmen .hm .hm-machi .nr-decide .ic{width:11px;height:11px}
+.ip #bzmen .hm .nr-fold{font-weight:680;color:#c2c1d9}
+.ip #bzmen .hm .nr-section .tk-pl{color:#d1d5f3;border-radius:50%}
+.ip #bzmen .hm .nr-section .tk-pl .ic{width:16px;height:16px}
+.ip #bzmen .hm .nr-row .bz-lb{border-radius:14px}
+.ip #bzmen .hm .nr-row .bz-l1 b{color:#f8f8ff;font-weight:660}
+.ip #bzmen .hm .nr-row .bz-l2{line-break:strict;text-wrap:balance}
+.ip #bzmen .hm .nr-row .bz-l1 time{color:var(--sub);font-size:max(12px,var(--a))}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l1 time{color:var(--aos)}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l1 b{font-weight:750}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l2{color:#eeeefa}
+.ip #bzmen .hm .nr-row .nr-smallhist svg{width:16px;height:16px}
+.ip #bzmen .hm .nr-row .nr-smallhist{font-weight:560}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l1{column-gap:4px}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l1 b{letter-spacing:.005em}
+.ip #bzmen .hm .nr-row .bz-lb.on .bz-l1 time{font-weight:550}
+.ip #bzmen .hm .nr-section:has(.nr-fold[aria-expanded=true])+.nr-section{margin-top:2px}
+.ip #bzmen .hm .hm-g .tk-i .ai,.ip #bzmen .hm .nr-row .ai,#bzmen .bz-ra .tk-ro .ai{border-radius:50%}
+.ip #bzmen .hm .hm-k:has(+.hm-k){position:relative}
+.ip #bzmen .hm .hm-k:has(+.hm-k)::after{content:"";height:1px;background:var(--sen);position:absolute;left:8px;right:8px;bottom:0}
+.ip #bzmen .hm .hm-k:has(.hm-g)>h2{padding-top:2px!important}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row{align-items:center}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row>.bz-lb{grid-area:1/1/2/2;grid-template-rows:auto auto;row-gap:2px;padding:9px 2px 9px 8px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb>:is(.bz-kao,.tk-mk,.bz-kz1){grid-area:1/1/3/2;align-self:start}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb>.bz-kz1{margin:-3px -5px 0 0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb .bz-l1{grid-area:1/2/2/3;margin-right:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row:is(:has(.nr-branch),:has(.nr-show)) .bz-l1{margin-right:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb .bz-l2{grid-area:2/2/3/3;color:#b4b5d0;padding:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row:has(.nr-branch) .nr-branch{align-self:center;width:44px;margin-top:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .nr-smallhist{color:var(--sub)}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row :is(.nr-more,.nr-show){margin-top:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row+.nr-row::before{left:var(--indent);height:1px}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .bz-lb .bz-l2{color:#cecee4}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .nr-smallhist{color:var(--sub)}
+html[data-gd-layout] .ip #bzmen .hm .nr-row .bz-lb.on .bz-l2{color:#e2e2f2}
+html[data-gd-layout] .ip #bzmen .hm .nr-row .bz-l2 .bz-ugo{color:#a6caff}
+
+/* 名前の検索結果にも履歴とメニューがあるので、会話リンクと重ねない。 */
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) .ip #bzmen .tk-sp .nr-row .bz-lb{grid-area:1/1/2/2;padding-right:2px;padding-bottom:6px}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) .ip #bzmen .tk-sp .nr-row .nr-branch{min-width:44px;min-height:44px}
+.ip #bzmen .tk-sp .tk-su{padding-top:4px}
+.ip #bzmen .tk-sp .tk-sq input:focus-visible{outline-offset:-2px}
+#bzmen .tk-sp .nr-row .bz-l2{color:#b4b5d0}
+
+/* PC は左の会話一覧を薄い紺で分ける。 */
+#bzmen .bz-ra{--yo-base:#08082a;border-right:1px solid var(--sen)}
+#bzmen .bz-ra .nr-row{border-radius:12px}
+#bzmen .bz-ra .nr-row .tk-lb{color:#dadbea}
+#bzmen .bz-ra .nr-row .tk-lb>b{font-weight:550}
+#bzmen .bz-ra .nr-row .tk-lb:is(.on,[aria-current])>b{color:#fff;font-weight:720}
+#bzmen .bz-ra .nr-row:has([aria-current=true]){background:#242752}
+#bzmen .bz-ra .nr-row .tk-lb[aria-current]{background:transparent}
+#bzmen .bz-ra .nr-row .nr-branch{font-variant-numeric:tabular-nums}
+#bzmen .bz-ra .nr-section h2{color:#b3b4ce}
+#bzmen .bz-ra .tk-ho[aria-current]{background:#23264f;color:#fff}
+#bzmen .bz-ra .tk-ho[aria-current] .ic{color:var(--aos)}
+#bzmen .bz-ra .tk-sq input{height:36px}
+#bzmen .hm .hm-n .hm-u time{margin-left:auto}
+@media(hover:hover){
+  #bzmen :is(.hm,.bz-ra,.tk-sp) :is(.nr-fold,.nr-branch,.nr-more,.tk-pl):hover{color:var(--sumi);background:var(--haku)}
+  #bzmen :is(.hm,.bz-ra,.tk-sp) .nr-row:hover .nr-branch{color:var(--aos)}
+  #bzmen :is(.hm,.bz-ra,.tk-sp) .nr-row:hover .bz-kz1{--ji:var(--haku)}
+  #bzmen .hm .nr-layout:hover,.ip #bzmen .hm .hm-ue :is(.bz-maru,.nr-filter,.nr-layout):hover{background:#393961}
+}

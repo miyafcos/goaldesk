@@ -93,7 +93,11 @@ const BZ = (() => {
   const KG = new Intl.Segmenter('ja',{granularity:'grapheme'});
   const jiL = w => [...KG.segment(w)].map(x => x.segment);
   const emoji = w => /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(w);
-  function kao({kao:k,na},s) {
+  function kao({kao:k,na,id},s) {
+    if (typeof k === 'string' && k.startsWith('p/')) {
+      const pet = BZ.petFace?.(k.slice(2),s,na,id);
+      if (pet) return pet;
+    }
     const e = /^e\/([0-9a-f]{16}\.(?:webp|png|jpg))$/.exec(k || '');
     if (e) return `<img class="bz-kao" src="/bot_kao/${e[1]}" style="--s:${s}px" alt="">`;
     const m = /^w\/([0-9a-f]{6})\/([0-9a-f]{6})\/(.+)$/su.exec(k || '') || [0,'17324f','ffffff',jiL(String(na || '').trim())[0] || 'b'];
@@ -131,7 +135,8 @@ const BZ = (() => {
   const jou = x => x.sumi && x.owari === 'kiku' ? 'sumi' : x.owari;
   const owa = k => Object.hasOwn(owari,k) ? `<span class="bz-ow bz-o-${k}">${({kiku:IC.you,ng:IC.chuui,tome:IC.stop})[k] || IC.ok}${owari[k]}</span>` : '';
   const kikuka = x => !x.jibun && (x.te?.some(t => t.st === 'mada' && (t.kiku ?? t.v === 'kiku')) || (!x.sumi && !!x.toi?.w));
-  const machi = b => (b.log || []).filter(kikuka).length + jobs(b).filter(s => s.yameru).length;
+  const machiL = p => [...(p.machi || []),...(p.log || [])].filter(kikuka);
+  const machi = b => machiL(b).length + jobs(b).filter(s => s.yameru).length;
   /* その行が、開いている話の行か。グループでは、文 1 つと返信が 1 つの話になる。 */
   const wanaka = (x,oya) => (x.oya || '') === oya || !!oya && x.id === oya;
   /* 仕事の「知らせるとき」のとおりに、まだ会話で見ていない結果を選ぶ。失敗と、会話で頼んだ事の返事は、いつも知らせる。 */
@@ -451,7 +456,7 @@ const BZ = (() => {
     S.ime = S.pressing = false;
     document.body.classList.remove('bz-app');
   }
-  return {heyaL,isH,tokoroL,shimauL,tokoro,dareka,dkey,kariL,kikuka,wanaka,midokuL,fu,mitaIma,totteku:p => totte(p,{signal:signal(10000),cache:'no-store'}),mato,atai,S,men,q,all,esc,tsunagi,ne,bun,neB,id,route,go,bots,bot,jobs,job,busy,bt,select,back,kao,jiL,emoji,ms,now,clock,time,nagasa,jikan,hiW,roko,keika,ugo,ugoki,ugoAi,okuru,modosuKari,bunKae,jou,owa,owari,machi,shirase,mita,
+  return {heyaL,isH,tokoroL,shimauL,tokoro,dareka,dkey,kariL,kikuka,wanaka,midokuL,fu,mitaIma,totteku:p => totte(p,{signal:signal(10000),cache:'no-store'}),mato,atai,S,men,q,all,esc,tsunagi,ne,bun,neB,id,route,go,bots,bot,jobs,job,busy,bt,select,back,kao,jiL,emoji,ms,now,clock,time,nagasa,jikan,hiW,roko,keika,ugo,ugoki,ugoAi,okuru,modosuKari,bunKae,jou,owa,owari,machiL,machi,shirase,mita,
     kura,draft,keep,fail,note,sync,post,start,draw,leave};
 })();
 /* GoalDesk のほかの画面は window.BZ?. で呼ぶ。このファイルを読めなかったときも、ほかの画面は動く。 */

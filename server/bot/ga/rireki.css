@@ -1,0 +1,40 @@
+/* bot の会話履歴。位置と閉じ方はモデル選択と同じ。 */
+.bz-rireki{width:min(clamp(540px,50vw,648px),calc(100vw - 32px))}
+.bz-rireki>header{gap:10px;border-bottom:1px solid var(--sen)}
+.bz-rireki>header>div{flex:1;min-width:0}
+.bz-rireki>header small{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.bz-rireki [data-brk=close]{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--sub)}
+.brk-list{padding:0 10px calc(env(safe-area-inset-bottom,0px) + 10px);font-size:var(--c)}
+.brk-list li{position:relative;padding:2px 0}
+.brk-list li+li{border-top:1px solid var(--sen)}
+.brk-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 9px;width:100%;padding:9px;border-radius:10px;text-align:left;line-height:1.5}
+.brk-item>*{grid-column:1}
+.brk-item>.ic{grid-area:1/2/4/3;align-self:center;color:var(--sub)}
+.brk-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--aos);font-size:var(--a);font-weight:600}
+.brk-meta time{font-weight:400}
+.brk-item>b,.brk-end{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.brk-item>b,.brk-end{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+.brk-item>.ic{width:13px;height:13px}
+.ip #bzmen .bz-rireki{width:min(100vw,580px);margin-inline:auto}
+.ip .brk-list{padding-inline:clamp(6px,2.2vw,10px)}
+.ip .brk-item{padding-inline:clamp(6px,2vw,8px)}
+.ip .bz-rireki>header{padding-left:clamp(12px,4vw,18px)}
+@media(min-width:1080px){
+  .bz-rireki .brk-item{grid-template-columns:min(9em,23%) minmax(0,1fr) auto 13px;gap:3px 10px;min-height:48px;align-items:baseline}
+  .bz-rireki .brk-meta{display:contents}
+  .bz-rireki .brk-meta>span{grid-area:1/1}
+  .bz-rireki .brk-meta>time{grid-area:1/3}
+  .bz-rireki .brk-item>b{grid-area:1/2}
+  .bz-rireki .brk-end{grid-area:2/2/auto/4}
+  .bz-rireki .brk-item>.ic{grid-area:1/4/3}
+  .bz-rireki .brk-re{margin-inline-start:calc(min(9.7em,22%) + 10px)}
+}
+.brk-end,.brk-void,.brk-note{font-size:var(--b);color:var(--sub)}
+.brk-re,[data-brk=more]{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:10px;color:var(--aos);font-size:var(--b);min-height:36px;padding:0 10px}
+.brk-re .ic{width:16px;height:16px}
+.bz-rireki [data-brk=more]{width:100%;margin-top:4px}
+.bz-rireki [hidden]{display:none}
+.brk-void,.brk-note:not(:empty){padding:16px;text-align:center}
+.brk-note:not(:empty){position:sticky;bottom:0;border-top:1px solid var(--sen);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));color:var(--sumi);background:#fff}
+.bz-rireki[aria-busy] .brk-list button{cursor:wait}
+@media (hover:hover){.bz-rireki button:hover{background:var(--haku)}}

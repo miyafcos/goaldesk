@@ -161,6 +161,62 @@ def kako(log: list[Obj], oya: str, *, bot: bool, shigoto: str | None = None) -> 
     return [*(x for x in mae if x not in l), *l]
 
 
+def bunki_mae(log: list[Obj], oya: str, na: str) -> list[Obj]:
+    """個別トークで、元の発言を書いた時点で既に答えのあった往復だけを引用する。"""
+    pos = next((i for i in range(len(log) - 1, -1, -1) if log[i]["id"] == oya), -1)
+    if pos < 1:
+        return []
+    moto = log[pos]
+    if moto.get("oya") or "kiri" in moto or moto.get("shigoto") or not moto.get("jibun") and moto.get("k") != "tanomu":
+        return []
+
+    # 親の発言と、それへの頼みは「この話」で渡す。ほかの話や、後から付いた返事・既読・承認は読まない。
+    nuku = set(moto.get("tazu", []))
+    mae: dict[str, Obj] = {}
+    for i in range(pos - 1, -1, -1):
+        x = log[i]
+        if x.get("kiri"):
+            break
+        if "kiri" not in x and not x.get("oya") and not x.get("shigoto") and x["id"] not in nuku:
+            mae[x["id"]] = x
+
+    # tazu は一度に答えた依頼の番号。未回答の文は間に挟まっていても入れない。
+    # 先に質問し、その答えを受けて完了した場合だけ、元の質問までさかのぼる。
+    yomu: set[str] = set()
+    for n, x in mae.items():
+        if x.get("k") != "tanomu" or x.get("owari") != "deki" or n in yomu:
+            continue
+        ids = {n}
+        todo = list(x.get("tazu", []))
+        while todo and len(ids) <= 20:
+            j = todo.pop()
+            if j in ids or not (r := mae.get(j)):
+                continue
+            if r.get("jibun") and not r.get("yomazu"):
+                ids.add(j)
+            elif r.get("k") == "tanomu" and r.get("toi"):
+                ids.add(j)
+                todo.extend(r.get("tazu", []))
+        if not any(mae[j].get("jibun") for j in ids):
+            continue
+        if len(yomu | ids) > 20:
+            break  # 依頼と返事の片方だけを渡さない
+        yomu.update(ids)
+        if len(yomu) == 20:
+            break
+
+    out = []
+    for n, x in mae.items():
+        if n not in yomu:
+            continue
+        w = x.get("body") or x.get("w", "")
+        if x.get("toi"):
+            w += "\n" + x["toi"]["w"]
+        out.append({"だれ": "本人" if x.get("jibun") else na, "時刻": x["t"][5:16].replace("T", " "),
+                    "文": w[:4000 if len(out) < 4 else 500]})
+    return out[::-1]
+
+
 def yomimono(rows: list[Obj], na: Callable[[str], str], mono: Callable[[Obj], str]) -> list[Obj]:
     """AI に渡す書き方。新しい 4 件は全文、前の分は初めだけ。作った物は、新しい 3 件の中身まで渡す。"""
     out: list[Obj] = []
@@ -193,11 +249,16 @@ def yomimono(rows: list[Obj], na: Callable[[str], str], mono: Callable[[Obj], st
 
 
 def hoka(log: list[Obj], oya: str) -> list[Obj]:
-    """グループのほかの話。見出しと結果の 1 行だけを渡す。"""
+    """新しい話だけが、別の話の最初の問答を参照する。返信以降のやり取りは話の中に留める。"""
     d: dict[str, Obj] = {}
+    henshin: set[str] = set()
     for x in log:
         o = x.get("oya") or x["id"]
-        if o == oya or "kiri" in x:
+        if x.get("oya") and x.get("jibun"):
+            if o == oya:
+                return []  # 回答者を選ぶときも、答えるときも、このスレッドだけにする
+            henshin.add(o)
+        if o == oya or o in henshin or "kiri" in x:
             continue
         if not x.get("oya"):
             d[o] = {"時刻": x["t"][5:16].replace("T", " "), "文": x.get("w", "")[:80]}

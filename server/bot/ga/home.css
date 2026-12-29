@@ -44,6 +44,37 @@
 @container bz (max-width:1180px){.hm-n{padding-inline:22px}.hm-r{grid-template-columns:minmax(0,1fr) 250px;gap:0 28px}}
 @container bz (max-width:920px){.hm-r{grid-template-columns:minmax(0,1fr)}}
 
+/* ホームの本文と入力欄の左右を合わせる。右に予定がある時だけ横の余裕を使う。 */
+.bz-he2 .hm{container:botHome / inline-size;--hm-pad:clamp(14px,2cqi,24px);--hm-max:860px}
+.bz-he2 .hm:has(.hm-r>aside){--hm-max:1060px}
+.bz-he2 .hm-n{max-width:calc(var(--hm-max) + 2 * var(--hm-pad));padding-inline:var(--hm-pad)}
+.bz-he2 .hm .bz-write{padding-inline:var(--hm-pad)}
+.bz-he2 .hm .bz-write>*{max-width:var(--hm-max)}
+.bz-he2 .hm .bz-ka{padding:9px 10px 8px 16px;row-gap:3px}
+.bz-he2 .hm .hm-u{column-gap:10px}
+.bz-he2 .hm .hm-u time{margin-left:0}
+.bz-he2 .hm .hm-k{margin-top:14px}
+.bz-he2 .hm .hm-m,.bz-he2 .hm .hm-t{grid-template-columns:32px minmax(0,1fr);column-gap:11px;padding:9px 8px}
+.bz-he2 .hm :is(.hm-m,.hm-t)>:is(.bz-kao,.tk-mk){--s:32px!important}
+.bz-he2 .hm .hm-t .tk-mk .bz-kao{--s:21px!important}
+.bz-he2 .hm .hm-k li+li:has(>.hm-t){border-top:1px solid var(--sen)}
+.bz-he2 .hm .hm-k li+li>.hm-t{margin:0}
+.bz-he2 .hm .hm-b{margin-top:3px!important}
+.bz-he2 .hm .hm-h{line-height:1.52}
+@container botHome (min-width:660px){
+  .hm-r:not(:has(>aside)) .hm-m>div:has(.nr-decide):not(:has(.bz-to)){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 14px}
+  .hm-r:not(:has(>aside)) .hm-m>div:has(.nr-decide):not(:has(.bz-to)) .hm-b{grid-area:1/2/3;align-self:center;margin-top:0!important}
+  #bzmen .hm-r:not(:has(>aside)) .hm-m .nr-decide{padding:3px 10px;min-height:36px;border-radius:9px;background:var(--aou)}
+}
+@container botHome (max-width:760px){.bz-he2 .hm-r{grid-template-columns:minmax(0,1fr)}}
+/* 選んだ宛先は入力欄の幅の中で伸縮。名前の末尾が矢印や送信ボタンに重ならない。 */
+.bz-he2 .hm .hm-ate{max-width:min(100%,520px)}
+#bzmen .bz-he2 .hm-ate select{max-width:100%;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@supports (appearance:base-select){
+  #bzmen .bz-he2 .hm-ate select{field-sizing:content;min-height:34px;height:auto;white-space:normal;overflow-wrap:anywhere;padding-block:4px;line-height:1.5}
+  #bzmen .bz-he2 .hm-ate select option{white-space:normal;overflow-wrap:anywhere;line-height:1.5;padding-block:4px}
+}
+
 /* グループを作る */
 .gr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:0 40px}
 .gr h2{display:flex;align-items:baseline;gap:9px;margin:20px 0 7px;font-size:var(--c);font-weight:700}
@@ -89,10 +120,14 @@
 .ip .hm-y{min-height:48px;padding-inline:8px}
 .ip #bzmen .hm-b :is(.lk,.bt){display:inline-flex;align-items:center;min-height:44px}
 .ip .hm .bz-write{padding-bottom:8px}
-.ip .hm-ate{padding-left:0}
+.ip .hm-ate{padding-left:0;max-width:100%}
+.ip #bzmen .hm .bz-ka.ake .hm-ate select{max-width:100%;min-width:0;field-sizing:content}
+.ip #bzmen .hm .bz-ka:not(.ake){padding-left:clamp(12px,4cqi,18px);padding-right:5px}
+.ip #bzmen .hm .bz-ka.ake .hm-ate{width:100%;gap:5px}
+.ip #bzmen .hm .bz-ka.ake .hm-ate select{flex:0 1 auto}
 @media (max-width:374px){.ip .bz-ka.ake .hm-ate i{display:block}}  /* 名前が入りきらない幅では、何体のグループかで見分ける */
 .ip .bz-ka:not(.ake) .hm-ate>span{display:none}
-.ip #bzmen .bz-ka:not(.ake) .hm-ate select{max-width:36vw;border-color:transparent;padding-left:4px;color:var(--sub)}
+.ip #bzmen .bz-ka:not(.ake) .hm-ate select{max-width:clamp(86px,calc(100cqi - 7 * var(--jr,16px) - 96px),min(46cqi,216px));field-sizing:content;border-color:transparent;padding-inline:4px 23px;background-position:right 7px center;color:var(--sub)}
 .ip .gr{display:block}
 .ip .gr>section>h2:first-child{margin-top:16px}
 .ip .bz-hd:has(+.gr){flex-direction:column;align-items:flex-start;gap:4px}

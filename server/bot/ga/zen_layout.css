@@ -1,0 +1,129 @@
+/* 表示で変わるのは bot ホームと会話だけ。端末の文字設定を下限にする。 */
+#bzmen .nr-home-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#bzmen .nr-layout{display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:34px;gap:5px;color:var(--sub);font-size:var(--b);font-weight:600;border-radius:9px;padding:0 8px}
+#bzmen .nr-layout svg{width:18px;height:18px;flex:none}
+.ip #bzmen .nr-layout{height:44px;min-width:44px;color:var(--sumi);background:var(--haku);border-radius:50%;padding:0}
+.ip #bzmen .nr-layout svg{width:20px;height:20px}
+.ip #bzmen .nr-layout span{display:none}
+#bzmen .nr-menu>button:is([data-nr-op="a"],[data-nr-op="b"],[data-nr-op="c"]){min-height:44px;gap:5px}
+#bzmen .nr-menu>button>small{font-size:var(--a);font-weight:500;color:var(--sub)}
+#bzmen .nr-branch>.nr-longhist{display:inline-flex;align-items:center;gap:5px;min-width:0}
+#bzmen .nr-longhist>.ic{width:10px;height:10px}
+.nr-smallhist{display:none}
+#bzmen .nr-layout:focus-visible,#bzmen .nr-row button:focus-visible{outline-offset:-3px}
+html[data-gd-layout] #bzmen .hm{--nr-face:38px;--nr-gap:9px;--nr-in:clamp(12px,3.8cqi,16px);--nr-name:max(16px,var(--c));--nr-text:max(14px,var(--b));--nr-py:6px;--nr-lh:1.47}
+html[data-gd-layout="a"] #bzmen .hm{--nr-face:32px;--nr-gap:8px;--nr-in:clamp(10px,3cqi,14px);--nr-name:max(14px,var(--b));--nr-text:max(13px,var(--a));--nr-py:4px;--nr-lh:1.33}
+html[data-gd-layout="c"] #bzmen .hm{--nr-face:44px;--nr-gap:10px;--nr-name:max(18px,var(--d));--nr-text:max(16px,var(--c));--nr-py:8px;--nr-lh:1.48}
+@media(max-width:359px){
+ html[data-gd-layout="b"] #bzmen .hm{--nr-face:34px;--nr-gap:7px}
+ html[data-gd-layout="c"] #bzmen .hm{--nr-face:40px;--nr-gap:8px}
+}
+.ip #bzmen .hm .nr-row .bz-l1{min-width:0;line-height:1.34;column-gap:6px}
+.ip #bzmen .hm .nr-row .bz-l1 b,.ip #bzmen .hm .hm-u b{font-size:var(--nr-name);letter-spacing:0}
+.ip #bzmen .hm .nr-row .bz-l1 time{flex:none;margin-left:auto}
+.ip #bzmen .hm .nr-row .bz-l2{line-height:var(--nr-lh);font-size:var(--nr-text);color:var(--sub)}
+.ip #bzmen .hm .nr-row .bz-lb{padding-block:var(--nr-py);align-content:center}
+.ip #bzmen .hm .nr-row .bz-lb>:is(.bz-kao,.tk-mk){align-self:center;margin:0}
+.ip #bzmen .hm .nr-row .bz-kz1{margin:-2px -5px 0 0}
+.ip #bzmen .hm .nr-fold{font-size:var(--b);font-weight:650;color:var(--sub)}
+.ip #bzmen .hm .nr-section{margin-top:0}
+.ip #bzmen .hm .hm-machi{margin-top:2px}
+.ip #bzmen .hm .hm-machi .hm-m{padding-top:var(--nr-py)}
+.ip #bzmen .hm .hm-m .hm-u+p{line-height:var(--nr-lh);font-size:var(--nr-text)}
+.ip #bzmen .hm .hm-u,.ip #bzmen .hm .hm-u .nr-source{line-height:1.35}
+.ip #bzmen .hm .hm-m .nr-decide{font-size:max(14px,var(--b));min-height:44px}
+.ip #bzmen .hm .hm-k:has(.hm-g){margin-top:6px}
+.ip #bzmen .hm .hm-k:has(.hm-g)>h2{padding-bottom:0!important;border:0}
+.ip #bzmen .hm .hm-g{row-gap:0;padding:0}
+.ip #bzmen .hm .hm-g a{min-height:44px;grid-template-columns:var(--nr-face) minmax(0,1fr);column-gap:var(--nr-gap);padding-block:var(--nr-py) 0}
+.ip #bzmen .hm .hm-g a>.bz-kao{--s:var(--nr-face)!important}
+.ip #bzmen .hm .hm-g .tk-i{min-height:44px;column-gap:7px;padding-inline:calc(var(--nr-face) + var(--nr-gap) + 8px) 8px!important}
+.ip #bzmen .hm .hm-g .tk-i [data-a=tomeru]{min-height:44px;min-width:55px}
+.ip #bzmen .hm .hm-g .hm-w{font-size:var(--nr-text);line-height:var(--nr-lh)}
+/* かぎられた高さでも履歴とメニューは独立して押せる。 */
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row:has(.nr-branch){grid-template-columns:minmax(0,1fr) auto auto}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row .nr-branch{grid-area:1/2/2/3;min-width:32px;min-height:32px;padding:0 3px;align-self:center;justify-content:center;white-space:nowrap;font-size:var(--a);line-height:1.2}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row:has(.nr-branch) .nr-more{grid-area:1/3/2/4}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row .nr-branch::before,
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row .nr-longhist{display:none}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) #bzmen .nr-row .nr-smallhist{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-variant-numeric:tabular-nums}
+#bzmen .nr-smallhist :is(svg,.ic){flex:none;width:16px;height:16px}
+html:is([data-gd-layout="a"],[data-gd-layout="b"]) .ip #bzmen .hm .nr-row .nr-branch{min-width:44px;min-height:44px}
+html[data-gd-layout="a"] .ip #bzmen .hm .nr-row .bz-lb{grid-area:1/1/2/2;min-height:48px;padding-right:3px;row-gap:1px}
+html[data-gd-layout="a"] .ip #bzmen .hm .nr-row .bz-l2:not(:has(.bz-ow)){-webkit-line-clamp:1}
+html[data-gd-layout="a"] .ip #bzmen .hm .nr-row .bz-l2:has(.bz-ow){-webkit-line-clamp:3}
+html[data-gd-layout="a"] .ip #bzmen .hm .nr-row .bz-l1 b{font-weight:650}
+html[data-gd-layout="a"] .ip #bzmen .hm .nr-row .on b{font-weight:750}
+html[data-gd-layout="a"] .ip #bzmen .hm .hm-k:has(.hm-g){margin-top:2px}
+/* B は名前と履歴を同じ段に置き、要約は先頭から端まで使う。 */
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row{grid-template-columns:minmax(0,1fr) max-content max-content;grid-template-rows:auto;align-items:start}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb{grid-area:1/1/2/-1;grid-template-rows:minmax(44px,auto) auto;row-gap:0;padding:2px 8px 8px;align-items:center}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb>.bz-kao,
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb>.tk-mk,
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb>.bz-kz1{grid-area:1/1/2/2}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-lb .bz-kz1{margin:0 -4px 0 0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-l1{grid-area:1/2/2/3;align-items:baseline;margin-right:40px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row:has(.nr-show) .bz-l1{margin-right:66px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row:has(.nr-branch) .bz-l1{margin-right:91px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .bz-l2{grid-area:2/1/3/3;min-width:0;color:var(--sumi);padding:0 1px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row:has(.nr-branch) .nr-branch{align-self:start;margin-top:2px;width:49px;padding:0}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row :is(.nr-more,.nr-show){grid-area:1/3/2/4;position:relative;margin-top:2px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row+.nr-row::before{left:8px}
+html[data-gd-layout="b"] .ip #bzmen .hm .nr-row .nr-smallhist{gap:3px;color:var(--aos)}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row:has(.nr-branch) .bz-lb{padding-bottom:0}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .bz-l1 b{font-weight:750}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .nr-longhist{font-size:max(14px,var(--b));color:var(--aos)}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .bz-l2{color:var(--sumi)}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .bz-lb>.bz-kao{align-self:start}
+/* PC は左の一覧と本文の比率、行の高さを合わせて変える。 */
+html[data-gd-layout] #bzmen .bz-ra{--gd-face:30px;--gd-name:max(14px,var(--c));--gd-item:42px}
+html[data-gd-layout="a"] #bzmen .bz-ra{--gd-face:24px;--gd-name:max(13px,var(--b));--gd-item:34px}
+html[data-gd-layout="c"] #bzmen .bz-ra{--gd-face:36px;--gd-name:max(16px,var(--d));--gd-item:48px}
+html[data-gd-layout="a"] #bzmen .bz-he2:has(>.bz-nk2>.hm){grid-template-columns:clamp(192px,21cqi,266px) minmax(0,1fr)}
+html[data-gd-layout="b"] #bzmen .bz-he2:has(>.bz-nk2>.hm){grid-template-columns:clamp(208px,25.5cqi,320px) minmax(0,1fr)}
+html[data-gd-layout="c"] #bzmen .bz-he2:has(>.bz-nk2>.hm){grid-template-columns:clamp(216px,28cqi,352px) minmax(0,1fr)}
+#bzmen .bz-ra .nr-row .tk-lb>.bz-kao{--s:var(--gd-face)!important}
+#bzmen .bz-ra .nr-row .tk-lb .tk-mk{--s:var(--gd-face)!important}
+#bzmen .bz-ra .nr-row .tk-lb>b{font-size:var(--gd-name)}
+#bzmen .bz-ra .nr-row .tk-lb{min-height:var(--gd-item);padding-block:3px}
+#bzmen .bz-ra .nr-row .tk-lb .bz-kz1{flex:none}
+#bzmen .bz-ra .nr-row .tk-mk .bz-kao{--s:calc(var(--gd-face)*.68)!important}
+#bzmen .bz-ra .nr-row .nr-branch{align-self:center}
+html[data-gd-layout="a"] #bzmen .bz-he2 .hm{--hm-max:936px;--hm-pad:clamp(12px,1.6cqi,20px)}
+html[data-gd-layout="c"] #bzmen .bz-he2 .hm{--hm-max:790px}
+html[data-gd-layout] #bzmen .bz-he2 .hm .hm-u b{font-size:var(--nr-name)}
+html[data-gd-layout] #bzmen .bz-he2 .hm :is(.hm-m,.hm-t)>div>p:not(.hm-u,.hm-b){font-size:var(--nr-text);line-height:var(--nr-lh)}
+html[data-gd-layout="a"] #bzmen .bz-he2 .hm .hm-k{margin-top:8px}
+html[data-gd-layout="a"] #bzmen .bz-he2 .hm :is(.hm-m,.hm-t){padding-block:5px;grid-template-columns:28px minmax(0,1fr);column-gap:9px}
+html[data-gd-layout="a"] #bzmen .bz-he2 .hm :is(.hm-m,.hm-t)>.bz-kao{--s:28px!important}
+html[data-gd-layout="c"] #bzmen .bz-he2 .hm :is(.hm-m,.hm-t){grid-template-columns:42px minmax(0,1fr)}
+html[data-gd-layout="c"] #bzmen .bz-he2 .hm :is(.hm-m,.hm-t)>.bz-kao{--s:42px!important}
+@media(hover:hover){#bzmen .nr-layout:hover{background:var(--haku2);color:var(--sumi)}}
+
+/* 状態文が長くても経過時間と停止操作が右端に収まる。 */
+#bzmen .hm .hm-g .tk-i{flex-shrink:1;min-width:0;max-width:100%}
+#bzmen .hm .hm-g .tk-i .bz-ugo{min-width:0;overflow-wrap:anywhere;white-space:normal}
+#bzmen .hm .hm-g .tk-i button,#bzmen .hm .hm-g .tk-i time{flex:none;white-space:nowrap}
+.ip #bzmen .hm .hm-g .tk-i{width:100%;flex:0 0 100%;box-sizing:border-box;flex-wrap:nowrap}
+.ip #bzmen .hm .hm-g .tk-i .bz-ugo{font-size:max(14px,var(--b));line-height:1.38}
+@media(max-width:359px){
+ .ip #bzmen .hm .hm-g .tk-i{padding-inline:8px!important;gap:5px}
+ .ip #bzmen .hm .hm-g .tk-i .bt{padding-inline:6px}
+}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row:has(.nr-branch){grid-template:1fr 1fr / minmax(0,1fr) max-content}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row:has(.nr-branch) .bz-lb{grid-area:1/1/3/2;align-self:stretch;padding-block:7px;padding-right:4px}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row:has(.nr-branch) .nr-more{grid-area:1/2;justify-self:center}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-row .nr-branch{grid-area:2/2;min-height:44px;min-width:44px;padding:0;align-self:center;justify-content:center}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-branch::before,html[data-gd-layout="c"] .ip #bzmen .hm .nr-branch .nr-longhist{display:none}
+html[data-gd-layout="c"] .ip #bzmen .hm .nr-branch .nr-smallhist{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums;color:var(--aos)}
+/* 仕事と設定が開いたPCの狭い欄では、名前を優先し履歴を一段下にする。 */
+html[data-gd-layout] #bzmen .bz-ra{container:gdRoster/inline-size}
+@container gdRoster (max-width:248px){
+ html[data-gd-layout] #bzmen .bz-ra .nr-row:has(.nr-branch){grid-template-columns:minmax(0,1fr) auto}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row:has(.nr-branch) .nr-more{grid-area:1/2/2/3}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row .nr-branch{grid-area:2/1/3/-1;min-height:26px;padding:0 4px 2px calc(var(--gd-face) + 11px);justify-content:flex-start}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row .nr-longhist{display:inline-flex;align-items:center;font-size:var(--a)}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row .nr-smallhist{display:none}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row .tk-lb{column-gap:6px;padding-left:5px}
+ html[data-gd-layout] #bzmen .bz-ra .nr-row .nr-more{width:28px}
+}

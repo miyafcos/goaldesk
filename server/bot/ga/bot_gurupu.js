@@ -81,18 +81,18 @@
   const gurupuP = (p,k) => k === 'wa' ? waP(p) : k === 'men' ? menP(p) : k === 'set' ? setP(p) : null;
 
   /* グループ・スレッド・ホームで押した物。 */
+  function fuChange(h,k) {
+    if (!h || h.archive) return;
+    const f = {...BZ.fu(h),[k]:!BZ.fu(h)[k]};
+    S.data.fu = {...S.data.fu,[h.id]:f};
+    post({k:'fu',b:h.id,[k]:f[k]}).then(r => { if (!r) BZ.sync(true); });
+    BZ.paint();
+  }
   function osu(el) {
     const {a,i,k,n,p,o,v} = el.dataset, ka = el.closest('.bz-ka'), h = tokoro(p || undefined);
     switch (a) {
-      case 'kiri': post({k:'kiri',b:h.id}); S.bottom = 'lo'; return true;
-      case 'fu': {
-        // 先に画面を替える。続けて押しても、同じ向きを 2 回送らない。
-        const f = {...BZ.fu(h),[k]:!BZ.fu(h)[k]};
-        S.data.fu = {...S.data.fu,[h.id]:f};
-        post({k:'fu',b:h.id,[k]:f[k]}).then(r => { if (!r) BZ.sync(true); });
-        BZ.paint();
-        return true;
-      }
+      case 'kiri': BZ.nrSeparate(h,n); return true;
+      case 'fu': fuChange(h,k); return true;
       case 'tsuzuki': post({k:'tsuzukeru',b:h.id,n}); return true;
       case 'mou': { const x = BZ.sagasuG(h,n); if (x) BZ.sureE(h,x,{k:'mou',b:h.id,n}); return true; }
       case 'shita': BZ.shita(el); return true;
@@ -137,5 +137,5 @@
     go('bot/'+r.a);
     return true;
   }
-  Object.assign(BZ,{gurupu,gurupuKae,gurupuP,osuT:osu,kaeT:kae,escKey:esc_});
+  Object.assign(BZ,{fuChange,gurupu,gurupuKae,gurupuP,osuT:osu,kaeT:kae,escKey:esc_});
 })();

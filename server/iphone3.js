@@ -212,7 +212,107 @@ ACT.tojiru = tojiru; ACT.kimeru = b => { const k = $('.kimeru'); if (!k) return;
 ACT.shiryou = () => { const k = cur(); if (!$('.kimeru .yk')) return; if (!YK[k] || YK[k] === 'te') { YK[k] = dekitaL(k).length || hanL(k).length > 1 ? 'dekita' : 'zentei'; draw(1); } ACT.kimeru(); const m = $('.kimeru'), y = $('.kimeru .yk'); m.scrollTop += y.getBoundingClientRect().top - m.getBoundingClientRect().top - 8; };
 /* 書く欄の上の、答えのボタン。書き始めたら引っ込める。
    書いている間は、題の代わりに質問を上に残し (kbq)、書く欄は、質問が隠れない高さまでにする (--kakm) */
+/* iPhone の入力欄。iPad と共用の部品はそのまま使い、組み替えは最初の一度だけ。 */
+const ipKakuIcon = (() => {
+  const shape = {
+    photo:'<path d="M1.9 8.8v8.8a4.1 4.1 0 0 0 4.1 4.1h10.2" stroke-width="1.85"/><g fill="currentColor" stroke="none"><rect x="5.35" y="2.15" width="17.5" height="16.3" rx="4.2" opacity=".17"/><path d="M5.35 14.6 9.4 10.6a1.64 1.64 0 0 1 2.38 0l1.99 2.03 3.95-4a1.75 1.75 0 0 1 2.46.02l2.67 2.71v2.89a4.2 4.2 0 0 1-4.2 4.2h-9.1a4.2 4.2 0 0 1-4.2-3.85Z"/><circle cx="11.2" cy="7.04" r="1.86"/></g>',
+    skill:'<g fill="currentColor" stroke="none"><rect x="2.2" y="2.6" width="8.35" height="8.35" rx="2.7"/><rect x="2.2" y="13.25" width="8.35" height="8.35" rx="2.7" opacity=".46"/><rect x="12.85" y="13.25" width="8.35" height="8.35" rx="2.7"/><rect x="13.6" y="2.2" width="8.25" height="8.25" rx="2.5" transform="rotate(32 17.725 6.325)" opacity=".68"/></g>',
+    flag:'<path d="M5 21.2V3" stroke-width="2.25"/><path d="M6 3.1h13.8q1.6 0 .67 1.43L17.2 9.15l3.27 4.48q.95 1.45-.67 1.45H6Z" stroke="none" fill="currentColor"/>',
+    send:'<path d="M5.3 18.7 18.7 5.3m-11 0h11v11" stroke-width="2.35"/>'
+  };
+  return name => '<svg class="ip-k-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + shape[name] + '</svg>';
+})();
+if (!GD_LAYOUT.tablet) {
+  const box = $('#kakiba'), photo = $('#kaku .tpb'), skill = $('#hakob');
+  const media = document.createElement('div');
+  media.className = 'ip-k-media';
+  box.prepend(media);
+  media.append($('#fuda'), $('#tenpu'));
+  // 写真の input は残す。書きかけや選択状態を保つため、本文と送信ボタンは移動しない。
+  box.before($('#kaku .ashi'), photo, skill);
+  photo.querySelector('svg').outerHTML = ipKakuIcon('photo');
+  skill.setAttribute('aria-label','skill');
+  skill.title = 'skill';
+  irekae(skill, ipKakuIcon('skill'));
+  $('#okuru').innerHTML = ipKakuIcon('send');
+  // 検索欄は小さい画面で文字を大きくしても読める長さにする。
+  const tools = $('#dougu');
+  if (tools) new MutationObserver(() => {
+    const field = tools.querySelector('#dgq');
+    if (field?.placeholder.startsWith('skill を探す。')) field.placeholder = 'skill を探す';
+  }).observe(tools, {childList:true});
+  // 入力欄が拡大画面へ移っても、開いた写真の位置を見失わないようにする。
+  const tray = $('#tenpu');
+  let currentPhoto = null;
+  function revealPhoto(){
+    if (!currentPhoto || !tray.contains(currentPhoto)) return;
+    const bounds = tray.getBoundingClientRect(), item = currentPhoto.getBoundingClientRect();
+    if (item.right > bounds.right - 12) tray.scrollLeft += item.right - bounds.right + 12;
+    else if (item.left < bounds.left + 1) tray.scrollLeft += item.left - bounds.left - 1;
+  }
+  $('#zoom').addEventListener('close', () => {
+    if (currentPhoto) requestAnimationFrame(() => { revealPhoto(); currentPhoto = null; });
+  });
+  // 送信前のプレビューだけを区別する。前後の写真に切り替えたときも同じ見出しにする。
+  document.addEventListener('click', e => {
+    const photo = e.target.closest('#tenpu [data-tpm]');
+    const step = e.target.closest('#zoom [data-gzou]');
+    if (!photo && !(step && $('#zoom>header b[data-ip-attachment]'))) return;
+    currentPhoto = photo || tray.querySelector('[data-tpm="' + step.dataset.gzou + '"]');
+    requestAnimationFrame(() => {
+      const title = $('#zoom[open]>header b');
+      if (!title || title.textContent !== '送った画像') return;
+      title.dataset.ipAttachment = '';
+      revealPhoto();
+      title.textContent = '添付画像（送信前）';
+      const viewer = $('#zoom .fv');
+      if (viewer) viewer.dataset.na = title.textContent;
+      for (const image of $$('#zoom .pg img')) image.alt = title.textContent;
+    });
+  }, true);
+}
+function ipKakuChoices(){
+  if (!K.dg && $('#kaku').dataset.m === 'new') PH1 = '新しいセッションに頼む';
+  // 詳しい案内が1行に収まらないときも、質問に答える欄だと伝える。
+  if (K.dg?.s) PHS = $('#okuru').getAttribute('aria-label') === 'この文で答える' ? '答えを書く' : '内容を書く';
+  const tag = K.dg && $('#fuda [data-act=dghazusu]')?.parentElement.firstElementChild;
+  if (tag?.classList.contains('ic')) tag.outerHTML = ipKakuIcon('skill');
+  const row = $('#kopt');
+  if (!row.firstElementChild || row.firstElementChild.classList.contains('ip-k-pick')) return;
+  // 表示だけを整え、ポップアップと読み上げは元の select を使う。
+  for (const select of row.querySelectorAll('select')) {
+    let box = select.parentElement;
+    if (select.id === 'kg') {
+      box = document.createElement('span');
+      box.innerHTML = ipKakuIcon('flag');
+      row.insertBefore(box, select);
+      box.append(select);
+    }
+    box.classList.add('ip-k-pick');
+    if (select.id === 'kq') {
+      if (box.firstChild?.nodeType === Node.TEXT_NODE) box.firstChild.textContent = '';
+      box.insertAdjacentHTML('afterbegin','<svg class="ip-k-level" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="1" y="10" width="3.1" height="5" rx="1.45"/><rect x="6.3" y="6" width="3.1" height="9" rx="1.45"/><rect x="11.6" y="2" width="3.1" height="13" rx="1.45"/></svg>');
+    }
+    const value = document.createElement('span');
+    value.setAttribute('aria-hidden', 'true');
+    box.insertBefore(value, select);
+    const display = () => {
+      const text = select.selectedOptions[0]?.textContent || '';
+      if (select.id === 'km') {
+        value.innerHTML = text.split(' ').map(w => '<span>' + esc(w) + '</span>').join(' ');
+        box.classList.toggle('ip-k-long', text.length > 11);
+      } else value.textContent = text;
+      if (select.id === 'kq') {
+        const e = select.value;
+        box.dataset.level = !e ? 0 : ['minimal','low'].includes(e) ? 1 : e === 'medium' ? 2 : 3;
+      }
+    };
+    display();
+    select.addEventListener('change', display);
+  }
+}
 function ktDraw(){
+  if (!GD_LAYOUT.tablet) ipKakuChoices();
   const e = $('#kotae1'), k = cur(), b = $('#bun'), aru = !K.atarashi && !okiku && !$('#zoom').open && !DG.on && !K.dg && !S.ten.length && !S.pins.length && !b.value.trim() && !!$('#men .mono'), l = aru && k ? kotaeL(k) : [], hz = aru && k ? tomeHtml(k) || hazusuHtml(k) : '';
   if (irekae(e, l.map((x, i) => `<button type="button" class="ktb${x[1] ? ' main' : ''}${x[0].length > 22 ? ' naga' : ''}" ${ktAttr(x, i)}><span>${esc(x[0])}</span></button>`).join(''))) e.scrollLeft = 0; e.hidden = !l.length; irekae($('#hazu'), hz);
   const c = document.body, q = c.classList.contains('kbdb') && !!$('#men .toi1') && !S.pins.length && !K.atarashi && !okiku && !$('#zoom').open; c.classList.toggle('kbq', q); c.classList.toggle('toi1q', sekiN(I[k]?.seki)?.toi?.q.length === 1);
