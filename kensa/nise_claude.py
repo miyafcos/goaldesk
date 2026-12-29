@@ -5,7 +5,8 @@
 受け取った文の行で、する事を決める。どれも無ければ「受け取った: 文の 1 行目」と返す。
   RUN <番号>: <引数>    環境変数 GOALDESK_CLI のスクリプトを、その引数で動かし、終了コードと出力を、環境変数 NISE_DE のフォルダの <番号>.json に書く
   SLEEP: <秒>    その秒だけ作業する
-  ASK            質問を開く
+  ASK            質問を開く。ASKK なら、答えの欄に書きかけがある
+  OSOI: <秒>     このあと「/exit」で終わるときに、その秒だけかかる (PC が混んでいるときの本物と同じに、様子のファイルを先に片付ける)
   KAKI: <文>     番が終わったあと、その文を入力欄に書きかけにする
 「/exit」と、Mac では親のプロセスが SIGTERM で終わったときに、片付けて終わる。
 """
@@ -91,7 +92,7 @@ class Claude:
         self.f = IE / "projects" / re.sub(r"[^A-Za-z0-9]", "-", self.cwd) / f"{sid}.jsonl"
         self.f.parent.mkdir(parents=True, exist_ok=True)
         (IE / "sessions").mkdir(parents=True, exist_ok=True)
-        self.ran, self.l, self.toi, self.jou = "", ["✻ 偽の Claude"], False, threading.RLock()
+        self.ran, self.l, self.toi, self.jou, self.osoi = "", ["✻ 偽の Claude"], "", threading.RLock(), 0.0
         self.machi: queue.Queue[str] = queue.Queue()
 
     def yousu(self, st: str) -> None:
@@ -123,7 +124,8 @@ class Claude:
 
     def egaku(self) -> None:
         with self.jou:
-            hako = ["どちらにする？", "❯ 1. 甲", "  2. 乙", "Enter to select · Esc to cancel"] if self.toi else self.hako()
+            hako = [SEN, "  Ask · 選ぶ", "", "  どちらにする？", f"  {'❯ ' if self.toi == 'ASK' else '  '}1. 甲", "       はじめの物", "    2. 乙", "       次の物", "    3. Type something else" if self.toi == "ASK" else "  ❯ 3. 甲を元にして、", "",
+                    f"  ↑/↓ to navigate · enter to {'select' if self.toi == 'ASK' else 'submit · ctrl+g to edit in Notepad'} · esc to cancel"] if self.toi else self.hako()
             kasoru = "" if self.toi else f"\x1b[2A\x1b[{haba(hako[-3]) + 1}G"      # 本物と同じに、カーソルを入力欄の中に置く
             sys.stdout.write("\x1b[H\x1b[2J" + "\r\n".join(["✻ 偽の Claude", "", *self.l[-1].split("\n")[:12], "", *hako]) + kasoru)
             sys.stdout.flush()
@@ -144,11 +146,13 @@ class Claude:
                 f.with_suffix(".tmp").write_text(json.dumps([p.returncode, p.stdout, p.stderr]), encoding="utf-8")
                 f.with_suffix(".tmp").replace(f)
                 r = [f"終了コード {p.returncode}"]
-            elif x == "ASK":
+            elif m := re.match(r"OSOI: ([\d.]+)", x):
+                self.osoi = float(m[1])
+            elif x in ("ASK", "ASKK"):
                 time.sleep(3)                    # 本物は、文が届いてから数秒考えて開く。すぐ開くと、送った側が入力欄を確かめる前に欄が消える
                 self.kaku("assistant", [{"type": "tool_use", "id": "toolu_" + uuid.uuid4().hex, "name": "AskUserQuestion", "input": {"questions": [{"question": "どちらにする？", "header": "選ぶ", "multiSelect": False, "options": [
                     {"label": "甲", "description": "はじめの物"}, {"label": "乙", "description": "次の物"}]}]}}], "tool_use")
-                self.toi = True
+                self.toi = x
                 self.yousu("waiting")
                 return self.egaku()
         self.kaku("assistant", [{"type": "text", "text": "\n".join(r)}])
@@ -169,6 +173,7 @@ class Claude:
 
     def owaru(self) -> None:
         (IE / "sessions" / f"{PID}.json").unlink(missing_ok=True)
+        time.sleep(self.osoi)
         os._exit(0)
 
     def oya(self) -> None:

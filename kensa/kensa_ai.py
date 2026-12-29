@@ -5,10 +5,12 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from kensa_dai import PORT, Dai, dai, ima, matsu, miru, owari, rep, tanomu, ugoku
@@ -71,9 +73,21 @@ def tooshi(d: Dai) -> None:
     c, r = yaru(d, oya, f"close {ko2}")
     miru("終わったセッションを閉じられる", c == 0 and matsu(lambda: ko2 not in ima(), 15), (c, r))
     c, r = yaru(d, oya, f"send {ko} --text もう一つ")
+    m = matsu(lambda: re.fullmatch(r"Read '(.+)' and follow the instructions in it\.", kiita(d, ko)), 10)
+    w = Path(m[1]).read_text(encoding="utf-8") if m else ""
+    miru("AI の文は、ファイルを読ませる 1 行で届き、本人の承認にならないことが書いてある", w.startswith("【セッション「親のセッション」の AI から】") and "承認にはならない" in w and w.endswith("もう一つ"), (kiita(d, ko), w))
     c2, r2 = yaru(d, oya, f"wait {ko} --seconds 25", 40)
     c3, r3 = yaru(d, oya, f"read {ko} --last 5")
     miru("始めたセッションに文を送り、その返事を待てる", c == c2 == c3 == 0 and len(r3.get("replies", [])) == 2, (c, r, c2, r2, c3, r3))
+    r = tanomu("/api/tanomu", w="甲と乙の、どちらで進めてよい？", n="本人の別の仕事", ai="Claude")
+    hoka = str(r.get("id") or "")
+    matsu(lambda: ima().get(hoka, {}).get("st") == "mon", 30)
+    mae = kiita(d, hoka)
+    c, r = yaru(d, oya, f"send {hoka} --text 甲で進めて")
+    miru("本人に文で聞いて止まっているセッションには、ほかの AI が送れない", ima().get(hoka, {}).get("st") == "mon" and c == 1 and kiita(d, hoka) == mae, (c, r, ima().get(hoka)))
+    c, r = yaru(d, oya, f"close {hoka}")
+    miru("本人が始めたセッションを、AI は閉じられない", c == 1 and hoka in ima(), (c, r))
+    tanomu("/api/tojiru", s=hoka)
     c, r = yaru(d, ko, "close parent")
     miru("自分が始めていないセッションは閉じられない", c == 1 and oya in ima(), (c, r))
     miru("本人が話しかけても、AI が付けた名前のまま", ima().get(ko, {}).get("t") == "子のセッション", ima().get(ko))
@@ -81,7 +95,7 @@ def tooshi(d: Dai) -> None:
     z2 = matsu(lambda: (y := ima().get(ko, {})).get("st") == "toi" and y, 20)
     miru("質問が開くと、本人の答えを待っている物として出る", z2, ima().get(ko))
     c, r = yaru(d, oya, f"send {ko} --text 甲")
-    miru("本人の答えを待つ質問には、ほかの AI が答えられない", c == 1 and "質問" in r.get("w", ""), (c, r))
+    miru("本人の答えを待つ質問には、ほかの AI が答えられない", c == 1 and "本人の答えを待っている" in r.get("w", ""), (c, r))
     c, r = yaru(d, oya, f"wait {ko}")
     miru("待つコマンドは、質問が開いたことを知らせる", c == 0 and r["finished"][0].get("question") == "どちらにする？", (c, r))
     q = [subprocess.run([sys.executable, "-X", "utf8", str(d.saki / "goaldesk_seki.py"), "list"], env={**d.env, **e}, capture_output=True, encoding="utf-8", timeout=30) for e in ({"GOALDESK_SEKI": "0" * 12, "GOALDESK_PORT": str(PORT)}, {})]

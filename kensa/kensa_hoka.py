@@ -95,6 +95,31 @@ def tooshi(d: Dai) -> None:
     miru("入力欄に書きかけがあれば、移さない", matsu(lambda: "書きかけ" in riyuu(j), 40) and psutil.pid_exists(pid2), (riyuu(j), ima().get(j)))
     tanomu("/api/hikkoshi", k="yameru")
 
+    z = hiraku(d, "OSOI: 14", 3)[1]
+    o, pid3, t, nai = z["id"], int(z["tsu"].split(":")[1]), time.time(), [0.0, 0.0]      # nai = 一覧に無くなった時刻と、いちばん長かった秒
+    tanomu("/api/hikkoshi", k="hoka")
+    while time.time() - t < 70 and not (utsutta(o) and not psutil.pid_exists(pid3)):
+        nai[0] = 0.0 if o in ima() else nai[0] or time.time()
+        nai[1] = max(nai[1], time.time() - nai[0] if nai[0] else 0)
+        time.sleep(.3)
+    miru("終わるのに 14 秒かかっても、一覧から消えずに移る", utsutta(o) and nai[1] < 4 and time.time() - t > 13, (ima().get(o), nai, d.log()[-1200:]))
+    n = len(rep(o))
+    r = okuru(o, "遅かった物の続き")
+    miru("そのあと、続きから動く", r["ok"] and matsu(lambda: len(rep(o)) > n and "遅かった物の続き" in rep(o)[-1], 40), (r, rep(o), d.log()[-900:]))
+    tanomu("/api/hikkoshi", k="yameru")
+
+    l = []
+    for n, w in ((4, "ASKK"), (5, "ASK")):       # 質問を開いている 2 つ。はじめの方は、答えかけている
+        z = hiraku(d, f"{w} の前の仕事", n)[1]
+        r = okuru(z["id"], w)
+        miru(f"質問が開く ({w})", r["ok"] and matsu(lambda i=z["id"]: ima().get(i, {}).get("st") == "toi", 25), (r, ima().get(z["id"])))
+        l.append((z["id"], int(z["tsu"].split(":")[1])))
+    tanomu("/api/hikkoshi", k="hoka")
+    (a, pid4), (b, pid5) = l
+    miru("質問に答えかけていれば、移さない", matsu(lambda: "答えかけている" in riyuu(a), 60) and psutil.pid_exists(pid4), (riyuu(a), ima().get(a)))
+    miru("開いただけの質問なら移り、質問は画面に残る", matsu(lambda: utsutta(b) and not psutil.pid_exists(pid5), 60) and ima()[b].get("st") == "toi", (riyuu(b), ima().get(b), d.log()[-1200:]))
+    tanomu("/api/hikkoshi", k="yameru")
+
 
 def main() -> int:
     t = time.monotonic()
