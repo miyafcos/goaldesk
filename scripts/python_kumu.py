@@ -82,7 +82,11 @@ def main() -> None:
     assert w.count("\nENABLE_USER_SITE = None\n") == 1
     s.write_text(w.replace("\nENABLE_USER_SITE = None\n", "\nENABLE_USER_SITE = False\n"), encoding="utf-8", newline="\n")
     py = saki / ("python.exe" if WIN else "bin/python3.12")
-    subprocess.run([str(py), "-X", "utf8", "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", str(saki / lib)], check=False, stdout=subprocess.DEVNULL)
+    # 更新日時で見分ける .pyc が 1 つでも残ると、使う Mac で動かしたときに書き直されて、.app の署名が合わなくなる。-f が無いと、この Python が起動しただけで書いた分が残る
+    subprocess.run([str(py), "-B", "-X", "utf8", "-m", "compileall", "-q", "-f", "-j", "0", "--invalidation-mode", "unchecked-hash", str(saki / lib)], check=False, stdout=subprocess.DEVNULL)
+    furui = [p for p in (saki / lib).rglob("*.pyc") if p.read_bytes()[4] != 1]      # 1 = 元のファイルと見比べない .pyc
+    if furui:
+        sys.exit(f"見比べる .pyc が {len(furui)} 個残った: {furui[:3]}")
     r = subprocess.run([str(py), "-X", "utf8", "-c", "import ctypes, sqlite3, ssl, tomllib, zoneinfo, PIL.Image, docx, fitz, lxml.etree, openpyxl, pptx, psutil, playwright.sync_api, sys; print(sys.version.split()[0])" + ("; import pythoncom, win32api, win32com.client, win32gui, win32process, winreg; assert win32api.GetModuleFileName(win32api.GetModuleHandle('msvcp140.dll')).lower().startswith(sys.prefix.lower())" if WIN else "")], capture_output=True, encoding="utf-8")
     if r.returncode:
         sys.exit("できた Python で、使うモジュールを読めない\n" + r.stderr)

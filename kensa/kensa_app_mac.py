@@ -49,6 +49,11 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     def yomu(p: Path) -> str:
         return p.read_text(encoding="utf-8", errors="replace") if p.is_file() else ""
 
+    def python_no_naka() -> set[tuple[str, int, int]]:
+        """アプリに入れてある Python のファイルと、大きさ・更新日時"""
+        return {(str(p), (s := p.stat()).st_size, s.st_mtime_ns) for p in (app / "Contents/Resources/python").rglob("*") if p.is_file()}
+
+    mae = python_no_naka()
     kaeru("a1")
     c = ura()
     miru("アプリが、入れてあるサーバーを起動する", c == 0 and han() == "a1", (c, han(), yomu(deta / "kidou.log")[-1500:], yomu(server / f"data/log_{PORT}.txt")[-1500:]))
@@ -78,7 +83,8 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
         p.wait(20)
     c = subprocess.run([str(exe), "--tomeru"], env=env, timeout=100).returncode
     miru("--tomeru で、サーバーが止まる", c == 0 and matsu(lambda: ko("/ping")[0] == 0, 20) and matsu(lambda: not ugoku(ne), 20), (c, [p.cmdline() for p in ugoku(ne)]))
-    miru("アプリの中には、何も書き込んでいない", not list(s0.rglob("__pycache__")))
+    kaita = {x[0].split("/python/", 1)[1] for x in mae ^ python_no_naka()}
+    miru("アプリの中には、何も書き込んでいない。書き込むと、署名が合わなくなる", not kaita and not list(s0.rglob("__pycache__")), (len(kaita), sorted(kaita)[:6]))
 
 
 def main() -> int:
