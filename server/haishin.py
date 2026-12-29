@@ -201,11 +201,13 @@ def zenbu_rep(k: str = "") -> bytes:
     """返事の全文。k (会話の番号をコンマでつないだ物) があれば、その分だけ"""
     with GB.jou:
         l = [i for i in dict.fromkeys(k.split(",")) if i in GB.z] if k else list(GB.z)
+        so = {s.id: KN.soto.gb for s in list(getattr(KN.soto.gb, "seki", {}).values()) if s.id in KN.soto.gb.z}      # GoalDesk が起動して開いている会話。本体の方は、最大 1 分遅れている
         for i in l:
             # claude-codex は一言を最終報告と差し替えると、件数が同じまま本文だけ変わる。
-            n = GB.kver.get(i, 0) if GB.z[i].get("ai") == US.AS.CC else len(GB.z[i]["rep"])
+            g = so.get(i, GB)
+            n = g.kver.get(i, 0) if g.z[i].get("ai") == US.AS.CC else len(g.z[i]["rep"])
             if TAME_R.get(i, (-1, b""))[0] != n:
-                TAME_R[i] = (n, js(i) + b":" + js(GB.z[i]["rep"]))
+                TAME_R[i] = (n, js(i) + b":" + js(g.z[i]["rep"]))
         return b"{" + b",".join(TAME_R[i][1] for i in l) + b"}"
 
 
@@ -406,7 +408,7 @@ class Uke(BaseHTTPRequestHandler):
         elif p == "/api/hajime":
             self.dasu(hajime() if moto else KN.hajime())
         elif p == "/api/nagare":
-            self.dasu(js(GB.nagare()))
+            self.dasu(js({**KN.soto.gb.nagare(), **GB.nagare()}))
         elif p == "/api/rep":
             b = zenbu_rep(q.get("k") or "")
             if not q.get("k"):
@@ -446,7 +448,7 @@ class Uke(BaseHTTPRequestHandler):
         elif p == "/api/waku":
             self.dasu(js(KN.waku_ima()))
         elif p == "/api/zentei":
-            self.dasu(js(ZE.zentei([z for i in dict.fromkeys((q.get("k") or "").split(",")) if (z := GB.z.get(i) or next((s.kari for s in GB.seki.values() if s.id == i and s.kari), None))])))
+            self.dasu(js(ZE.zentei([z for i in dict.fromkeys((q.get("k") or "").split(",")) if (z := KD.hiraki_matome(i) or next((s.kari for g in (GB, KN.soto.gb) for s in list(g.seki.values()) if s.id == i and s.kari), None))])))
         elif p == "/api/gamen":
             r = (not moto and KN.gamen(q.get("s") or "")) or TD.gamen(q.get("s") or "")
             self.dasu(js(r)) if r else self.dame(404, "このセッションは、もう開いていない")
@@ -463,9 +465,8 @@ class Uke(BaseHTTPRequestHandler):
 
     def seki_e(self, i: str, at: int) -> None:
         """席が開いた画像。会話の記録の中から取り出す"""
-        s = next((x for x in GB.seki.values() if x.id == i), None)
-        x = next((y for y in list(s.k.te) if y.e and y.e[0] == at), None) if s and s.k else None
-        b = s.k.gazou(x) if s and s.k and x else None
+        k, x = next(((s.k, y) for g in (GB, KN.soto.gb) for s in list(g.seki.values()) if s.id == i and s.k for y in list(s.k.te) if y.e and y.e[0] == at), (None, None))
+        b = k.gazou(x) if k and x else None
         self.dasu(ME.seki_e(b), "image/jpeg", tame=86400) if b else self.dame()
 
     def fairu(self, k: str, na: str, aka: bool = False) -> None:

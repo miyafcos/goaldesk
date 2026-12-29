@@ -236,7 +236,7 @@ const kariHtml = x => {
     `<span class="nb-l"><span class="cb sc aki3" aria-hidden="true"></span><time></time></span>` +
     `<span class="nb-w">${nbKenHtml(subject, model, nbEra('narabi') && g)}<span class="nb-s"></span></span></div></li>`;
 };
-const kazuHtml = () => { const q = SE.filter(shizuka).length, t = SE.filter(z => z.st === 'tome').length; return `<b>${nbKazu(SE)}</b>${q ? `<button class="iro" data-act="shizu">動きなし ${q}</button>` : ''}${t ? `<span class="iro">止めた ${t}</span>` : ''}`; };
+const kazuHtml = () => { const n = nbKazu(SE), q = SE.filter(shizuka).length, t = SE.filter(z => z.st === 'tome').length; return `<b${!IP && !n ? ' class="zero"' : ''}>${n}</b>${q ? `<button class="iro" data-act="shizu">動きなし ${q}</button>` : ''}${t ? `<span class="iro">止めた ${t}</span>` : ''}`; };
 /* していること。「4分前から待ち」などの理由を先に出し、残りを文に使う */
 const nbIu = z => {
   const [i, w, a] = yousu(z), main = `<span class="iw">${esc(w || '')}</span>`;

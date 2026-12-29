@@ -351,11 +351,17 @@ def tabu(sid: str, tsu: Tsunagari) -> list[tuple[str, float]]:
     return sorted(r.items(), key=lambda x: x[1])
 
 
+def hiraki_matome(i: str) -> dict[str, Any] | None:
+    """会話 i のまとめ。GoalDesk が起動して開いている会話は、本体にも同じまとめが入るが、そちらの続きは 1 分ごとにしか読まない (ugoku_seki.hoka)"""
+    so = getattr(SOTO, "gb", None)
+    z = getattr(so, "z", {}).get(i)
+    return z if z and any(s.id == i for s in list(so.seki.values())) else (GB.z if GB else {}).get(i) or z
+
+
 def tabu_ko(k: str, t: float, ugo: set[str]) -> dict[str, Any] | None:
     """別のタブの作業者。返した文は、いちばん新しい報告だけを出す (知らせが届くたびに番が終わるので、全部出すと会話が埋まる)"""
     i = YH.mijika(k)
-    g = next((g for g in (GB, getattr(SOTO, "gb", None)) if i in getattr(g, "z", {})), None)
-    z = g.z[i] if g else None
+    z = hiraki_matome(i)
     if not z:
         return None
     rep = next((x for x in reversed(z.get("rep") or []) if len(x) < 3), None)

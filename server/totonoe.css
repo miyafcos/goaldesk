@@ -1270,10 +1270,8 @@ body:not(.ip) #kaku{position:relative}
 body:not(.ip) #hazu{position:absolute;top:8px;right:10px;display:flex}
 body:not(.ip) #kaku #bun{min-height:36px;padding:3px var(--hzw,0px) 3px 0}
 body:not(.ip) #hazu button{display:flex;align-items:center;gap:6px;height:34px;padding:0 13px 0 10px;border:1.5px solid var(--navy);border-radius:10px;background:#fff;color:var(--navy);font-size:13.5px;font-weight:700;white-space:nowrap}
-body:not(.ip) #hazu button:hover{background:var(--haku2)}
+body:not(.ip) #hazu .tomeb:hover{background:var(--haku2)}
 body:not(.ip) #hazu .ic{color:inherit}
-body:not(.ip) #kaku:not(:has(#okuru.on)) #hazu .omo{background:var(--navy);color:#fff}
-body:not(.ip) #kaku:not(:has(#okuru.on)) #hazu .omo:hover{background:var(--kon2)}
 body:not(.ip) #hazu .tomeb{border-color:var(--aka);color:var(--aka)}
 
 /* ---------- ログインの画面: ページを開くリンクと、コードを貼る欄 ---------- */

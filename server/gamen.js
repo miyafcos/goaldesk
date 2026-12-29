@@ -350,7 +350,7 @@ function kimeruHtml(k){
 }
 /* 要確認から外すボタンと、動いているセッションを止めるボタン。右の欄を閉じていても、iPhone で決める面を開かなくても押せるように、書く欄の中 (#hazu) に出す。2 つは同時には出ない。
    PC の右の欄には置かない (同じボタンを 2 か所に出さない)。omo = 読むだけの報告で、ほかにすることが無い物 */
-const hazusuHtml = k => { const x = I[k], z = sekiN(x?.seki), st = z?.st; if (!x || x.mata || !JUN.includes(k) || (!IP && hnPinDake(k)) || okuK(k) || (['toi', 'kaku'].includes(st) && !z.toji)) return ''; return `<button type="button"${st === 'hou' || !x.seki && !kaiwaOf(k) ? ' class="omo"' : ''} data-act="${x.seki ? 'yonda' : 'sunda'}" aria-label="${!x.seki ? '済んだので' : ['toi', 'mon'].includes(st) ? '答えずに' : st === 'kire' ? '続けずに' : '読んだので'}、要確認から外す">${IP ? '' : IC.ok}要確認から外す</button>`; };
+const hazusuHtml = k => { const x = I[k], z = sekiN(x?.seki), st = z?.st; if (!x || x.mata || !JUN.includes(k) || (!IP && hnPinDake(k)) || okuK(k) || (['toi', 'kaku'].includes(st) && !z.toji)) return ''; return `<button type="button"${st === 'hou' || !x.seki && !kaiwaOf(k) ? ' class="omo"' : ''} data-act="${x.seki ? 'yonda' : 'sunda'}" aria-label="${!x.seki ? '済んだので' : ['toi', 'mon'].includes(st) ? '答えずに' : st === 'kire' ? '続けずに' : '読んだので'}、要確認から外す">${IP ? '要確認から外す' : IC.ok + '<span><span class="c-you">要確認</span>から外す</span>'}</button>`; };
 const tomeHtml = k => { const z = SK_.get(kaiwaNo(k)); return tomerareru(z) ? `<button type="button" class="tomeb" data-act="tomeru" data-sid="${z.id}">${IC.stop}止める</button>` : ''; };
 function hazuDraw(){ const k = cur(), e = $('#hazu'); irekae(e, k && !okiku && !DG.on && !$('#zoom').open && $('#men .mono') ? tomeHtml(k) || hazusuHtml(k) : ''); $('#kaku').style.setProperty('--hzw', e.firstChild ? e.offsetWidth + 12 + 'px' : '0px'); }
 /* ---------- 知らせ ---------- */

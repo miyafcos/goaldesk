@@ -60,9 +60,10 @@ class AiSeki:
         return next((s for s in z.values() if o and s.sid == o), None) if i == "parent" else z.get(i[:8])
 
     def _rep(self, s: Seki) -> list[list[Any]]:
-        """返事。本人の言葉が無い会話は、画面のまとめ (z) に入らないので、読みかけの控え (kari) から"""
-        z = next((x for gb in (self.kn.td.gb, self.kn.soto.gb) if (x := gb.z.get(s.id))), s.kari)
-        return list(z.get("rep") or [])
+        """返事。本人の言葉が無い会話は、画面のまとめ (z) に入らないので、読みかけの控え (kari) から。
+        まとめは、s を開いている側の物を見る。GoalDesk が起動した会話は本体にも入るが、そちらの続きは 1 分ごとにしか読まないので、前の返事を今回の返事として渡してしまう"""
+        gb = self.kn.soto.gb if self.kn.soto.gb.seki.get(s.sid) is s else self.kn.td.gb
+        return list((gb.z.get(s.id) or s.kari).get("rep") or [])
 
     def _st(self, s: Seki) -> tuple[str, str]:
         """様子と、答えを待っている問い。画面のまとめに入らない会話は、画面では「報告なし」になるので、返事から決める"""

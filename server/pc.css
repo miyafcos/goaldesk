@@ -1257,9 +1257,9 @@ body:not(.ip) :is(#ima,#you)>header .iro+.iro{grid-area:2/3}
 .hd-t>button{display:inline-flex;align-items:center;gap:8px;font:inherit;color:inherit}
 .hd-t .kazu{display:contents}
 #you .hd-t[data-gawa=ima]>button .ic{color:var(--ao)}
-#you .hd-t[data-gawa=ima] b{color:var(--ao);font-variant-numeric:tabular-nums}
-:is(#ima,#you) .hd-t[data-gawa=you]>b{min-width:24px;height:22px;padding:0 7px;border-radius:11px;background:var(--ban);color:#fff;font-size:13px;line-height:22px;text-align:center;font-variant-numeric:tabular-nums}
-:is(#ima,#you) .hd-t[data-gawa=you]>b.zero{background:var(--kon3);color:var(--usu2)}
+:is(#ima,#you) .hd-t[data-gawa] b{min-width:24px;height:22px;padding:0 7px;border-radius:11px;background:var(--ban);color:#fff;font-size:13px;line-height:22px;text-align:center;font-variant-numeric:tabular-nums}
+:is(#ima,#you) .hd-t[data-gawa=ima] b{background:var(--aos);justify-self:start}
+:is(#ima,#you) .hd-t[data-gawa] b.zero{background:var(--kon3);color:var(--usu2)}
 .hd-r{flex:none;margin-left:auto;min-height:30px;padding:3px 11px;border:1px solid var(--kon3);border-radius:8px;font-size:13px;color:var(--usu2)}
 .hd-r:hover{border-color:var(--usu);color:#fff}
 .hd-r[aria-pressed=true]{background:var(--kon3);color:#fff}
@@ -1325,7 +1325,7 @@ body:not(.ip) .mz-g .n2 :is(.mz-ai small,.iso,.kdn){white-space:nowrap}
  :is(#ima,#you)>header .hd-t[data-gawa=you]{margin-left:8px}
  body:not(.ip) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}
  #you .hd-t>button>i,:is(#ima,#you) .hd-t[data-gawa=you]>button .ic{display:none}
- :is(#ima,#you) .hd-t[data-gawa=you]>b{min-width:22px;height:20px;line-height:20px;padding:0 6px;font-size:12px}
+ :is(#ima,#you) .hd-t[data-gawa] b{min-width:22px;height:20px;line-height:20px;padding:0 6px;font-size:12px}
  .hd-r{min-height:28px;padding:2px 8px;font-size:12px}
 }
 /* 幅 1000px までは、会話を見ているときだけ左の欄を出す。ゴール・bot・ログの画面では、いままでと同じで左の欄を出さない。「開いているセッション」も、いままでと同じで出さない */
@@ -1343,7 +1343,7 @@ body:not(.ip) .mz-g .n2 :is(.mz-ai small,.iso,.kdn){white-space:nowrap}
 }
 /* 左の欄を手で狭めたとき。帯の幅 (hdm。左右の余白を除く) を見て、印を外す → 要確認の件数を 2 段目に回す → 字を小さくする、の順に詰める。200px (狭められる下限) でもはみ出さない */
 @media (min-width:1801px){
- @container hdm (max-width:328px){
+ @container hdm (max-width:346px){
   body:not(.ip,.t-hidari,[data-hd~=ryou]) .hd-t>button>:is(i,.ic){display:none}
   body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you) .hd-t{margin-left:4px;font-size:15px;column-gap:5px}
   body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you) .hd-t[data-gawa=you]{margin-left:8px}
@@ -1352,8 +1352,12 @@ body:not(.ip) .mz-g .n2 :is(.mz-ai small,.iso,.kdn){white-space:nowrap}
  }
 }
 @media (min-width:1001px){
- @container hdm (max-width:239px){body:not(.ip,.t-hidari,[data-hd~=ryou]) .hd-t[data-gawa=you]{width:min-content}}
- @container hdm (max-width:207px){
+ /* 桁数が増えて横に収まらないときは、件数を次の段へ送る。 */
+ body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .hd-t[data-gawa=you]{flex-shrink:1;min-width:min-content}
+ @container hdm (max-width:396px){body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}}
+ @container hdm (max-width:260px){body:not(.ip,.t-hidari) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}}
+ @container hdm (max-width:194px){body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .hd-t[data-gawa=ima]{display:flex;width:min-content}}
+ @container hdm (max-width:228px){
   body:not(.ip,.t-hidari) .hd-t>button>:is(i,.ic){display:none}
   body:not(.ip,.t-hidari) :is(#ima,#you) .hd-t[data-gawa]{margin-left:0;font-size:13px;column-gap:4px}
   body:not(.ip,.t-hidari) :is(#ima,#you)>header .iro{font-size:12px}

@@ -91,7 +91,7 @@ class Kinou:
         if not okuranai:
             threading.Thread(target=TS.mawaru, args=(td.gb.z,), daemon=True).start()
         TE.MOTO = f"http://127.0.0.1:{port}/moto"
-        self.mi = TA.Miharu(TE.MOTO)
+        self.mi = TA.Miharu(TE.MOTO, (self._soto_seki, self._gamen))      # 見るだけなので、休ませない印 (gamen) は付けない
         self.soto = SO.Soto(okuranai, self.miteru, td)
         self.hikkoshi = HK.Hikkoshi(td, self.soto)
         td.gb.iru, AG.SEKI, JM.PORT, self.ai = SO.mycmux_iru, JM.seki, port, AI.AiSeki(self)
