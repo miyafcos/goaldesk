@@ -123,12 +123,12 @@ def login(ai: str, doko: Path, na: str, ban: int = 1, nokori: float = 28800, owa
                                                     "key": jwt(na, ban, kireru), "refresh_token": f"r-{na}-{ban}", "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", t)}})
 
 
-def tsuika(b: Buhin, ai: str, na: str, nokori: float = 28800, ban: int = 1, **args: Any) -> dict[str, Any]:
+def tsuika(b: Buhin, ai: str, na: str, nokori: float = 28800, ban: int = 1, owari: float = 2592000, **args: Any) -> dict[str, Any]:
     """画面の「アカウントを追加」と同じ流れ。登録された中身を返す"""
     o = b.tanomu("account.login_begin", provider=ai, **args)
     if "dame" in o:
         return dict(o)
-    login(ai, Path(next(iter(o["env"].values()))), na, ban, nokori)
+    login(ai, Path(next(iter(o["env"].values()))), na, ban, nokori, owari)
     return b.matsu("cli-login-completed")
 
 

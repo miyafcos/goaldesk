@@ -588,6 +588,7 @@ pub(super) fn save_captured_account(
         refresh_rejected_at: None,
         foreign_token_owner: None,
     };
+    keep::remember_replaced(base, &id, &stored);
     snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
     registry::upsert_by_identity_key(&mut file, profile.clone());
     registry::save(base, &file).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
@@ -687,9 +688,7 @@ fn switch_account_locked(
                         // Also tells the caller which account was in use until now.
                         wrote_back_to = Some(profile.id.clone());
                     } else {
-                        snapshot::save_orphan(base, provider, &current)
-                            .map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
-                        warnings.push(WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string());
+                        wrote_back_to = Some(keep::register_live(base, &mut file, live.clone(), current.clone(), lookup)?);
                     }
                 }
                 ClaudeLiveFiling::ToOwner { profile_id, owner } => {

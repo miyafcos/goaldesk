@@ -22,8 +22,8 @@ def hikae(own: Path, pid: str) -> Path:
     return own / "cli_account_snapshots" / f"{pid}.json"
 
 
-def touroku(b: Buhin, ai: str, *na: str, nokori: float = 28800) -> dict[str, str]:
-    return {n: tsuika(b, ai, n, nokori=nokori)["profile"]["id"] for n in na}
+def touroku(b: Buhin, ai: str, *na: str, nokori: float = 28800, owari: float = 2592000) -> dict[str, str]:
+    return {n: tsuika(b, ai, n, nokori=nokori, owari=owari)["profile"]["id"] for n in na}
 
 
 def kasanari(ba: Path) -> None:
@@ -106,7 +106,7 @@ def hikaerarenai(ba: Path) -> None:
     ima, dame = h / ".claude/.credentials.json", "cli_account.error.live_login_unsaved"
     b = Buhin(h, own)
     b.matsu("ready")
-    pid = touroku(b, "claude", "hanaH", nokori=-7200) | touroku(b, "claude", "soraH")
+    pid = touroku(b, "claude", "hanaH", nokori=-7200) | touroku(b, "claude", "soraH", owari=1296000)
     b.tanomu("account.switch", provider="claude", profile_id=pid["hanaH"])
     b.shimeru()
 
@@ -160,6 +160,16 @@ def hikaerarenai(ba: Path) -> None:
     kaku(h / ".claude.json", moto)
     x = kaeru("soraH")
     miru(k, "名前の無いログインも、上書きしない", x.get("error_code") == dame and koushin_token(ima) == "r-yosoH-1", x)
+    login("claude", h / ".claude", "soraH")      # 名前の無いまま、soraH の物に戻った
+    kaku(h / ".claude.json", moto)
+    with N.jou:
+        N.ban["soraH"] = 2
+    b = Buhin(h, own)
+    b.matsu("ready")
+    tsuika(b, "claude", "soraH", ban=2, profile_id=pid["soraH"])
+    b.shimeru()
+    x = kaeru("soraH")
+    miru(k, "名前が無くても、画面でログインし直す前の物なら、新しい物に替えられる", x.get("status") == "switched" and koushin_token(ima) == "r-soraH-2", (x, koushin_token(ima)))
 
 
 def mcp(ba: Path) -> None:
@@ -315,7 +325,123 @@ def shinaoshi(ba: Path) -> None:
     b.shimeru()
 
 
-SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (kasanari, tochuu, hikaerarenai, mcp, kakenai, okiba, namae_nashi, shinaoshi)}
+def mitouroku(ba: Path) -> None:
+    """ターミナルで、一覧に無いアカウントにログインしたばかり。20 秒ごとの見直しは、まだ拾っていない"""
+    k, h = "一覧に無いログイン", ie(ba)
+    b = Buhin(h, ba / "own")
+    b.matsu("ready")
+    for ai, f in (("claude", ".credentials.json"), ("codex", "auth.json"), ("grok", "auth.json")):
+        moto, betsu, doko = f"moto{ai}N", f"betsu{ai}N", h / f".{ai}"
+        pid = touroku(b, ai, moto)[moto]
+        login(ai, doko, betsu)
+        x = b.tanomu("account.switch", provider=ai, profile_id=pid)
+        l = {p["email"]: p["id"] for p in b.tanomu("account.list")["profiles"]}
+        ato = l.get(f"{betsu}@example.test", "")
+        miru(k, f"{ai}: 一覧に入れてから替える", x.get("status") == "switched" and x.get("warnings") == [] and ato and x.get("wrote_back_to") == ato and f"r-{moto}-1" in (doko / f).read_text(encoding="utf-8"), (x, l))
+        x = b.tanomu("account.switch", provider=ai, profile_id=ato)
+        miru(k, f"{ai}: 替える前のログインに戻せる", x.get("status") == "switched" and f"r-{betsu}-1" in (doko / f).read_text(encoding="utf-8"), x)
+    with N.jou:
+        N.mukou.add("a-kiretaN-1")
+    login("claude", h / ".claude", "kiretaN", nokori=-60)
+    x = b.tanomu("account.switch", provider="claude", profile_id=pid_claude(b, "motoclaudeN"))
+    miru(k, "持ち主を確かめられなければ、一覧に入れず、替えない", x.get("status") == "failed" and koushin_token(h / ".claude/.credentials.json") == "r-kiretaN-1" and not pid_claude(b, "kiretaN"), x)
+    b.shimeru()
+
+
+def pid_claude(b: Buhin, na: str) -> str:
+    return next((str(p["id"]) for p in b.tanomu("account.list")["profiles"] if p["provider"] == "claude" and p["email"].startswith(na + "@")), "")
+
+
+def kieru(ba: Path) -> None:
+    """トークンの更新の途中で、mycmux の置き場が消える"""
+    k = "置き場が消えるのと更新"
+    for n, kotoba in ((1, "返事を待っている間に消えても"), (2, "1 件目を書いたあと、次の 1 件の途中で消えても")):
+        d = ba / str(n)
+        h, own, my, na = ie(d), d / "own", d / "mycmux", (f"hanaO{n}", f"soraO{n}")
+        b = Buhin(h, my)
+        b.matsu("ready")
+        touroku(b, "claude", *na, nokori=-60)
+        b.shimeru()
+        for x in ("goaldesk_store.json", "accounts.lock"):
+            (my / x).unlink(missing_ok=True)
+        b = Buhin(h, own, my)
+        r = b.matsu("ready")
+        with N.jou:
+            (N.osoi if n == 1 else N.osoi_get).update(dict.fromkeys(na, 2.))
+        b.okuru("account.usage", provider="claude")
+        N.matsu(*na)
+        time.sleep(.3)
+        my.rename(d / "keshita_mycmux")
+        b.matsu("gone", 40)
+        try:
+            kode = b.p.wait(30)
+        except subprocess.TimeoutExpired:
+            kode = None
+        with N.jou:
+            for x in na:
+                N.osoi.pop(x, None)
+                N.osoi_get.pop(x, None)
+        miru(k, f"{kotoba}、新しいトークンが GoalDesk の控えに残る", r.get("shared") is True and kode == 0 and not my.exists()
+             and sorted(koushin_token(p) for p in (own / "cli_account_snapshots").glob("*.json")) == sorted(f"r-{x}-{N.ban[x]}" for x in na) and max(N.ban[x] for x in na) == 2,
+             (r, kode, [koushin_token(p) for p in (own / "cli_account_snapshots").glob("*.json")], {x: N.ban[x] for x in na}))
+        b = Buhin(h, own, my)
+        b.matsu("ready")
+        u = b.tanomu("account.usage", provider="claude")
+        miru(k, f"{kotoba}、ログインし直さずに使える", all(gyou(u, x).get("state") == "ok" for x in na) and all(x[1] == "ok" for x in koushin(f"O{n}")), (u, koushin(f"O{n}")))
+        b.shimeru()
+
+
+def hajimete_pc(ba: Path) -> None:
+    """claude をまだ 1 度も動かしていない PC には、.claude.json が無い"""
+    k, h = "初めての PC", ie(ba)
+    (h / ".claude.json").unlink()
+    b = Buhin(h, ba / "own")
+    b.matsu("ready")
+    x = b.tanomu("account.switch", provider="claude", profile_id=touroku(b, "claude", "hanaP")["hanaP"], only_if_signed_out=True)
+    miru(k, "足したアカウントを、そのまま使い始められる", x.get("status") == "switched" and koushin_token(h / ".claude/.credentials.json") == "r-hanaP-1"
+         and yomu(h / ".claude.json").get("oauthAccount", {}).get("accountUuid") == "hanaP", (x, yomu(h / ".claude.json")))
+    b.shimeru()
+
+
+def chigau_nakami(ba: Path) -> None:
+    """名前は pp、中身は xx のログイン。切り替える前から動いていた xx のセッションが、更新したトークンを書き戻すと、こうなる"""
+    k, hi = "名前と中身が違うログイン", 86400.
+    for n, kotoba, shinaosu in ((1, "名前の人の控えの方が新しくても", False), (2, "名前の人が画面でログインし直していても", True)):
+        d = ba / str(n)
+        h, own, xx, pp, zz = ie(d), d / "own", f"xx{n}Q", f"pp{n}Q", f"zz{n}Q"
+        ima = h / ".claude/.credentials.json"
+        b = Buhin(h, own)
+        b.matsu("ready")
+        pid = touroku(b, "claude", xx) | touroku(b, "claude", pp, owari=30 * hi if shinaosu else 31 * hi) | touroku(b, "claude", zz, owari=35 * hi)
+        for x in (xx, pp):
+            b.tanomu("account.switch", provider="claude", profile_id=pid[x])
+        if shinaosu:
+            with N.jou:
+                N.ban[pp] = 2
+            tsuika(b, "claude", pp, ban=2, owari=31 * hi, profile_id=pid[pp])
+        b.shimeru()                              # 部品を起動し直すと、トークンの持ち主を聞き直す
+        namae = yomu(h / ".claude.json")
+
+        def kakimodosu(ban: int, nokori: float) -> dict[str, Any]:
+            """xx のセッションがトークンを更新した。そのあとで zz へ切り替える"""
+            with N.jou:
+                N.ban[xx] = ban
+            login("claude", h / ".claude", xx, ban, nokori)
+            kaku(h / ".claude.json", namae)
+            c = Buhin(h, own)
+            c.matsu("ready")
+            x = c.tanomu("account.switch", provider="claude", profile_id=pid[zz])
+            c.shimeru()
+            return dict(x)
+        with N.jou:
+            N.mukou.add(f"a-{xx}-2")
+        x = kakimodosu(2, -60)
+        miru(k, f"{kotoba}、確かめられないうちは替えない", x.get("error_code") == "cli_account.error.live_login_unsaved" and koushin_token(ima) == f"r-{xx}-2", (x, koushin_token(ima)))
+        x = kakimodosu(3, 28800)
+        miru(k, f"{kotoba}、確かめられれば、持ち主の控えに入れてから替える", x.get("status") == "switched" and koushin_token(hikae(own, pid[xx])) == f"r-{xx}-3" and koushin_token(ima) == f"r-{zz}-1", x)
+
+
+SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (kasanari, tochuu, hikaerarenai, mcp, kakenai, okiba, namae_nashi, shinaoshi, mitouroku, kieru, hajimete_pc, chigau_nakami)}
 
 
 if __name__ == "__main__":

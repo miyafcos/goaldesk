@@ -2,14 +2,16 @@
 //!
 //! 更新用トークンは 1 回しか使えない。控えの無いログインを上書きしても、使い終わったトークンを控えに残しても、ログインし直しになる。
 
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 
 use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 
 use super::{
-    atomic::write_atomic, claude, codex, grok, json_splice, mutation_guard, paths_for, read_single_file_login, registry,
-    snapshot::{self, StoredSnapshot},
+    atomic::write_atomic, claude, claude_snapshot_names, codex, grok, json_splice, mutation_guard, paths_for, read_single_file_login, registry,
+    save_captured_account, snapshot::{self, StoredSnapshot}, token_owner::OwnerLookup, UnverifiedPolicy,
     CliAccountProfile, CliLiveLogin, CliProvider, ERR_ACCOUNTS_UNAVAILABLE, ERR_BACKUP_FAILED, ERR_CODEX_IDENTITY_UNREADABLE,
     ERR_GROK_IDENTITY_UNREADABLE, ERR_LIVE_LOGIN_UNAVAILABLE, ERR_PROFILE_NOT_FOUND, ERR_REGISTRY_SAVE_FAILED,
 };
@@ -39,7 +41,7 @@ pub(super) fn has_login_to_file(
             claude::CredentialsRead::Unavailable => Err(ERR_LIVE_LOGIN_UNAVAILABLE.to_string()),
             claude::CredentialsRead::Found(_) if named => Ok(true),
             claude::CredentialsRead::Found(text) => match claude_token(&text) {
-                Some(token) if !is_kept(base, &token) => Err(ERR_LIVE_LOGIN_UNSAVED.to_string()),
+                Some(token) if !is_spare(base, &token) => Err(ERR_LIVE_LOGIN_UNSAVED.to_string()),
                 _ => Ok(false),
             },
         };
@@ -53,6 +55,17 @@ pub(super) fn has_login_to_file(
     }
 }
 
+/// 使用中のログインが、まだ一覧に無いアカウントの物だった (ターミナルでログインしたばかり)。その場で一覧に入れて、番号を返す。入れられなければ、切り替えを断る
+pub(super) fn register_live(
+    base: &Path, file: &mut registry::CliAccountsFile, live: CliLiveLogin, copy: StoredSnapshot, lookup: OwnerLookup,
+) -> Result<String, String> {
+    let profile = save_captured_account(base, copy, live, None, lookup, UnverifiedPolicy::Refuse)
+        .map_err(|_| ERR_LIVE_LOGIN_UNREGISTERED.to_string())?;
+    let id = profile.id.clone();
+    registry::upsert_by_identity_key(file, profile);
+    Ok(id)
+}
+
 /// 持ち主の控えに入れられなかった Claude のログインを、上書きしてよいか。よければ、画面に出す知らせを返す。
 /// named = 持ち主を確かめられず、名前だけが分かっているアカウント
 pub(super) fn unfiled(
@@ -62,14 +75,22 @@ pub(super) fn unfiled(
     let Some(token) = claude_token(&stored.credentials_text) else {
         return Ok(Some(warning.to_string())); // 期限が過ぎている。失う物は無い
     };
-    if is_kept(base, &token) || named.is_some_and(|profile| snapshot::saved_login_is_newer(base, profile, live, &[])) {
+    // 名前だけが合っていて、中身は別の人の物のことがある。画面でログインし直す前の物だと分かるときだけ、新しい控えの方を残す
+    let renewed = |profile| snapshot::saved_login_is_newer(base, profile, live, &[]) && continues_replaced(base, profile, &stored.credentials_text);
+    if is_spare(base, &token) || named.is_some_and(renewed) {
         return Ok(None);
     }
     Err(refusal.to_string())
 }
 
-/// まだ使えるかもしれないトークン。無いか、期限が過ぎていれば None
+/// まだ使えるかもしれないトークン。無いか、期限が過ぎていれば None。期限の書いていない物は、使えると見る (上書きしない側に倒す)
 fn claude_token(text: &str) -> Option<String> {
+    let (token, end) = claude_login(text)?;
+    end.is_none_or(|end| end > Utc::now().timestamp_millis()).then_some(token)
+}
+
+/// 更新用トークンと、ログインが切れる時刻。更新用が無ければ、アクセス用の物
+fn claude_login(text: &str) -> Option<(String, Option<i64>)> {
     let value: Value = serde_json::from_str(text).ok()?;
     let login = value.get("claudeAiOauth")?;
     let field = |name: &str| login.get(name).and_then(Value::as_str).filter(|token| !token.trim().is_empty());
@@ -77,17 +98,74 @@ fn claude_token(text: &str) -> Option<String> {
         Some(token) => (token, "refreshTokenExpiresAt"),
         None => (field("accessToken")?, "expiresAt"),
     };
-    // 期限の書いていない物は、使えると見る (上書きしない側に倒す)
-    let ended = login.get(end).and_then(Value::as_i64).is_some_and(|end| end <= Utc::now().timestamp_millis());
-    (!ended).then(|| token.to_string())
+    Some((token.to_string(), login.get(end).and_then(Value::as_i64)))
 }
 
-/// 同じログインが、どれかの控えにある
-fn is_kept(base: &Path, token: &str) -> bool {
-    let Ok(files) = fs::read_dir(snapshot::snapshot_dir(base)) else { return false };
-    files.flatten().filter_map(|file| Some(file.path().file_stem()?.to_str()?.to_owned())).any(|id| {
-        matches!(snapshot::load(base, &id), Ok(StoredSnapshot::Claude(saved)) if claude_token(&saved.credentials_text).as_deref() == Some(token))
-    })
+/// 控えのファイルを全部読んだ物。読めない物は Err
+fn all_kept(base: &Path) -> Option<impl Iterator<Item = Result<StoredSnapshot, String>> + '_> {
+    let files = fs::read_dir(snapshot::snapshot_dir(base)).ok()?;
+    Some(files.flatten().filter_map(|file| Some(file.path().file_stem()?.to_str()?.to_owned())).map(|id| snapshot::load(base, &id)))
+}
+
+/// 上書きしても失わないログインか。同じ物が控えにあるか、画面でログインし直したときに、そのアカウントの新しい物に置き換えてある
+fn is_spare(base: &Path, token: &str) -> bool {
+    let kept = |saved| matches!(saved, Ok(StoredSnapshot::Claude(saved)) if claude_token(&saved.credentials_text).as_deref() == Some(token));
+    all_kept(base).is_some_and(|mut all| all.any(kept)) || replaced_logins(base).1.iter()
+        .any(|(id, old)| old.iter().any(|old| old.token == fingerprint(token)) && snapshot::load(base, id).is_ok())
+}
+
+// ---------- 画面でログインし直したとき ----------
+
+/// 画面でログインし直す前の、そのアカウントのログイン。次に切り替えるまで、使用中のファイルに残っている
+#[derive(Clone, Serialize, Deserialize)]
+struct Replaced {
+    /// 更新用トークンの SHA-256
+    token: String,
+    /// ログインが切れる時刻
+    end: Option<i64>,
+}
+
+/// トークンを更新しても、ログインが切れる時刻は変わらない。CLI が計算した分の、わずかなずれだけがある (snapshot.rs と同じ幅)
+const SAME_LOGIN_END: i64 = 10 * 60 * 1000;
+
+fn replaced_logins(base: &Path) -> (PathBuf, BTreeMap<String, Vec<Replaced>>) {
+    let path = crate::test_profile::runtime_dir().unwrap_or_else(|_| base.to_path_buf()).join("replaced_logins.json");
+    let logins = fs::read(&path).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
+    (path, logins)
+}
+
+fn fingerprint(token: &str) -> String {
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+/// 控えの Claude のログインを、別のログインで置き換える前に呼ぶ。印を書けなくても、あとの切り替えが理由を出して断るだけなので、ここでは止めない
+pub(super) fn remember_replaced(base: &Path, id: &str, new: &StoredSnapshot) {
+    let (Ok(StoredSnapshot::Claude(old)), StoredSnapshot::Claude(new)) = (snapshot::load(base, id), new) else { return };
+    let Some((token, end)) = claude_login(&old.credentials_text) else { return };
+    if claude_login(&new.credentials_text).is_some_and(|(new, _)| new == token) {
+        return;
+    }
+    let (path, mut logins) = replaced_logins(base);
+    let list = logins.entry(id.to_string()).or_default();
+    list.push(Replaced { token: fingerprint(&token), end });
+    list.drain(..list.len().saturating_sub(5));
+    if let Ok(text) = serde_json::to_string(&logins) {
+        let _ = write_atomic(&path, text.as_bytes());
+    }
+}
+
+/// 使用中のログイン live は、画面でログインし直す前のこのアカウントの物を、CLI が更新した物か。切れる時刻が同じなら、そう見る。
+/// 続けて登録したアカウントどうしも、切れる時刻が近い。ほかのアカウントの物かもしれないときは false (上書きしない側に倒す)
+fn continues_replaced(base: &Path, profile: &CliAccountProfile, live: &str) -> bool {
+    let Some((_, end)) = claude_login(live) else { return false };
+    let old = replaced_logins(base).1.remove(&profile.id).unwrap_or_default();
+    let same = |other: Option<i64>| matches!((other, end), (Some(other), Some(end)) if other.abs_diff(end) <= SAME_LOGIN_END as u64);
+    old.iter().any(|old| same(old.end)) && all_kept(base).is_some_and(|mut all| all.all(|saved| match saved {
+        Ok(StoredSnapshot::Claude(saved)) if !claude_snapshot_names(&saved, &profile.identity_key) => {
+            claude_login(&saved.credentials_text).is_some_and(|(_, other)| other.is_some() && !same(other))
+        }
+        saved => saved.is_ok(),
+    }))
 }
 
 /// トークンか API キーが入っているか
@@ -171,6 +249,11 @@ pub(crate) fn can_rewrite(base: &Path, id: &str) -> bool {
     }
     let path = snapshot::snapshot_dir(base).join(format!("{id}.json"));
     fs::read(&path).is_ok_and(|bytes| write_atomic(&path, &bytes).is_ok())
+}
+
+/// 登録を外したアカウントか。登録簿が無いか読めないときは、外したとは言えないので false
+pub(crate) fn is_unregistered(base: &Path, id: &str) -> bool {
+    registry::path(base).is_file() && registry::load(base).is_ok_and(|file| file.profiles.iter().all(|profile| profile.id != id))
 }
 
 /// 断られた更新用トークンが、まだ控えにあるときだけ「ログイン切れ」の印を付ける。その間に控えが新しくなっていれば、付けずに false

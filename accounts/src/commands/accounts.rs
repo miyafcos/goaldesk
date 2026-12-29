@@ -195,8 +195,11 @@ async fn switch_inner(app: &AppHandle, provider: CliProvider, id: &str, first: b
     }
     let id = id.to_owned();
     run_blocking("account switch", move || {
-        let signed_out = |login: &cli_accounts::CliLiveLogin| login.provider != provider || (!login.present && login.error.is_none());
-        if first && !cli_accounts::list_resolved(&base)?.live.iter().all(signed_out) {
+        // 名前の無いログイン (API キー) は、控えられない物として、このあとの切り替えが理由を出して断る
+        let nobody = |login: &cli_accounts::CliLiveLogin| {
+            login.provider != provider || (login.error.is_none() && (!login.present || login.identity_key.is_none()))
+        };
+        if first && !cli_accounts::list_resolved(&base)?.live.iter().all(nobody) {
             return Err(ERR_SIGNED_IN.into());
         }
         cli_accounts::api::switch_resolved(&base, provider, &id)

@@ -104,6 +104,7 @@ fn run() -> Result<(), String> {
     }
     let store = store::Store::open(args.own, args.shared)?;
     let base = store.base().to_path_buf();
+    store::set_current(&store);
     if store.shared() {
         gate::watch(base.join(store::REGISTRY));
     }
@@ -176,7 +177,9 @@ fn run() -> Result<(), String> {
             }
         }).await;
     });
-    renewal::flush(&base);
+    if renewal::flush(&base) > 0 {
+        renewal::flush(store.own());
+    }
     mirror(&store);
     let _guard = cli_accounts::mutation_guard(); // 裏の見直しが書いている途中なら、書き終わるまで待つ
     drop(lock);
@@ -187,7 +190,15 @@ fn run() -> Result<(), String> {
 fn leave(app: &tauri::AppHandle, store: &store::Store) -> ! {
     gate::close();
     let state = app.state::<usage::UsageState>();
-    let _idle = async_runtime::block_on(async { tokio::time::timeout(FINISH, state.refresh_lock.lock()).await });
+    let _idle = async_runtime::block_on(async {
+        tokio::time::timeout(FINISH, async {
+            #[cfg(all(windows, not(test)))]
+            let grok = usage::grok_keepalive::GROK_REFRESH_LOCK.lock().await;
+            #[cfg(not(all(windows, not(test))))]
+            let grok = ();
+            (state.refresh_lock.lock().await, grok)
+        }).await
+    });
     renewal::flush(store.own()); // 返ってきたばかりのトークンは、控えの方に書く
     let _guard = cli_accounts::mutation_guard();
     event("gone", json!({}));

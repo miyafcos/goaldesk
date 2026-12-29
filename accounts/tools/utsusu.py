@@ -143,6 +143,46 @@ struct GeminiRequest<'a, S> {""", 1),
                     warnings.extend(keep::unfiled(base, &current, named, keep::ERR_LIVE_LOGIN_UNSAVED, WARN_LIVE_TOKEN_NOT_SAVED)?);
                 }
 """, 1),
+    # まだ一覧に無いアカウントのログイン (ターミナルでログインしたばかり) は、その場で一覧に入れてから替える。mycmux は別の控えに入れて、画面から戻せる。GoalDesk に、戻す画面は無い
+    ("cli_accounts/mod.rs", """                        snapshot::save_orphan(base, provider, &current)
+                            .map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+                        warnings.push(WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string());
+""", """                        wrote_back_to = Some(keep::register_live(base, &mut file, live.clone(), current.clone(), lookup)?);
+""", 1),
+    ("cli_accounts/tests.rs", """        assert!(result.warnings.contains(&WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string()));
+""", """        let saved = registry::load(dir.path()).unwrap();
+        let other = saved.profiles.iter().find(|profile| profile.identity_key == "codex-account-b").unwrap();
+        assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+        assert!(result.warnings.is_empty() && snapshot::load(dir.path(), &other.id).is_ok());
+""", 1),
+    ("cli_accounts/tests.rs", "fn switch_writes_orphan_snapshot_for_unregistered_live_login() {", "fn switch_registers_an_unlisted_live_login_first() {", 1),
+    ("cli_accounts/tests.rs", """    switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
+    assert!(fs::read_dir(d.path().join("cli_account_snapshots"))
+        .unwrap()
+        .flatten()
+        .any(|e| e
+            .file_name()
+            .to_string_lossy()
+            .starts_with("unregistered-claude-")));
+""", """    let result = switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
+    let saved = registry::load(d.path()).unwrap();
+    let other = saved.profiles.iter().find(|profile| profile.identity_key == "other").unwrap();
+    assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+    assert!(result.warnings.is_empty());
+    let snapshot::StoredSnapshot::Claude(copy) = snapshot::load(d.path(), &other.id).unwrap() else { panic!("not a claude login") };
+    assert!(copy.credentials_text.contains("synthetic-access-other"));
+""", 1),
+    # 画面でログインし直したときに、置き換える前のログインの印を残す
+    ("cli_accounts/mod.rs", "    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;\n    registry::upsert_by_identity_key(&mut file, profile.clone());\n",
+     "    keep::remember_replaced(base, &id, &stored);\n    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;\n    registry::upsert_by_identity_key(&mut file, profile.clone());\n", 1),
+    # claude をまだ 1 度も動かしていない PC には、~/.claude.json が無い
+    ("cli_accounts/claude.rs", """    let live =
+        fs::read_to_string(&paths.claude_json).map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+""", """    let live = match fs::read_to_string(&paths.claude_json) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+        read => read.map_err(|_| ERR_RESTORE_FAILED.to_string())?,
+    };
+""", 1),
     ("cli_accounts/tests.rs", "    for verified in [true, false] {\n        let c = OwnerCase::new();\n        let before",
      "    for verified in [true] {\n        let c = OwnerCase::new();\n        let before", 1),
     # Mac では、切り替える前の控えに Keychain の中身も入れる

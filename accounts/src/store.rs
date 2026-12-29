@@ -6,6 +6,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use serde_json::Value;
 
@@ -16,6 +17,18 @@ const GEMINI: &str = "gemini_accounts.json";
 const FILES: [&str; 3] = ["cli_account_launch_tokens.json", GEMINI, REGISTRY]; // 登録簿は最後。控えの無いアカウントが載るのを防ぐ
 const DIRS: [&str; 2] = ["cli_account_snapshots", "gemini_account_snapshots"];
 const MARK: &str = "goaldesk_store.json"; // これがあれば、GoalDesk の置き場だけを使う
+
+static CURRENT: OnceLock<Store> = OnceLock::new();
+
+/// この部品が使っている置き場
+pub fn set_current(store: &Store) {
+    let _ = CURRENT.set(store.clone());
+}
+
+/// base が mycmux の置き場なら、その控えがある GoalDesk の置き場
+pub fn copy_of(base: &Path) -> Option<PathBuf> {
+    CURRENT.get().filter(|store| store.shared() && store.base() == base).map(|store| store.own().to_path_buf())
+}
 
 #[derive(Clone)]
 pub struct Store {
@@ -134,6 +147,10 @@ fn copy(from: &Path, to: &Path) -> Result<bool, String> {
     if fs::read(to).is_ok_and(|old| old == bytes) {
         return Ok(false);
     }
+    // 電源が落ちて中身が失われた物などで、良い控えを失わない
+    if serde_json::from_slice::<serde::de::IgnoredAny>(&bytes).is_err() {
+        return Ok(false);
+    }
     write(to, &bytes).map(|_| true)
 }
 
@@ -148,14 +165,14 @@ mod tests {
     fn accounts(dir: &Path, ids: &[&str]) {
         fs::create_dir_all(dir.join(DIRS[0])).unwrap();
         for id in ids {
-            fs::write(dir.join(DIRS[0]).join(format!("{id}.json")), format!("login of {id}")).unwrap();
+            fs::write(dir.join(DIRS[0]).join(format!("{id}.json")), format!("\"login of {id}\"")).unwrap();
         }
         let list: Vec<_> = ids.iter().map(|id| serde_json::json!({ "id": id })).collect();
         fs::write(dir.join(REGISTRY), serde_json::json!({ "profiles": list }).to_string()).unwrap();
     }
 
     fn login(dir: &Path, id: &str) -> Option<String> {
-        fs::read_to_string(dir.join(DIRS[0]).join(format!("{id}.json"))).ok()
+        fs::read_to_string(dir.join(DIRS[0]).join(format!("{id}.json"))).ok().map(|text| text.trim_matches('"').to_string())
     }
 
     #[test]
@@ -167,7 +184,7 @@ mod tests {
         assert!(store.shared() && store.base() == other);
         assert_eq!(store.mirror(), Ok(3));
         assert_eq!(store.mirror(), Ok(0));
-        fs::write(other.join(DIRS[0]).join("claude-a.json"), "renewed").unwrap();
+        fs::write(other.join(DIRS[0]).join("claude-a.json"), "\"renewed\"").unwrap();
         assert_eq!(store.mirror(), Ok(1));
 
         fs::remove_dir_all(&other).unwrap();
@@ -240,6 +257,21 @@ mod tests {
         fs::write(other.join(REGISTRY), "{ broken").unwrap();
         assert!(store.mirror().is_err());
         assert!(login(&own, "claude-a").is_some());
+    }
+
+    #[test]
+    fn a_broken_login_does_not_replace_the_good_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let (own, other) = (dir.path().join("goaldesk"), dir.path().join("mycmux"));
+        accounts(&other, &["claude-a", "claude-b"]);
+        let store = Store::open(own.clone(), Some(other.clone())).unwrap();
+        store.mirror().unwrap();
+        for broken in ["", "\"login of", "\0\0\0\0"] {
+            fs::write(other.join(DIRS[0]).join("claude-a.json"), broken).unwrap();
+            fs::write(other.join(DIRS[0]).join("claude-b.json"), format!("\"renewed {}\"", broken.len())).unwrap();
+            assert_eq!(store.mirror(), Ok(1));
+            assert_eq!((login(&own, "claude-a"), login(&own, "claude-b")), (Some("login of claude-a".into()), Some(format!("renewed {}", broken.len()))));
+        }
     }
 
     #[test]

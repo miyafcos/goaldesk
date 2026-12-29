@@ -3,7 +3,8 @@
 //! 更新用トークンは 1 回しか使えない。2 回送るか、返ってきたトークンを控え損ねると、そのアカウントはログインし直しになる。
 //! - 更新は 1 本ずつ (UsageState の refresh_lock)。順番が来たら控えを読み直し、待つ間に新しくなっていれば、それを使う
 //! - 控えのファイルを書けないうちは、更新を頼まない
-//! - 頼んだあとに書けなくなったら、新しいトークンを持ったまま、書けるまでやり直す
+//! - 頼んだあとに書けなくなったら、新しいトークンを持ったまま、書けるまでやり直す。mycmux の置き場が消えたら、GoalDesk の控えの方に書く
+//! - 書くときは、GoalDesk の控えにも、すぐに書く。次の 1 件の途中で mycmux の置き場が消えても、残る
 
 use std::{collections::BTreeMap, path::Path, sync::{Arc, MutexGuard}, time::Duration};
 
@@ -32,10 +33,17 @@ fn waiting() -> MutexGuard<'static, BTreeMap<String, Renewed>> {
 /// 書けずに持っているトークンがあれば、控えに書く。無ければ Ok(None)。Err は、書けずに持ったまま
 fn put(base: &Path, id: &str) -> Result<Option<SnapshotUpdate>, String> {
     let Some(renewed) = waiting().get(id).cloned() else { return Ok(None) };
-    let done = crate::cli_accounts::update_snapshot_tokens(base, id, renewed.provider, &renewed.sent, |text| (renewed.rewrite)(text))?;
-    let mut waiting = waiting();
-    if waiting.get(id).is_some_and(|now| now.sent == renewed.sent) {
-        waiting.remove(id);
+    let update = |base: &Path| crate::cli_accounts::update_snapshot_tokens(base, id, renewed.provider, &renewed.sent, |text| (renewed.rewrite)(text));
+    let done = update(base);
+    // mycmux の置き場は、いつ消えるか分からない。GoalDesk の控えにも、すぐに書く
+    let copied = crate::store::copy_of(base).is_some_and(|own| matches!(update(&own), Ok(SnapshotUpdate::Applied)));
+    let done = done?;
+    if matches!(done, SnapshotUpdate::NotFound) && !copied && !keep::is_unregistered(base, id) {
+        return Err("the saved login is gone".into()); // 置き場ごと消えたところ。登録を外したのではないので、捨てない
+    }
+    let mut held = waiting();
+    if held.get(id).is_some_and(|now| now.sent == renewed.sent) {
+        held.remove(id);
     }
     Ok(Some(done))
 }

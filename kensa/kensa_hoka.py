@@ -28,15 +28,15 @@ def hanasu(c: list[str]) -> None:
         subprocess.Popen(c, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def hiraku(d: Dai, w: str, n: int, byou: float = 30, furui: bool = False) -> tuple[Path, dict[str, Any]]:
-    """偽のターミナルで claude を起動して、一覧に出るのを byou 秒まで待つ。furui = Windows の昔からのコンソールで動かす。(claude の終わり方が書かれるファイル, セッション)"""
+def hiraku(d: Dai, w: str, n: int, byou: float = 30, furui: bool = False, kotae: bool = True) -> tuple[Path, dict[str, Any]]:
+    """偽のターミナルで claude を起動して、一覧に出て、kotae なら 1 つ目の返事が出るのを、byou 秒まで待つ。furui = Windows の昔からのコンソールで動かす。(claude の終わり方が書かれるファイル, セッション)"""
     t = d.ne / ("alacritty.exe" if WIN else "kitty")
     if not t.exists():
         shutil.copy2(nise("nise_tanmatsu"), t)
     f, mae = d.ne / f"owari_{n}.txt", set(ima())
     c = [str(d.ie / ".local/bin" / ("claude.exe" if WIN else "claude")), "--model", "claude-opus-5-6", "--effort", "medium", w]
     subprocess.run([sys.executable, "-X", "utf8", __file__, "--hanasu", str(t), *([] if WIN else ["/usr/bin/script", "-q", "/dev/null"]), *c], env={**d.env, "NISE_TANMATSU": str(f), **({"NISE_FURUI": "1"} if furui else {})}, cwd=d.ie / "shigoto", check=True, timeout=30)
-    z = matsu(lambda: next((z for i, z in ima().items() if i not in mae and z.get("soto") == NA and rep(i)), None), byou)
+    z = matsu(lambda: next((z for i, z in ima().items() if i not in mae and z.get("soto") == NA and (rep(i) or not kotae)), None), byou)
     if not z:
         raise SystemExit(f"ターミナルのセッションが一覧に出ない: {ima()}\n{d.log()[-1500:]}")
     return f, z
@@ -84,7 +84,16 @@ def tooshi(d: Dai) -> None:
     if not WIN:                                  # Mac では、ほかのターミナルに打てない
         n = len(rep(j))
         r = okuru(j, "Mac の返事")
-        return miru("返事を書くと、そのセッションだけが GoalDesk に移る", r["ok"] and matsu(lambda: len(rep(j)) > n and ima().get(j, {}).get("ji"), 40) and not psutil.pid_exists(pid2), (r, rep(j), ima().get(j)))
+        miru("返事を書くと、そのセッションだけが GoalDesk に移る", r["ok"] and matsu(lambda: len(rep(j)) > n and ima().get(j, {}).get("ji"), 40) and not psutil.pid_exists(pid2), (r, rep(j), ima().get(j)))
+        z = hiraku(d, "SLEEP: 90", 3, kotae=False)[1]
+        o, pid3 = z["id"], int(z["tsu"].split(":")[1])
+        matsu(lambda: ima().get(o, {}).get("st") == "ugo", 15)
+        r = okuru(o, "割り込む返事")
+        miru("作業中なら、返事を送らずに理由を出す", not r["ok"] and "作業しているか" in r["w"] and psutil.pid_exists(pid3), (r, ima().get(o)))
+        r = tanomu("/api/tomeru", s=o, tsu=ima()[o]["tsu"])
+        miru("「止める」を押すと、止めて GoalDesk に移る", r["ok"] and "移した" in r["w"] and matsu(lambda: utsutta(o), 15) and not psutil.pid_exists(pid3), (r, ima().get(o), d.log()[-900:]))
+        r = okuru(o, "止めたあとの続き")
+        return miru("そのあと、続きから動く", r["ok"] and matsu(lambda: rep(o) and "止めたあとの続き" in rep(o)[-1], 40), (r, rep(o), d.log()[-900:]))
     r = okuru(j, "SLEEP: 14")
     miru("ほかのターミナルのセッションに、移さなくても返事を書ける", r["ok"], r)
     tanomu("/api/hikkoshi", k="hoka")

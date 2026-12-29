@@ -23,7 +23,10 @@ GoalDesk のアカウントの部品。Claude Code・Codex・Grok のログイ�
 
 - 更新は 1 本ずつ。始める前に、控えを読み直す (`src/commands/usage.rs`)
 - 更新で受け取ったトークンを書けなければ、書けるまで覚えておき、60 秒ごとに書き直す。覚えている間は、次の更新も切り替えもしない。終わるように言われても、書けるまで最長 60 秒待つ (`src/commands/usage/renewal.rs`)
-- 使用中のログインが、控えに無い (登録していない・控えに書けない・だれの物か分からない) ときは、切り替えを断る (`src/cli_accounts/keep.rs`)
+- 更新で受け取ったトークンは、mycmux の置き場を使っている間も、GoalDesk の置き場の控えに、その場で書く。更新の途中で mycmux の置き場が消えても残る (`src/commands/usage/renewal.rs`・`src/store.rs`)
+- 控えを取るとき、壊れたファイル (JSON として読めない物) では上書きしない (`src/store.rs`)
+- 使用中のログインが、まだ一覧に無いアカウントの物 (ターミナルでログインしたばかり) なら、一覧に入れてから切り替える (`src/cli_accounts/keep.rs`)
+- 使用中のログインを一覧に入れられない・控えに書けない・だれの物か分からないときは、切り替えを断る。名前と中身が違うことがあるので、名前の人の控えの方が新しくても、画面でログインし直す前の物だと分かるときのほかは断る。その印 (更新用トークンの SHA-256 と、ログインが切れる時刻) は、GoalDesk の置き場の `replaced_logins.json` に残す (`src/cli_accounts/keep.rs`)
 - 切り替えるときは、使用中の `.credentials.json` にある MCP サーバーとプラグインのログインを引き継ぐ。どちらにもあれば使用中の方、片方にしか無ければある方を残す (`src/cli_accounts/keep.rs`)
 - Mac の Keychain へは、切れない書き方で書き、読み戻して同じかを確かめる。違えば、前の値に戻す (`src/cli_accounts/keychain.rs`)
 

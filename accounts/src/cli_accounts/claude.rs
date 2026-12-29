@@ -343,8 +343,10 @@ where
 {
     serde_json::from_str::<Value>(&snapshot.credentials_text)
         .map_err(|_| ERR_SNAPSHOT_INVALID.to_string())?;
-    let live =
-        fs::read_to_string(&paths.claude_json).map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+    let live = match fs::read_to_string(&paths.claude_json) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+        read => read.map_err(|_| ERR_RESTORE_FAILED.to_string())?,
+    };
     let replaced = replace_top_level_member(&live, "oauthAccount", &snapshot.oauth_account_text)
         .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
     let original_credentials = read_credentials(paths);

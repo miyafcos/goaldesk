@@ -443,7 +443,7 @@ fn refreshed_snapshot_still_restores_byte_exact() {
     assert!(snapshot::load(d.path(), &first.id).is_ok());
 }
 #[test]
-fn switch_writes_orphan_snapshot_for_unregistered_live_login() {
+fn switch_registers_an_unlisted_live_login_first() {
     let d = tempdir().unwrap();
     let cp = ClaudePaths {
         store: claude::CredentialStore::File,
@@ -459,14 +459,13 @@ fn switch_writes_orphan_snapshot_for_unregistered_live_login() {
     let changed = CLAUDE_JSON.replace("claude-account-a", "other");
     fs::write(&cp.claude_json, changed).unwrap();
     fs::write(&cp.credentials, CREDS.replace("synthetic-access", "synthetic-access-other")).unwrap();
-    switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
-    assert!(fs::read_dir(d.path().join("cli_account_snapshots"))
-        .unwrap()
-        .flatten()
-        .any(|e| e
-            .file_name()
-            .to_string_lossy()
-            .starts_with("unregistered-claude-")));
+    let result = switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
+    let saved = registry::load(d.path()).unwrap();
+    let other = saved.profiles.iter().find(|profile| profile.identity_key == "other").unwrap();
+    assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+    assert!(result.warnings.is_empty());
+    let snapshot::StoredSnapshot::Claude(copy) = snapshot::load(d.path(), &other.id).unwrap() else { panic!("not a claude login") };
+    assert!(copy.credentials_text.contains("synthetic-access-other"));
 }
 
 fn test_profile(id: &str) -> CliAccountProfile {
@@ -1358,7 +1357,10 @@ fn codex_switch_with_file_store_restores_the_saved_account() {
         assert_eq!(fs::read_to_string(&xp.auth).unwrap(), CODEX);
         assert_eq!(codex::read_live_identity(&xp).identity_key.as_deref(), Some("codex-account-a"));
         assert_eq!(registry::load(dir.path()).unwrap().active.codex.as_deref(), Some(target.id.as_str()));
-        assert!(result.warnings.contains(&WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string()));
+        let saved = registry::load(dir.path()).unwrap();
+        let other = saved.profiles.iter().find(|profile| profile.identity_key == "codex-account-b").unwrap();
+        assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+        assert!(result.warnings.is_empty() && snapshot::load(dir.path(), &other.id).is_ok());
     }
 }
 
