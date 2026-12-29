@@ -22,6 +22,8 @@ Python は入れなくてよい (アプリに入れてある)。`claude`・`code
 
 ### Mac
 
+はじめて使う人向けの説明は <https://miyafcos.github.io/goaldesk/> (`docs/index.html`) にある。
+
 1. [GoalDesk-mac.zip](https://github.com/miyafcos/goaldesk/releases/latest/download/GoalDesk-mac.zip) を広げて、`GoalDesk.app` を「アプリケーション」フォルダに置く
 2. 開く。Developer ID で署名し、Apple の公証を通してある
 

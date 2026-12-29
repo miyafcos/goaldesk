@@ -4,7 +4,7 @@ GoalDesk のアカウントの部品。Claude Code・Codex・Grok のログイ�
 
 ## 由来とライセンス
 
-`src/cli_accounts/`・`src/usage/`・`src/commands/usage.rs`・`src/commands/usage_privacy_tests.rs`・`src/util/atomic_write*`・`src/util/process.rs` は、[mycmux](https://github.com/miyafcos/mycmux) 0.91.5 (commit `4f4fd5b42`) の `src-tauri/src/` から写した。mycmux は GPL-3.0 なので、このフォルダも GPL-3.0 で扱う (`LICENSE`)。GoalDesk のほかのプログラムとは、別のプロセスとして JSON でやり取りするだけで、リンクはしていない。
+`src/cli_accounts/`・`src/usage/`・`src/commands/usage.rs`・`src/commands/usage_privacy_tests.rs`・`src/util/atomic_write*`・`src/util/process.rs` は、[mycmux](https://github.com/miyafcos/mycmux-team) 0.91.5 (commit `4f4fd5b42`) の `src-tauri/src/` から写した。mycmux は GPL-3.0 なので、このフォルダも GPL-3.0 で扱う (`LICENSE`)。GoalDesk のほかのプログラムとは、別のプロセスとして JSON でやり取りするだけで、リンクはしていない。
 
 写したファイルを手で直さない。`tools/utsusu.py` が、写す・直すを 1 回で行う。mycmux 側の修正を取り込むときも、これを流し直す。直した所は、そのファイルの `KAERU` (置き換え) と `NUKU` (取り除いたテスト) に、理由つきで書いてある。
 
