@@ -30,21 +30,44 @@ TID = re.compile(rb'"tool_use_id":"([^"]+)"')
 DAI = re.compile(rb'"(aiTitle|customTitle)":"((?:[^"\\]|\\.)*)"')
 KAKU_DOUGU = {"Write", "Edit", "NotebookEdit"}
 TANOMU_DOUGU = {"Agent", "Task", "Workflow"}
-HAI = re.compile(rb'"(?:content|text)":"(?:\{\\"resultType\\":\\"task\\",\\"taskId\\":\\"([a-z0-9]+)\\",\\"status\\":\\"working\\"|Async agent launched successfully[^"]{0,500}?agentId: ([a-z0-9]+)|Monitor started \(task ([a-z0-9]+)|Command running in background with ID: ([a-z0-9]+)|Command (?:did not complete within its \S+ timeout and )?was moved to the background \(ID: ([a-z0-9]+)|Workflow launched in background\. Task ID: ([a-z0-9]+))')
-HAI_SHU = "xamxxf"  # HAI の何番目に当たったか → x=コマンド a=サブエージェント m=監視 f=workflow
+HAI = re.compile(rb'"(?:content|text)":"(?:\{\\"resultType\\":\\"task\\",\\"taskId\\":\\"([a-z0-9]+)\\",\\"status\\":\\"working\\"|Async agent launched successfully[^"]{0,500}?agentId: ([a-z0-9]+)|Monitor started \(task ([a-z0-9]+)|Command running in background with ID: ([a-z0-9]+)|Command (?:did not complete within its \S+ timeout and )?was moved to the background \(ID: ([a-z0-9]+)|Workflow launched in background\. Task ID: ([a-z0-9]+)|\{\\"success\\":true,\\"message\\":\\"Resuming agent [^"\\]{0,200}\\",\\"resumedAgentId\\":\\"([a-z0-9]+))')
+HAI_SHU = "xamxxfa"  # HAI の何番目に当たったか → x=コマンド a=サブエージェント (最後の a は、SendMessage で再開した物) m=監視 f=workflow
 DEGUCHI = re.compile(rb'Output is being written to: ((?:[^"\\]|\\\\)+?\.output)')
 NAGARE = re.compile(rb"workflows\\\\?(wf_[0-9a-z-]+)|workflows/(wf_[0-9a-z-]+)")
 YOUYAKU = re.compile(rb'\\nSummary: ((?:[^"\\]|\\[^n])+)')
 TABU = re.compile(rb'sessionId\\*"\s*:\s*\\*"(pty-[0-9a-f-]{70,})\\*"(?:(?!sessionId|slug)[^}]){0,900}?placement\\*"\s*:\s*\\*"(?:tab|pane)')      # 起動コマンドの返り値。開いたタブの番号
 UGOITA = re.compile(rb'"toolUseId":"([^"]+)"')
 HAI_OWARI = re.compile(rb"<task-id>([a-z0-9]+)</task-id>")
-MADO = {"claude-opus-5-6": 400_000, "claude-opus-5-5": 1_000_000}      # 文脈の上限。席の画面の CTX と突き合わせて決めた (12/26)。分からないモデルは出さない
+# CTX の上限。端末の下に出る CTX の % と、記録のトークン数から逆算した (12/29・5 つのモデルの 3,351 件で、どれも約 40 万。モデル自体の上限の 100 万ではなく、自動で圧縮する量)。分からないモデルは出さない
+MADO = dict.fromkeys(("claude-opus-5-6", "claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-6", "claude-haiku-5-5"), 400_000)
+ASSHUKU = re.compile(rb'"postTokens":(\d+)')
 NAMAE = {"Opus 5.6": "claude-opus-5-6", "Fable 5.2": "claude-fable-5-2", "Sonnet 5.6": "claude-sonnet-5-6", "Haiku 5.5": "claude-haiku-5-5", "Opus 5.5": "claude-opus-5-5"}
 YOBI = re.compile(r"<command-name>/([a-z][\w:-]*)</command-name>\s*(?:<command-args>([\s\S]*?)</command-args>)?")
 SOUSA = set("model effort fast resume compact rate-limit-options btw clear logout login exit copy rename status buddy remote-control context mcp config init agents reload-plugins cost usage plan doctor workflows feedback voice release-notes stickers passes statusline branch add-dir theme insights help hooks memory permissions plugin export vim bug ide terminal-setup upgrade tasks todos skills stats extra-usage privacy-settings pr-comments output-style sandbox rewind auto-mode-setup".split())
 KAETA = re.compile(r"Set model to `?([A-Z][a-z]+ [\d.]+)`?(?:[^<\n]*?`(\w+)` effort)?|Set effort level to (\w+)")
 MATSU_DOUGU = {"Yield", "Monitor", "ScheduleWakeup", "TaskOutput"}
 KIRETA = b'"content":"[Tool call interrupted: the session ended before'      # 質問を開いたままプロセスが終わった会話を続きから開くと、Claude が、答えの代わりに書く文
+
+
+def jougen(mo: str) -> int | None:
+    """モデルの CTX の上限"""
+    return MADO.get(re.sub(r"-\d{8}$", "", mo))
+
+
+def ryou(u: dict[str, Any]) -> int:
+    """返事 1 つの usage から、文脈に入っている量"""
+    return sum(int(u.get(x) or 0) for x in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+
+
+def asshuku(ln: bytes) -> int:
+    """圧縮した行から、圧縮したあとの量。書かれていなければ 0"""
+    m = ASSHUKU.search(ln)
+    return int(m[1]) if m else 0
+
+
+def wariai(m: Any) -> int:
+    """(使った分, 上限) を % に"""
+    return min(100, round(m[0] / m[1] * 100))
 
 
 def epoch(s: str) -> float:
@@ -253,6 +276,9 @@ class Kaiwa:
             self.ai(ln, owari)
         elif b'"type":"user"' in ln and b'"message"' in ln:
             self.hito(ln, at)
+        elif b'"subtype":"compact_boundary"' in ln[:600]:
+            if self.mado and (n := asshuku(ln)):
+                self.mado = (n, self.mado[1])
         elif b'"aiTitle"' in ln or b'"customTitle"' in ln:
             m = DAI.search(ln)
             if m and (m[1] == b"customTitle" or b'"type":"ai-title"' in ln):
@@ -329,11 +355,9 @@ class Kaiwa:
             self.ugoki = max(self.ugoki, t)
             self.model = m["model"]
             self.effort = o.get("effort") or self.effort
-            u, j = m.get("usage") or {}, MADO.get(re.sub(r"-\d{8}$", "", m["model"]))
-            if not j and self.mado and AS.kiroku_ai(self.path) == AS.CC:
-                self.mado = None
-            if j and u:
-                self.mado = (sum(int(u.get(x) or 0) for x in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")), j)
+            u, j = m.get("usage") or {}, jougen(m["model"])
+            if u:                                 # 上限の分からないモデルに替えたら、前のモデルの割合を残さない
+                self.mado = (ryou(u), j) if j else None
         bun = []
         for b in m.get("content") or []:
             if not isinstance(b, dict):
@@ -494,6 +518,8 @@ class Kaiwa:
                 w = json.loads(b'"' + m[1] + b'"')
         elif m := DEGUCHI.search(ln):
             f = json.loads(b'"' + m[1] + b'"').replace("\\\\", "\\")
+        if s == "a" and x.k != "a":              # SendMessage で再開した物。「ほかのセッションに伝えている」のままにしない
+            w = "サブエージェントに頼んだ続きを待っている"
         self.hai[i], self.haik[i] = (x.t, w), (s, x.id, f)
 
     def kotaeta_q(self, t: float, ln: bytes) -> None:

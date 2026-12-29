@@ -26,12 +26,12 @@ const taskLi = (g, t, oya) => { const j = tj(t), mo = miruIp(t), o = oya && task
 const orime1 = (k, on, na, migi, cls = '') => `<button class="mzi-o ${cls}" data-mz="tatamu1" data-i="${k}" data-f="mzo-${k}" aria-expanded="${on}">${IC.mihari}<b>${na}</b>${migi}</button>`;
 const sumiIp = (k, w, ts, f) => { const on = ttAke(k, []); return ts.length ? `<li class="mzi-s1">${orime1(k, on, `${w} ${ts.length}`, on ? '' : `<span class="r">${ts.map(t => mei(t.n)).join('、')}</span>`, 'sumi')}${on ? f() : ''}</li>` : ''; };
 /* 稼働中のセッションの、動く会社のアイコン。3 つまで並べ、残りは数で出す */
-const ugoI = l => { const a = [...new Set(l)].filter(hata); return a.length ? `<span class="ug" role="img" aria-label="稼働中のセッション ${a.length} 本">${a.slice(0, 3).map(i => ai(moOf(i)[0], 18, 1)).join('')}${a.length > 3 ? `<i>+${a.length - 3}</i>` : ''}</span>` : ''; };
+const ugoI = l => { const a = [...new Set(l)].filter(hata); return kadouA(a, ''); };
 /* 動くアイコンが出ているときは、「作っている」の数は出さない (同じ事を 2 回言わない) */
 const kazuI = l => ['you', 'tomari', ...(l.some(t => t.ka.some(hata)) ? [] : ['ai'])].map(j => [j, l.filter(t => tj(t) === j).length]).filter(x => x[1]).map(([j, n]) => `<span class="t-${j}" aria-label="${GW[j]} ${n}">${MASU[j]}${n}</span>`).join('');
 /* まとまり 1 つ。o = まとまりのタスク。まとまりに入っていないタスクは、o なしで 1 つに集める */
 const matoIp = (g, o, l) => { const k = `${g}/${o?.id || 'hoka'}`, on = ttAke(k, l) || (!IP && l.some(hitT)), nk = gjJun(l.filter(t => tj(t) !== 'done')), s = l.filter(t => tj(t) === 'done');
-  return `<section class="mzi-g"${IP ? '' : ` data-oy="${g}/${o?.id || ''}"`}><h3>${orime1(k, on, o ? mei(o.n) : 'そのほかのタスク', `<span class="k">${ugoI(l.flatMap(t => t.ka))}${kazuI(l)}<em>${s.length}/${l.length}</em></span>`)}${o ? tenB(g, o, 'oya') : ''}</h3>${on ? `<ul>${nk.map(t => taskLi(g, t)).join('')}${sumiIp(`${k}/sumi`, '済み', s, () => `<ul>${s.map(t => taskLi(g, t)).join('')}</ul>`)}</ul>` : ''}</section>`; };
+  return `<section class="mzi-g"${IP ? '' : ` data-oy="${g}/${o?.id || ''}"`}><h3>${orime1(k, on, o ? mei(o.n) : 'そのほかのタスク', `<span class="k">${ugoI(l.flatMap(t => t.ka))}${kazuI(l)}</span>`)}${o ? tenB(g, o, 'oya') : ''}</h3>${on ? `<ul>${nk.map(t => taskLi(g, t)).join('')}${sumiIp(`${k}/sumi`, '済み', s, () => `<ul>${s.map(t => taskLi(g, t)).join('')}</ul>`)}</ul>` : ''}</section>`; };
 /* PC では、つかんでタスクに重ねると担当に付き、左のゴールに重ねるとそのゴールへ移る */
 const HK1 = i => IP ? '' : ` data-hiku="kaiwa/${i}" draggable="true" title="会話を開く。つかんでタスクに重ねると、担当に付く"`;
 const seTsuke = (g, i) => { const w = TK.tsukem?.includes(i) ? '最初の報告が届いたら、付けるタスクを選ぶ' : marume(tanonda(SK_.get(i))[0], 60); return `<li class="mzi-f"><a href="#seki/${i}" data-f="mzf-${i}"${HK1(i)}>${ai(moOf(i)[0], 18, hata(i) ? 1 : 0)}<span><b>${esc(naOf(i))}</b>${w && w !== naOf(i) ? `<small>${esc(w)}</small>` : ''}<small class="m">${moH(i) ? `<span>${moH(i)}</span>` : ''}${imaKai(i)}</small></span></a><button class="bt" data-mz="men1" data-v="furi" data-g="${g}" data-i="${i}" aria-label="「${esc(naOf(i))}」をタスクに付ける">付ける</button></li>`; };
@@ -39,20 +39,25 @@ const furiIp = g => { const s = tsukeL(g), l = furiL(g).filter(i => !s.includes(
 
 /* ---------- 頭。状態のボタンを押すと、その状態のタスクだけになる ---------- */
 const SHIBOF = {kasa:kasaT, nai:naiT}, shiboF = k => SHIBOF[k] || (t => tj(t) === k);
-const shiboC = g => { const l = haG(g), n = kazuT(g), te = IP ? teiG(g).length : 0, c = (k, w, m) => m || MZ.shibo === k ? `<button class="mzi-c" data-mz="shibo" data-i="${k}" aria-pressed="${MZ.shibo === k}">${MASU[k] || ''}${w}<b>${m}</b></button>` : '';
+/* 数を縦にそろえるため、iPhone の絞り込みは短い見出しにする。読み上げは短い表示名と件数。 */
+const ipGoalHead = {tomari:'停止中', ai:'作成中', kasa:'担当重複'};
+const shiboC = g => { const l = haG(g), n = kazuT(g), te = IP ? teiG(g).length : 0, c = (k, w, m) => m || MZ.shibo === k ? `<button class="mzi-c" data-mz="shibo" data-i="${k}" aria-pressed="${MZ.shibo === k}"${IP && !GD_LAYOUT.tablet ? ` aria-label="${ipGoalHead[k] || w} ${m}件"` : ''}>${IP && !GD_LAYOUT.tablet ? ipGoalHead[k] || w : (MASU[k] || '') + w}<b>${m}</b></button>` : '';
   return `<div class="mzi-ch" role="group" aria-label="タスクを絞る">${['you', 'tomari', 'ai', 'aite'].map(k => c(k, GW[k], n[k])).join('')}${c('nai', '担当なし', l.filter(naiT).length)}${c('kasa', '担当の重なり', l.filter(kasaT).length)}${te ? `<button class="mzi-c" data-mz="teihe">整理の案<b>${te}</b></button>` : ''}</div>`; };
 function atamaHtml(g){
-  const b = TBM.get(g.id), l = haG(g.id);
-  return `${seiDai(g)}${b?.owari || g.due ? `<p class="mz-ow">${b?.owari ? `<small>終わりの条件</small>${mei(b.owari)}` : ''}${g.due ? `<b>${hi(g.due)}</b>` : ''}</p>` : ''}${l.length ? `<div class="mz-ss">${wari(g.id)}${susumi(g.id, 'dai')}</div>${shiboC(g.id)}` : ''}${seiMoto(g)}`;
+  const l = haG(g.id);
+  return `${seiDai(g)}${gwAtama(g)}${l.length ? shiboC(g.id) : ''}${seiMoto(g)}`;
 }
 const matoL = g => { const o = oyaL(g), a = o.filter(t => koOf(g, t).length).map(t => [t, koOf(g, t)]), h = o.filter(t => !koOf(g, t).length); return [...a, ...(h.length ? [[null, h]] : [])]; };
 function taskHyou(g){
-  if (!taskL(g).length) return tsukeHtml(g) + kaiwaIp(g);
-  if (MZ.shibo) { const l = gjJun(haG(g).filter(shiboF(MZ.shibo))); return `<ul class="mzi-sl">${l.map(t => taskLi(g, t, 1)).join('') || '<li class="nai">当たるタスクは無い</li>'}</ul>`; }
+  const ue = gwUe(); if (IP && MZ.gwip && !MZ.shibo) return ue + gwIp(g);
+  if (!taskL(g).length) return ue + tsukeHtml(g) + kaiwaIp(g);
+  if (MZ.shibo) { const l = gjJun(haG(g).filter(shiboF(MZ.shibo))); return `${ue}<ul class="mzi-sl">${l.map(t => taskLi(g, t, 1)).join('') || '<li class="nai">当たるタスクは無い</li>'}</ul>`; }
   const m = matoL(g), zumi = m.filter(x => x[0] && x[1].every(t => tj(t) === 'done')), nk = m.filter(x => !zumi.includes(x)).map((x, i) => [Math.min(...x[1].map(gj)), x[0] ? i : 1e3, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]);
   const ke = nk.map(([o, l]) => [`${g}/${o?.id || 'hoka'}`, l]), aki = ke.some(([k, l]) => ttAke(k, l));
   const zb = ke.length > 1 ? `<button class="lk" data-mz="zenbu1" data-g="${g}" data-i="${aki ? 0 : 1}">${aki ? '全部閉じる' : '全部開く'}</button>` : '';
-  return `${tsukeHtml(g)}${IP ? `${furiIp(g)}<div class="mzi-h"><h2>タスク</h2>${zb}</div>` : `<div class="mzi-h">${zb}<span class="sp"></span>${wakeB(g)}</div>${furiIp(g)}`}
+  const phone = IP && !GD_LAYOUT.tablet;
+  const tabs = phone ? `<div class="mzi-h"><h2 class="vh">タスク</h2>${ue}${zb}</div>` : ue;
+  return `${tabs}${tsukeHtml(g)}${IP ? furiIp(g) + (phone ? '' : `<div class="mzi-h"><h2>タスク</h2>${zb}</div>`) : `<div class="mzi-h">${zb}<span class="sp"></span>${wakeB(g)}</div>${furiIp(g)}`}
   ${m.length === 1 && !m[0][0] ? `<ul class="mzi-sl">${gjJun(m[0][1].filter(t => tj(t) !== 'done')).map(t => taskLi(g, t)).join('')}${(s => sumiIp(`${g}/sumi`, '済み', s, () => `<ul>${s.map(t => taskLi(g, t)).join('')}</ul>`))(m[0][1].filter(t => tj(t) === 'done'))}</ul>` : nk.map(x => matoIp(g, ...x)).join('')}
   ${zumi.length ? `<ul class="mzi-zu">${sumiIp(`${g}/zen`, '済んだまとまり', zumi.map(x => x[0]), () => zumi.map(x => matoIp(g, ...x)).join(''))}</ul>` : ''}${tasuHtml(g)}${shitaG(g)}`;
 }
@@ -107,5 +112,85 @@ addEventListener('hashchange', men1Shimau);
 /* ---------- 会話へ行って、同じ場所へ戻る ----------
    MZ.kara = {i 開いた会話, h 元の画面}。会話の左上の「戻る」が、元のゴールかタスクになる (iPhone は iphone3.js の drawBar、PC は gorupc.js の karaL)。MZ.modo = 戻ったときのスクロールの位置 */
 const okuriE = () => $(IP ? '#men' : '#mzT');
-document.addEventListener('click', e => { const a = e.target.closest('.mz-w a[href^="#"], #mzS a[href^="#"]'); if (!a) return; const h = location.hash.slice(1), m = /^#(?:seki|kaiwa)\/([^/]+)/.exec(a.getAttribute('href')); if (m) MZ.kara = {i:m[1], h}; if (IP ? !tkIma() : m && okuriE()) MZ.modo = {h, y:okuriE().scrollTop}; }, true);
-addEventListener('hashchange', () => { const h = location.hash.slice(1), m = MZ.modo; if (h === 'goal' || R().v !== 'goal' && !['seki', 'kaiwa'].includes(R().v)) MZ.modo = null; else if (m?.h === h) { MZ.modo = null; requestAnimationFrame(() => { const e = okuriE(); if (e) e.scrollTop = m.y; }); } });
+let lastTaskView;
+document.addEventListener('click', e => {
+  if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+  const link = e.target.closest('a[href^="#"]');
+  if (!link) return;
+  const m = /^#(?:seki|kaiwa)\/([^/]+)/.exec(link.getAttribute('href'));
+  if (!link.closest('.mz-w, #mzS')) {
+    // 稼働中やログから入り直したら、その前に開いたタスクを戻り先にしない。
+    if (link.closest('#ima, #gd-index, #tabs, #you') || (m && R().v === 'log')) {
+      MZ.kara = null;
+      lastTaskView = null;
+    }
+    return;
+  }
+  const h = location.hash.slice(1), el = okuriE();
+  if (m) MZ.kara = {i:m[1], h};
+  if (!el) return;
+  if (m && tkIma()) lastTaskView = {h, y:el.scrollTop};
+  else if (IP ? !tkIma() : m) MZ.modo = {h, y:el.scrollTop};
+}, true);
+addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (h === 'goal' || !['goal','seki','kaiwa'].includes(R().v)) {
+    MZ.modo = lastTaskView = null;
+    return;
+  }
+  const task = lastTaskView?.h === h, m = task ? lastTaskView : MZ.modo;
+  if (m?.h !== h) return;
+  if (task) lastTaskView = null;
+  else MZ.modo = null;
+  requestAnimationFrame(() => {
+    const el = okuriE();
+    if (el && location.hash.slice(1) === h) el.scrollTop = m.y;
+  });
+});
+
+/* ========== ゴールの「稼働中」の数え方と、このゴールのこと (決まったこと・前提・成果物・使う skill) ==========
+   TK.wiki = ゴール → {ima, hi, kime, mae}。タスクを分ける AI が書く / TK.kazu = ゴール → {tok, skill}。会話の記録から数える (どちらも kinou/gowiki.py)
+   PC は右の欄、iPhone は「タスク」と切り替えて出す */
+const gwW = g => TK.wiki?.[g], gwK = g => TK.kazu?.[g];
+
+/* 稼働中のセッションを、AI の会社ごとにアイコン 1 つと数で出す。動かすアイコンは 1 社 1 つだけ */
+const gwKazoe = l => { const m = new Map(); l.forEach(a => m.set(a, (m.get(a) || 0) + 1)); return [...m].sort((a, b) => b[1] - a[1]); };
+const gwAi = (m, w, u) => m.map(([a, n]) => `<span>${ai(a, w, u)}<b>${n}</b></span>`).join('');
+/* 稼働中のセッションの持ち主。2 つのゴールに付いていても 1 か所でだけ数え、合計を画面の「稼働中」と合わせる。決めたゴールを先に、無ければタスクの担当のゴール */
+const gwNushi = () => memo('gwn', () => new Map(SE.filter(z => hata(z.id)).map(z => { const l = G.filter(g => hirakiG(g.id).includes(z.id)); return [z.id, (l.find(g => kaiwaG(z, g.id)) || l[0])?.id || (mitei(z.id) ? 'mitei' : '')]; })));
+const gwHata = g => [...gwNushi()].filter(x => x[1] === g).map(x => x[0]);
+const kadouA = (l, na = '稼働中') => { const m = gwKazoe(l.filter(hata).map(i => moOf(i)[0])), n = m.reduce((s, x) => s + x[1], 0); return n ? `<span class="gw-kd" role="img" aria-label="稼働中 ${n} (${m.map(x => x.join(' ')).join('、')})">${na}${gwAi(m, 14, 1)}</span>` : ''; };
+/* 稼働中のセッションが裏で動かしているエージェント */
+const gwUra = l => { const m = gwKazoe(l.filter(hata).flatMap(i => (SK_.get(i)?.ag || []).filter(x => x.u).map(x => x.a))); return m.length ? `<span class="gw-ur" role="img" aria-label="エージェント ${m.map(x => x.join(' ')).join('、')}">エージェント${gwAi(m, 14, 0)}</span>` : ''; };
+
+/* トークン数。この 7 日に、このゴールの会話が新しく読んだ分と書いた分 */
+const gwMan = n => n >= 1e8 ? `${(n / 1e8).toFixed(1)}億` : n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString()}万` : n.toLocaleString();
+const gwTok = (g, u) => { const t = gwK(g)?.tok, n = t ? Object.values(t).reduce((a, b) => a + b, 0) : 0; return n ? `<span class="gw-tk" title="${Object.entries(t).map(([a, x]) => `${a} ${gwMan(x)}`).join('、')}。新しく読んだ分と書いた分。キャッシュの読み直しと、裏で動かした Codex の分は入っていない">この 7 日 <b>${gwMan(n)}</b>${u ? '' : ' トークン'}</span>` : ''; };
+
+/* ---------- 頭。終わりの条件・いま・稼働中 ---------- */
+const gwAtama = (g, migi = '') => { const b = TBM.get(g.id), w = gwW(g.id), l = gwHata(g.id), k = kadouA(l, ''), t = gwTok(g.id, !k), r = (k, v) => v ? `<div><dt>${k}</dt><dd>${v}</dd></div>` : '';
+  const h = r('終わりの条件', b?.owari ? mei(b.owari) : '') + r(`いま<small>${w?.hi}</small>`, w?.ima ? hi(w.ima) : '') + r('期日', g.due ? `<b>${hi(g.due)}</b>` : '') + r(k ? '稼働中' : 'トークン', k || t ? `<span class="gw-sj">${k}${gwUra(l)}${t}</span>` : '');
+  return h || migi ? `<div class="gw-dw"><dl class="gw-dl">${h}</dl>${migi}</div>` : ''; };
+
+/* ---------- 中身 ---------- */
+/* 決まったこと。AI が書いた物が無いゴールは、選択肢で答えた物を出す */
+const gwKime = g => { const l = gwW(g)?.kime; if (l?.length) return l.map(x => `<li><a href="#kaiwa/${x.i}/${Math.round(x.t)}" title="「${esc(x.moto)}」"><span>${mei(x.w)}</span><time>${dd(x.t)}</time></a></li>`);
+  return seOf(g).flatMap(s => kotaL(s.id)).sort((a, b) => b.t - a.t).slice(0, 5).map(x => `<li><a href="#kaiwa/${x.i}/${Math.round(x.t)}" title="${esc(x.q)}"><span>${esc(marume(x.w, 60))}<small>${esc(marume(x.q, 54))}</small></span><time>${dd(x.t)}</time></a></li>`); };
+const gwMae = g => (gwW(g)?.mae || []).map(x => `<li>${x.f ? `<button data-ookii="${x.f}" data-na="${esc(x.na)}"><span>${mei(x.w)}<small>${esc(x.na)}</small></span></button>` : `<span>${mei(x.w)}</span>`}</li>`);
+/* 成果物。このゴールの会話が報告に出したファイル。同じ名前の版は、新しい 1 つだけ */
+const gwNa = n => naDe(n).replace(/\.[a-z0-9]+$/i, '').replace(/[_ -]?(?:v?\d+(?:\.\d+)*版?|\d{6,8}|最終|確定)$/gi, '');
+const gwMonoL = g => memo('gwm' + g, () => { const m = new Map(); [...new Set([...seOf(g).map(s => s.id), ...hirakiG(g)])].forEach(i => SK[i]?.rep && kaiwaFairu(SK[i]).forEach(([t, j, n]) => { if (!seika([j, n])) return; const k = gwNa(n); if (!(m.get(k)?.t >= t)) m.set(k, {i:j, n, t}); })); return [...m.values()].sort((a, b) => b.t - a.t); });
+const gwMono = (g, M) => { const l = gwMonoL(g), k = `${g}/gwm`, on = MZ.ake.has(k), h = kiAll(g).length; return l.length ? `<ul class="gw-mo">${l.slice(0, on ? 60 : M).map(x => `<li><button data-ookii="${x.i}" data-na="${esc(x.n)}">${chibi(['f', x.i, x.n])}<span>${esc(naDe(x.n))}</span><time>${maeW(x.t)}</time></button></li>`).join('')}</ul>${l.length > M || h ? `<button class="lk" data-mz="ake" data-i="${k}" aria-expanded="${on}">${on ? '新しい物だけにする' : '全部見る'}</button>` : ''}${on && h ? `<h4>版の経過</h4>${seikaL(g)}` : ''}` : h ? seikaL(g) : ''; };
+/* 1 回だけ使った skill は、このゴールの決まった使い方とは言えないので出さない */
+const gwSkill = g => (gwK(g)?.skill || []).filter(x => x[1] > 1).slice(0, 6).map(([s, n]) => `<button data-mz="kaku" data-w="/${esc(s)} " title="書く欄に入れる (このゴールで ${n} 回使った)">/${esc(s)}</button>`).join('');
+const gwKu = (na, c, h) => h ? `<section class="gw-s ${c}"><h3>${na}</h3>${h}</section>` : '', gwUl = l => l.length ? `<ul class="gw-l">${l.join('')}</ul>` : '';
+const gwNaka = (g, M) => gwKu('決まったこと', 'k', gwUl(gwKime(g))) + gwKu('前提', 'z', gwUl(gwMae(g))) + gwKu('成果物', 'm', gwMono(g, M)) + gwKu('使う skill', 's', (h => h && `<div class="gw-sk">${h}</div>`)(gwSkill(g)));
+
+/* ---------- 置き場所 ---------- */
+const GWNAI = '<p class="mz-sub">決まったこと・前提・成果物は、まだ無い</p>';
+/* iPhone。タスクの上の切り替え */
+const gwUe = () => IP ? `<div class="sg gw-ip" role="group" aria-label="出す物"><button data-mz="gwip" data-i="" aria-pressed="${!MZ.gwip || !!MZ.shibo}">タスク</button><button data-mz="gwip" data-i="1" aria-pressed="${!!MZ.gwip && !MZ.shibo}">決まったこと・前提・成果物</button></div>` : '';
+const gwIp = g => `<section class="gw gw-b">${gwNaka(g, 4) || GWNAI}</section>`;
+MACT.gwip = i => { MZ.gwip = !!i; if (i) MZ.shibo = ''; draw(1); };
+/* PC。右の欄 */
+const gwMigi = g => `<section class="gw gw-b">${gwNaka(g, innerWidth > 1700 ? 6 : 4) || GWNAI}</section>`;

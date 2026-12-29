@@ -7,8 +7,9 @@ let XKM = null, XKMODO = null, XKDT = 0;                                // 右�
 const XKARA = {ko:[], wf:[]}, XNAMI = sv('<circle cx="3.250" cy="8" r="1.750"/><circle cx="12.750" cy="3.500" r="1.750"/><circle cx="12.750" cy="12.500" r="1.750"/><path d="M5 8h2.500M7.500 8c2 0 1.500-4.500 3.500-4.500M7.500 8c2 0 1.500 4.500 3.500 4.500"/>', 16, 'x-nami'), XYAJI = sv('<path d="M3.500 6l4.500 4.500L12.500 6"/>', 16, 'x-yaji');
 const XSHU = {s:'サブエージェント', t:'別のタブ', c:'別の CLI', w:'Workflow'};
 const xkKei = s => s < 3600 ? arai(Math.max(1, s)) : naga(s / 60), xkT = h => `<time data-xh="${h}"></time>`;
+const xkKeiS = s => s < 3600 ? xkKei(s) : Math.floor(s / 3600) + '時間', xkTS = h => `<time data-xhs="${h}"></time>`;      // 左の一覧で、エージェントの数と並べる時間。名前や「していること」に幅を残すため、1 時間からは分を省く
 /* 経過時間の字。HTML に入れると毎秒ちがう文字列になり、変わっていない行まで作り直されるので、描いたすぐあとに書き込む */
-const xkToki = () => { [['[data-xh]', e => xkKei(imaS() - e.dataset.xh)], [':is(#shai,#xsheet) [data-ugk]', e => `動きなし ${arai(imaS() - e.dataset.ugk)}`], [':is(#shai,#xsheet) [data-hj]', e => agTime(+e.dataset.hj)]].forEach(([q, f]) => $$(q).forEach(e => { const w = f(e); if (e.textContent !== w) e.textContent = w; })); };
+const xkToki = () => { [['[data-xh]', e => xkKei(imaS() - e.dataset.xh)], ['[data-xhs]', e => xkKeiS(imaS() - e.dataset.xhs)], [':is(#shai,#xsheet) [data-ugk]', e => `動きなし ${arai(imaS() - e.dataset.ugk)}`], [':is(#shai,#xsheet) [data-hj]', e => agTime(+e.dataset.hj)]].forEach(([q, f]) => $$(q).forEach(e => { const w = f(e); if (e.textContent !== w) e.textContent = w; })); };
 const xkItsu = t => { const m = mi(t); return HI0(m) === HI0(NOW()) ? hm(m) : dt(m); };                          // 今日でなければ、日付も付ける
 const xkAke = (k, d) => XKA.get(k) ?? d, xkO = s => XK.get(s) || XKARA, xkAg = s => SK_.get(s)?.ag || [];
 /* 中央に出している子の番号と、いま見ている会話 */
@@ -75,20 +76,55 @@ function xkRan(s){
 const XMACHI = {toi:1, kaku:1, mon:1};
 function xkNeHtml(z, mini){
   const g = (z.ag || []).filter(x => !x.wf), w = z.wf || [], n = g.length + w.length; if (!n) return '';
-  if (mini && n > 1) return `<button type="button" class="x-ne-k" data-xs="${z.id}">${ai(z.ai === 'claude-codex' ? z.ai : 'Claude', 14, 1)}<span><b>${z.ag.length || w.length}</b> 体が作業中</span></button>`;
-  const max = R().a === z.id ? 8 : 4, l = [...g.map(x => { const y = SK_.get(x.se), k = y?.ag?.length; return `<li><button type="button" data-xk="${z.id}:${x.i}" data-f="xn-${x.i}">${xkAi(x, 14, 'n')}<span>${esc(xkO(z.id).ko.find(k => k.i === x.i)?.n || x.n)}${k ? `<i>＋${k} 体</i>` : ''}</span>${y && XMACHI[y.st] ? '<time class="x-machi">答え待ち</time>' : xkT(x.h)}</button></li>`; }), ...w.map(x => `<li><button type="button" data-xw="${z.id}:${x.i}" data-f="xn-${x.i}">${ai(z.ai === 'claude-codex' ? z.ai : 'Claude', 14, 1)}<span>${esc(x.n)}</span><time>${x.u} 体</time></button></li>`)];
+  const company = x => x.a || SK_.get(x.se)?.ai || z.ai;
+  const name = x => xkO(z.id).ko.find(k => k.i === x.i)?.n || x.n || x.w || '';
+  // ワークフローでは配下の作業者から会社を求める。左の一覧に現れる順でまとめる。
+  const agents = x => {
+    const l = (z.ag || []).filter(y => y.wf && y.wf === x.i);
+    return l.length ? l : [x];
+  };
+  const companies = x => [...new Set(agents(x).map(company))];
+  const groups = (gl, wl) => {
+    const map = new Map();
+    function add(a, label){
+      if (!map.has(a)) map.set(a, []);
+      if (label) map.get(a).push(label);
+    }
+    gl.forEach(x => add(company(x), name(x)));
+    wl.forEach(x => {
+      for (const a of companies(x)) add(a, x.n);
+    });
+    return [...map];
+  };
+  const icon = (a, i) => xkAi({a, i, u:0}, 14, 'sum-' + z.id + '-');          // 数や、まとめた行のアイコンは動かさない。動くのは、動いている 1 体につき 1 つ
+  if (mini && (n > 1 || mini === 3)) {
+    const count = g.length + w.reduce((sum, x) => sum + (Number(x.u) || 1), 0);
+    const l = groups(g, w);
+    const label = [count + ' 体', ...l.map(([a, names]) => [a, names.join('・')].join(' '))].join('　');
+    if (mini === 3) {
+      // 会社ごとの数 (2 体から)。時間は、いちばん長く動いている会社にだけ出し、左に置く。Workflow は、1 行で出すときと同じく、Workflow の始まりから数える
+      const kazu = new Map(), tasu = (a, k, h) => { const [n, m] = kazu.get(a) || [0, h]; kazu.set(a, [n + k, Math.min(m, h)]); };
+      g.forEach(x => tasu(company(x), 1, x.h));
+      w.forEach(x => agents(x).forEach(y => tasu(company(y), y === x ? Number(x.u) || 1 : 1, x.h)));
+      return `<span class="vh">エージェント</span>` + [...kazu].sort((x, y) => x[1][1] - y[1][1]).map(([a, [k, h]], i) => `<span title="${esc(label)}">${xkAi({a, i, u:0}, 14, 'kazu-' + z.id + '-')}${k > 1 ? `<i>${k}体</i>` : ''}${i ? '' : xkTS(h)}</span>`).join('');
+    }
+    const content = l.map(([a, names], i) => icon(a, i) + esc(names.join('・'))).join('　');
+    return `<button type="button" class="x-ne-k" data-xs="${z.id}" data-f="xs-${z.id}" title="${esc(label)}" aria-label="${esc(label)}"><span><b>${count} 体</b>　${content}</span>${xkTS(Math.min(...[...g, ...w].map(x => x.h)))}</button>`;
+  }
+  const max = R().a === z.id ? 8 : 4, l = [...g.map(x => { const y = SK_.get(x.se), k = y?.ag?.length; return `<li><button type="button" data-xk="${z.id}:${x.i}" data-f="xn-${z.id}-${x.i}">${xkAi({...x, a:company(x)}, 14, 'n-' + z.id + '-')}<span>${esc(name(x))}${k ? `<i>＋${k} 体</i>` : ''}</span>${y && XMACHI[y.st] ? '<time class="x-machi">答え待ち</time>' : xkT(x.h)}</button></li>`; }), ...w.map(x => `<li><button type="button" data-xw="${z.id}:${x.i}" data-f="xw-${z.id}-${x.i}">${companies(x).map((a, j) => icon(a, 'wf-' + x.i + '-' + j)).join('')}<span>${esc(x.n)}</span><i>${x.u} 体</i>${xkTS(x.h)}</button></li>`)];
   if (mini) return `<ul class="x-ne-1">${l[0]}</ul>`;
-  return `<ul>${l.slice(0, l.length > max ? max - 1 : max).join('')}${l.length > max ? `<li><button type="button" data-xs="${z.id}">${ai(z.ai === 'claude-codex' ? z.ai : 'Claude', 14, 1)}<span>ほかに ${l.length - max + 1} 件</span></button></li>` : ''}${z.ow ? `<li class="x-ne-o">${IC.ok}<span>終わった</span><time>${z.ow}</time></li>` : ''}</ul>`;
+  const first = max - 1;
+  const more = l.length > max ? groups(g.slice(first), w.slice(Math.max(0, first - g.length))) : [];
+  return `<ul>${l.slice(0, l.length > max ? first : max).join('')}${l.length > max ? `<li><button type="button" data-xs="${z.id}" data-f="xs-${z.id}">${more.map(([a], i) => icon(a, i)).join('')}<span>ほかに ${l.length - max + 1} 件</span></button></li>` : ''}${z.ow ? `<li class="x-ne-o">${IC.ok}<span>終わった</span><time>${z.ow}</time></li>` : ''}</ul>`;
 }
-/* 入れ子を今の中身に合わせる。[隠した行の数, 入れ子の高さの合計] を返す */
+/* 一覧を並べるときに決めた親子関係と、実際に隠す子をそろえる。
+   mini = 0 は全部の子を 1 行ずつ、1 は開いている行だけ全部、2 はどの行も 1 行にまとめる、3 は行を出さず、「していること」の右 (.nb-t) に会社ごとの数と時間を出す。 */
 function xkNe(mini){
-  const ko = new Set(SE.flatMap(z => (z.ag || []).map(x => x.se).filter(Boolean))); let ku = 0, px = 0;
-  $$('#seki>.se[data-li]').forEach(li => { const z = SK_.get(li.dataset.li), k = ko.has(li.dataset.li); li.hidden = k; ku += k; const h = k || !z ? '' : xkNeHtml(z, mini && R().a !== z.id); let n = li.nextElementSibling?.matches('.x-ne') ? li.nextElementSibling : null;
-    if (!h) { n?.remove(); return; } if (!n) { n = document.createElement('li'); n.className = 'x-ne'; li.after(n); } irekae(n, h); px += n.offsetHeight; });
-  xkEra(); xkToki(); return [ku, px];
+  const ko = new Set(NBL.flatMap(x => x.l.filter(y => y.oya).map(y => y.z.id)));
+  $$('#seki>.se[data-li]').forEach(li => { const z = SK_.get(li.dataset.li), k = ko.has(li.dataset.li); li.hidden = k; if (mini > 2) irekae(li.querySelector('.nb-t'), k || !z ? '' : xkNeHtml(z, 3)); const h = k || !z || mini > 2 ? '' : xkNeHtml(z, mini > 1 || (mini && R().a !== z.id)); let n = li.nextElementSibling?.matches('.x-ne') ? li.nextElementSibling : null;
+    if (!h) { n?.remove(); return; } if (!n) { n = document.createElement('li'); n.className = 'x-ne'; li.after(n); } irekae(n, h); });
+  xkEra(); xkToki();
 }
-/* PC は 1 画面に全部を見せるので、行が低くなりすぎるときは、入れ子を 1 行に縮める (開いているセッションだけは全部出す) */
-function xkNeAwase(n){ let r = xkNe(false); const H = $('#ima').clientHeight - $('#ima>header').offsetHeight - $('#ato').offsetHeight; if (!IP && r[1] && (H - r[1]) / Math.max(1, n - r[0]) < 60) r = xkNe(true); return r; }
 
 /* ---------- 書く欄の上の帯。書く相手のセッションが子を動かしている間だけ出す ---------- */
 { const e = document.createElement('div'); e.id = 'xobi'; e.hidden = true; $('#shita').insertBefore(e, $('#dougu')); }
@@ -209,5 +245,5 @@ document.addEventListener('click', e => {
   else if (d.xa) { const ake = b.getAttribute('aria-expanded'); XKA.set(d.xa, ake === null ? true : ake !== 'true'); const f = d.f, w = b.closest('.kwn[data-kw]'); if (w) kwKaku(w.dataset.kw); else xkEgaku(); (f ? $(`[data-f="${CSS.escape(f)}"]`) : $(`[data-xa="${CSS.escape(d.xa)}"]`))?.focus({preventScroll:true}); }
 });
 document.addEventListener('toggle', e => { const k = e.target.dataset?.xt; if (!k || k === '1' || xkAke(k, false) === e.target.open) return; XKA.set(k, e.target.open); const c = e.target.closest('.xko'); if (c) xkMigi(); else xkKoKaku($('#naka .x-kwn'), R().a, xkNaka(), kwHako(), kwUe() + 6); }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && XKM && !$('dialog[open]') && !e.defaultPrevented && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) xkTojiru(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && XKM && !$('dialog[open]') && !e.defaultPrevented && !/INPUT|TEXTAREA|SELECT|OPTION/.test(e.target.tagName)) xkTojiru(); });
 addEventListener('hashchange', () => { xkSheet(false); if (!xkNaka()) XKMODO = null; });

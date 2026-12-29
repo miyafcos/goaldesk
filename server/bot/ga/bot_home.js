@@ -75,7 +75,7 @@
   function home(el) {
     const put = BZ.put, aru = tokoroL().length;
     put(el,`<div class="hm${aru ? '' : ' hm-nashi'}"><div class="hm-l" data-sc="w"></div>${aru ? '<div class="bz-write"></div>' : ''}</div>`);
-    const kara = aru ? '' : `<p class="hm-kara">まだ bot がいない。任せたい仕事を書くと、bot の案ができる</p><p>${bt('shin',IC.plus+'bot を作る','teib')}</p>`;
+    const kara = aru || S.data.storage ? '' : `<p class="hm-kara">まだ bot がいない。任せたい仕事を書くと、bot の案ができる</p><p>${bt('shin',IC.plus+'bot を作る','teib')}</p>`;
     const ima = machiH() + ugoH(), todoita = todoitaH(), naka = ima + todoita, waki = yoteiH() + BZ.susumeH();
     put(q('.hm-l',el),IP ? `<div class="bz-w"><div class="hm-ue"><h1>ホーム</h1><a class="bz-maru" href="#bot/sagasu" aria-label="会話を探す">${IC.find}</a></div>${kara}${ima}${BZ.ichiran()}${todoita}${waki}</div>` :
       `<div class="hm-n"><h1>ホーム</h1>${kara}<div class="hm-r"><div>${naka || (aru ? '<p class="bz-cc">まだ返事は無い。下の欄に頼むことを書くと始まる</p>' : '')}</div>${waki ? `<aside>${waki}</aside>` : ''}</div></div>`);

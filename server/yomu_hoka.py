@@ -10,6 +10,7 @@ import contextlib
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 from kinou import ai_shurui as AS
@@ -26,6 +27,7 @@ FURUI = Path(__file__).resolve().parent / "data" / "codex_furui"      # この P
 CODEX, GROK, AGY = HOME / ".codex" / "sessions", HOME / ".grok" / "sessions", HOME / ".gemini" / "antigravity-cli"
 TS = re.compile(rb'"timestamp":\s*"([^"]+)"')
 KOTAE_CODEX = re.compile(r"^\s*<send_user_message_question_reply>")
+URA_CODEX = re.compile(r'\\*"session_id\\*":\s*(\d{1,9})(?!\d)|\bsession ID (\d{1,9})\b')      # コマンドの答えに付く、まだ動き続けている印。終わった物には付かない
 OSUSUME = re.compile(r"^\s*\(Recommended\)\s*")
 
 
@@ -90,6 +92,11 @@ class Hoka(Y.Kaiwa):
 
 
 class Codex(Hoka):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.ura: dict[str, float] = {}          # 裏で動き続けたコマンドの番号 → 始めた時刻。終わったかは、記録では分からないことがあるので、消さない (hikkoshi.py が、プロセスの方を見る)
+        self.ura_mita = 0                        # 起動したところから ura を読んだプロセス
+
     def gyou(self, ln: bytes, at: int) -> None:
         h = ln[:260]
         m = TS.search(h)
@@ -128,7 +135,10 @@ class Codex(Hoka):
         elif ty in ("custom_tool_call_output", "function_call_output"):
             self.saigo = max(self.saigo, t)
             if x := self.sumu(str(q.get("call_id") or ""), t):
-                self.tabu(x, str(q.get("output") or "").encode())
+                w = str(q.get("output") or "")
+                self.tabu(x, w.encode())
+                for m in URA_CODEX.finditer(w):
+                    self.ura.setdefault(m[1] or m[2], x.t)
 
     def yobu(self, t: float, n: str, i: str, a: str) -> None:
         try:
@@ -139,6 +149,9 @@ class Codex(Hoka):
             self.hajimaru(t)
             q = [{"question": str(x.get("title") or x.get("question") or ""), "header": str(x.get("header") or ""), "multiSelect": False,
                   "options": [dict(zip(("label", "description"), sentaku(y) if isinstance(y, str) else [str(y.get("label") or ""), str(y.get("description") or "")])) for y in x.get("options") or []]} for x in o.get("questions") or []]
+            if n == "request_user_input_async":
+                for question in q:
+                    question["async"] = True
             self.kiku(t, i, q)
             self.te.append(Y.Ima(t, "x", "あなたに聞いている"))
         elif n == "update_plan":
@@ -222,12 +235,41 @@ class Codex(Hoka):
                 x.b = b[:1600]
 
     def kotaeta(self, t: float, w: str) -> None:
+        """非同期の回答は、全問まとめて届くときと、1 問ずつ届くときがある。"""
         try:
-            l = json.loads(re.sub(r"</?send_user_message_question_reply>", "", w).strip())
+            a = json.loads(re.sub(r"</?send_user_message_question_reply>", "", w).strip())
         except ValueError:
-            l = []
-        self.kota.append((t, [[str(x.get("question") or ""), str(x.get("answer") or "")] for x in l if isinstance(x, dict)]))
-        self.toi = None
+            return
+        rows = [x for x in (a if isinstance(a, list) else [a]) if isinstance(x, dict)]
+        if not rows:
+            return
+        self.kota.append((t, [[str(x.get("question") or ""), str(x.get("answer") or "")] for x in rows]))
+        if not (toi := self.toi):
+            return
+        # 会話の記録の番号は、答えた問を外しても詰め直さない。
+        nokori = dict(zip(toi.get("indices", range(len(toi["q"]))), toi["q"]))
+        for row in rows:
+            item = row.get("questionItemId")
+            if item == toi["id"]:               # 問ごとの番号を付けない一括の答え
+                nokori.clear()
+                break
+            if not item:                         # 旧形式。問の文が一意に一致するものだけ
+                ii = [i for i, q in nokori.items() if q["question"] == row.get("question")]
+                if len(ii) == 1:
+                    nokori.pop(ii[0])
+                continue
+            try:
+                key = json.loads(item) if isinstance(item, str) else item
+            except ValueError:
+                continue
+            if isinstance(key, list) and len(key) == 3 and key[:2] == ["request_user_input_async", toi["id"]] and type(key[2]) is int:
+                nokori.pop(key[2], None)
+        if not nokori:
+            self.toi = None
+        elif len(nokori) != len(toi["q"]):
+            # 送信中は同じ質問の組。画面では別の組にし、前の選択や二度押しを残りの問に転用しない。
+            self.toi = {**toi, "q": list(nokori.values()), "indices": list(nokori),
+                        "view_id": toi["id"] + ":" + ",".join(map(str, nokori))}
 
 
 KOTAETA = re.compile(rb'"ts":"([^"]+)"')          # Grok が確認の時刻を書く行
@@ -482,6 +524,18 @@ def ichi(ai: str, p: Path, t: float) -> int:
     return Y.ichi(p, t) if ai in ("Claude", "Codex", AS.CC) else 0
 
 
+def ura_codex(p: Path, kara: float, made: float) -> dict[str, float]:
+    """Codex の会話の記録 p のうち、時刻 kara から made までに始まった、裏で動き続けたコマンド (Codex.ura)"""
+    k, owari = Codex("", p), min(ichi("Codex", p, made) + 2_000_000, p.stat().st_size)      # ichi が答えるのは、その時刻より前の、2 MB 以内の所
+    k.off = ichi("Codex", p, kara)
+    while k.off < owari:
+        a = k.off
+        k.tsuzuki(min(Y.KAI, owari - a))
+        if k.off == a:
+            break
+    return k.ura
+
+
 # ---------- 記録の場所 ----------
 def codex_no(sid: str) -> Path | None:
     """Codex の会話の記録。番号の頭 12 桁が始めた時刻なので、その日のフォルダだけを見る"""
@@ -510,6 +564,33 @@ def basho(ai: str, sid: str) -> Path | None:
         return next((p for d in GROK.iterdir() if d.is_dir() and (p := d / sid / "updates.jsonl").is_file()), None) if GROK.is_dir() else None
     p = AGY / "brain" / sid / ".system_generated" / "logs" / "transcript.jsonl"
     return p if p.is_file() else None
+
+
+TABU = HOME / ".mycmux" / "pane-sessions"         # mycmux が、タブごとに、続きから開く会話を書いておくファイル (codex:<会話の番号>)
+_TABU: dict[tuple[str, bool], tuple[float, str, float]] = {}      # (タブ, 動いているか) → (ファイルの時刻, 会話の番号, 調べた時刻)
+
+
+def codex_no_tabu(p: str, ugoku: bool) -> str:
+    """mycmux が会話の番号を付け損ねた Codex のタブ p の、会話の番号。分からなければ空。ugoku = 動いている。番号のファイルは、本人が /new や /resume で会話を替えても、そのまま。前の会話の番号が残っていることがあるので、そのタブのプロセスが、その会話を開いているときだけ返す"""
+    import psutil
+
+    def hiraku(i: int) -> bool:
+        with contextlib.suppress(psutil.Error, OSError):
+            return psutil.Process(i).environ().get("MYCMUX_PANE_SESSION_ID") == p
+        return False
+    f = TABU / f"{p[-36:]}.txt"
+    try:
+        t, z = f.stat().st_mtime, _TABU.get((p, ugoku))
+        if not z or z[0] != t or (ugoku or not z[1]) and time.time() - z[2] > (20 if z[1] else 60):      # 1 回に 0.1〜5 秒かかるので、毎回は見ない
+            t0 = time.time()
+            ai, _, sid = f.read_text(encoding="utf-8").strip().partition(":")
+            b = basho("Codex", sid) if ai == "codex" else None
+            z = _TABU[p, ugoku] = (t, sid if b and (not ugoku or any(map(hiraku, _tsukamu(b)))) else "", time.time() + 9 * (time.time() - t0))      # PC が混んでいて、時間がかかったときほど、間を空ける
+        return z[1]
+    except (OSError, ValueError):                # まだ何も始めていないタブ
+        return ""
+    except subprocess.SubprocessError:           # Mac の lsof が、時間内に答えなかった
+        return z[1] if z else ""
 
 
 # ---------- agy の席と会話 ----------

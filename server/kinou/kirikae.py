@@ -47,7 +47,7 @@ RIYUU = dict(
     profile_not_found="選んだアカウントが見つからない。枠を更新し、一覧から選び直す",
     backup_failed="切り替える前の控えを作れない。保存先の空きと権限を確かめる",
     restore_failed="ログインの控えを反映できない。いまのログインと控えを確かめる",
-    registry_save_failed="登録を保存できない。保存先の権限を確かめる",
+    registry_save_failed="登録を保存できない。ディスクの空きと保存先の権限を確かめてから、もう一度押す",
     codex_credentials_store_unsupported="Codex のログインの保存先がファイルではない。Codex の保存先の設定を確かめる",
     codex_config_unreadable="Codex の保存先の設定を読めない。設定と読み取り権限を確かめる",
     switch_failed=UKENAI,
@@ -60,7 +60,14 @@ RIYUU = dict(
     login_already_running="同じ AI のログインが終わっていない。少し待ってから、もう一度押す",
     remove_failed="外せなかった。保存先の空きと権限を確かめて、もう一度押す",
     rename_failed="名前を保存できなかった。保存先の空きと権限を確かめて、もう一度押す",
+    login_refreshing="ログインを更新している。少し待ってから、もう一度押す",
+    live_login_unsaved="いまのログインの持ち主を確かめられず、控えを取れない。切り替えると、いまのログインが消える。ターミナルの claude に何か 1 度送ってから、もう一度押す。ログインを求められたら、そこでログインする",
+    live_login_unregistered="いまのログインは、一覧に無いアカウントの物なので、切り替えると消える。「アカウントを追加する」で登録してから、もう一度押す",
+    live_login_nameless="いまのログインにはアカウントの名前が無く (API キーなど)、切り替えると消える。消してよければ、ターミナルでログアウトしてから、もう一度押す",
+    codex_same_workspace="Codex のログインが、一覧にあるアカウントと同じ会社 (ワークスペース) の、別の人の物だった。1 つの会社で登録できるのは 1 人だけ。替えるときは、先に一覧の方を外す。一覧の方を残すときは、ターミナルの codex でログアウトする",
+    already_signed_in="いまのログインを読めないか、一覧に無いログインが入っている。「枠を更新」を押して、使用中のアカウントが出たら、もう一度押す。出ないときは、いまのログインを消してよければ、ターミナルでログアウトしてから押す",
 )
+RIYUU["goaldesk.error.mycmux_running"] = "途中で mycmux が起動したので、登録していない。mycmux を閉じて 1 分ほどたってから、もう一度ログインする"
 for _ai in ("Claude", "Codex", "Grok"):
     RIYUU[_ai.lower()+"_identity_unreadable"] = f"{_ai} のログインを読めない。{_ai} でログインを確かめる"
     RIYUU[_ai.lower()+"_identity_invalid"] = f"{_ai} のログインを見分けられない。{_ai} でログインし直す"
@@ -333,9 +340,11 @@ class Kirikae:
             return self._kakunin_touroku(x, k, ai, i, tan)
         active = [g for g in x["l"] if g["ai"] == ai and g["ima"]]
         g = self._ato(x, ai, i)
-        if len(active) != 1 or not g:
+        # ログアウトしたあとは、使用中の物が無い。本当に無いかは、部品が書く直前に確かめる
+        nashi = k == "kirikae" and x["mycmux"] == KS.BUHIN and not active
+        if not g or len(active) != 1 and not nashi:
             return dame(TORENAI)
-        a = active[0]
+        a = active[0] if active else {}
         if k == "login":
             if x["mycmux"] or ai not in LG.MEIREI or not g["ima"]:
                 return dame("この操作はできない")
@@ -375,7 +384,10 @@ class Kirikae:
                 return dame(TSUKAWARE)
         elif tan == "iPhone" and ai != AS.CLAUDE:
             return dame("PC の GoalDesk でログインする")
-        return self._shirushi(k, ai, self.h.shiyou(ai) or {}, g, tan, kyouyuu=self.kuchi.kyouyuu())
+        ima = self.h.shiyou(ai) or {}
+        # 使用中の Codex が無ければ、足した物を使い始める。切り替えの確認画面を通らないので、ここで断る
+        credit = credit_bun({"ai": ai, "kc": ["fumei", 0]}) if k == "tsuika" and not ima else ""
+        return self._shirushi(k, ai, ima, g, tan, kyouyuu=self.kuchi.kyouyuu(), credit=credit)
 
     def _kireta(self, s):
         if s.saisho:
@@ -414,9 +426,9 @@ class Kirikae:
                         x = self.h.ima()
                         a = self.h.shiyou(s.ai)
                         g = self._ato(x, s.ai, s.tsugi["i"])
-                        if not a or not g or not self.h.moto(g["i"]):
+                        if not g or not self.h.moto(g["i"]) or s.ima and not a:
                             r = dame(TORENAI)
-                        elif a["i"] != s.ima["i"]:
+                        elif a and a["i"] != s.ima.get("i") and (k != "kirikae" or a["na"] != s.ima.get("na")):      # 開いている間に一覧に入ると、番号だけが変わる
                             r = dame(f"開いている間に、使用中のアカウントが {a['na']} に替わった。もう一度確かめてから押す")
                         else:
                             r = f(s, g, x)
@@ -489,11 +501,13 @@ class Kirikae:
                 return
             self._nokosu(k="kirikae", ai=ai, mae=i, tsugi=i, tsugi_na=g["na"], tan="login", dan="okuru")
             try:
-                o = WH.jikangire(lambda: self.kuchi.kirikaeru(Kyoka(), WH.PROVIDER[ai], pid), 35 * self.bai)
+                o = WH.jikangire(lambda: self.kuchi.kirikaeru(Kyoka(), WH.PROVIDER[ai], pid, not a), 35 * self.bai)
             except Exception:
                 o = {"status": "failed"}
             if o.get("status") not in ("switched", "already_active"):
                 self._kiji(ai, "ログインできたが、使用中のログインに反映できなかった。" + riyuu(o.get("error_code")))
+            else:
+                self._kiji(ai, shirase(o.get("warnings") or [], (a or g)["na"]))      # 前にうまくいかなかったときの知らせも、ここで消える
             self.h.torinaoshi(ai, ato=True)
 
     def nozoku(self, shi):
@@ -549,12 +563,14 @@ class Kirikae:
             return dame(w)
         ai = s.ai
         provider, pid, _ = self.h.moto(g["i"])
-        base = dict(k="kirikae", ai=ai, mae=s.ima["i"], mae_na=s.ima["na"], tsugi=g["i"], tsugi_na=g["na"], tan=s.tan)
+        base = dict(k="kirikae", ai=ai, mae=s.ima.get("i", ""), tsugi=g["i"], tan=s.tan)
+        if s.tan != "jidou":
+            base.update(mae_na=s.ima.get("na", ""), tsugi_na=g["na"])
         self._nokosu(**base, dan="okuru")
         self.ban[ai] += 1
         kyoka = Kyoka()
         try:
-            o = WH.jikangire(lambda: self.kuchi.kirikaeru(kyoka, provider, pid), 35 * self.bai)
+            o = WH.jikangire(lambda: self.kuchi.kirikaeru(kyoka, provider, pid, not s.ima), 35 * self.bai)
         except KS.KakenaiError as e:
             o = {}
             r = dame(str(e))
@@ -576,14 +592,19 @@ class Kirikae:
         if r["k"] in ("kawatta", "onaji"):
             self.h.kirikaeta(ai, g["i"])
         if r["k"] == "kawatta":
-            with self.jou:
-                self.mae[ai] = s.ima["i"]
+            self._mae(s)
             if o.get("warnings"):
-                r["w"] = shirase(o["warnings"], s.ima["na"])
+                r["w"] = shirase(o["warnings"], s.ima.get("na", ""))
         self._nokosu(**base, dan="kekka", kekka=r["k"])
         self._kiji(ai, r["w"])
         self._ato_de(s, r["k"], base)
         return r
+
+    def _mae(self, s):
+        """「前のアカウント」の印。使用中の物が無かったときは、付け替えない"""
+        if s.ima:
+            with self.jou:
+                self.mae[s.ai] = s.ima["i"]
 
     def _ato_de(self, s, k, base):
         """すぐに、さらに 10 秒後に 1 回だけ確かめる。切り替えは再送しない。"""
@@ -598,8 +619,7 @@ class Kirikae:
                 return
             if k == "matteiru":
                 if a["i"] == s.tsugi["i"]:
-                    with self.jou:
-                        self.mae[ai] = s.ima["i"]
+                    self._mae(s)
                     self._nokosu(**base, dan="kakunin", kekka="kawatta")
                     self._kiji(ai, "")
                 else:

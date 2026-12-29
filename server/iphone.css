@@ -78,30 +78,8 @@ q{quotes:none}
 #tokei{color:var(--usu);font-variant-numeric:tabular-nums;font-size:var(--j1);line-height:1.35;white-space:pre;text-align:right}
 .iro{color:var(--mi);font-size:var(--j2);font-weight:700;min-height:28px}
 .se{position:relative;border-top:1px solid var(--kons);overflow:hidden}
-/* 1 行の高さ --sh は、席の数で決まる */
-.se>a{display:grid;grid-template-columns:calc((var(--sh,108px) - 17px)*1.6) minmax(0,1fr);gap:14px;padding:0 16px 0 18px;height:calc(var(--sh,108px) - 1px);align-items:center}
-.se .tx{height:calc(var(--sh,108px) - 9px)}
-.se .ob svg{top:auto;bottom:-2px}.se.mite>a{background:var(--kon2)}
 .se.atarashi>a{background:var(--kon3)}
 .se>a:focus-visible{outline-offset:-3px}
-.tx{display:flex;flex-direction:column;min-width:0;position:relative}
-/* 動いた時間は、帯の左に置く。案件の名前は、席の名前と同じ行に入るときだけ出す */
-.se .nm{align-items:flex-start}
-.se .na{display:flex;flex-wrap:wrap;gap:0 9px;flex:1;min-width:0;height:22px;overflow:hidden}
-.se .na b{flex:0 1 auto;max-width:100%;line-height:22px}
-.se .na i{line-height:22px;font-size:var(--j2);white-space:nowrap;margin-left:auto}
-.naga .na{height:auto}
-.naga .na b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.naga .na i{display:none}
-.naga .say{-webkit-line-clamp:1}
-.se .nm .ai{flex:none;margin-top:3px}
-.un{display:flex;align-items:center;gap:0 10px;margin-top:auto;min-width:0}
-.un>*{flex:none}
-.un>i{display:none;font-style:normal;font-size:var(--j2);color:var(--usu);white-space:nowrap}
-.ngi .un>i{display:block}
-.un time{min-width:60px;color:var(--usu);font-size:var(--j1);white-space:nowrap}
-.un>b{display:none;font-weight:400;font-size:var(--j1);color:var(--usu2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.un .ob{flex:1;min-width:0;margin:0}
 .nm{display:flex;align-items:center;gap:7px;min-width:0}
 .nm b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .nm time{color:var(--usu);font-size:var(--j1);white-space:nowrap}
@@ -124,34 +102,6 @@ td.ori,th.ori,td .ori,th .ori{overflow-wrap:break-word}
 .ob .me{stroke:#fff;stroke-width:3}
 .shizu .sc,.tome .sc{filter:saturate(.2) brightness(.66)}
 .shizu .say,.tome .say,.shizu .say b,.tome .say b{color:var(--mi);font-weight:700}
-/* 席が増えて 1 行が低くなったとき。1: 名前と言葉を 1 行ずつ。2: 右に、数と帯を重ねて置く。時間は外す */
-#ima [data-mitsu="1"] .nm b,#ima [data-mitsu="1"] .say,#ima [data-mitsu="2"] .nm b,#ima [data-mitsu="2"] .say{-webkit-line-clamp:1}
-#ima [data-mitsu="1"] .say{margin-top:0}
-#ima [data-mitsu="1"] .ob{height:15px}
-#ima .hiku .shizu .say{padding-right:86px}
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .na b{display:block;white-space:nowrap}
-#ima [data-mitsu="2"] .na{height:17px}
-#ima [data-mitsu="2"] .na i{font-size:var(--j1);line-height:17px}
-#ima [data-mitsu="2"] .shizu .say{padding-right:0}
-/* 席が 2 つまで。手元を大きく出す */
-#ima [data-mitsu="9"] .se>a{grid-template-columns:minmax(0,1fr);gap:13px;height:auto;padding:16px 18px 14px}
-#ima [data-mitsu="9"] .tx{height:auto}
-#ima [data-mitsu="9"] .na{height:auto}
-#ima [data-mitsu="9"] .na b{font-size:var(--j4);white-space:normal}
-#ima [data-mitsu="9"] .say{font-size:var(--j3);margin:3px 0 10px;-webkit-line-clamp:2}
-#ima [data-mitsu="2"] .se>a{grid-template-columns:min(72px,calc((var(--sh) - 7px)*1.6)) minmax(0,1fr);gap:11px}
-#ima [data-mitsu="2"] .tx{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:0 12px;align-content:center;height:auto}
-#ima [data-mitsu="2"] .nm b{font-size:var(--j2);line-height:17px}
-#ima [data-mitsu="2"] .nm .ai{width:14px;height:14px;margin-top:2px}
-#ima [data-mitsu="2"] :is(.un time,.un>i,.kz){display:none}
-#ima [data-mitsu="2"] .un{grid-column:2;grid-row:1/3;flex-direction:column;align-items:stretch;justify-content:center;gap:1px;margin:0}
-#ima [data-mitsu="2"] .un>b{display:block;text-align:right;line-height:14px}
-#ima .sema :is(.na,.nm b,.na i){line-height:16px;height:16px}
-#ima .sema .say{line-height:14px;min-height:14px}
-#ima [data-mitsu="2"] .say{grid-row:2;font-size:var(--j1);line-height:15px;min-height:15px;margin:0}
-#ima [data-mitsu="2"] .un .ob{flex:none;height:14px}
-#ima [data-mitsu="2"] .shizu .un{visibility:hidden}
-@media (max-width:1560px){.ngi:has(.kiku) .un time{display:none}#ima [data-mitsu="2"] .se:not(.shizu) .tx{grid-template-columns:minmax(0,1fr) auto}#ima [data-mitsu="2"] .se:not(.shizu) .ob{display:none}}
 .tobu{position:fixed;z-index:60;box-shadow:0 0 0 1px var(--sen2),0 6px 16px rgba(10,18,28,.18);pointer-events:none}
 
 @keyframes orosu{from{transform:translateY(-46px);opacity:0}}
@@ -746,26 +696,11 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 .ef{display:inline-flex;align-items:center;gap:1px;padding-left:9px;font-size:var(--j2);color:var(--sub);border-radius:8px}
 
 /* ---------- 左: 動いている ---------- */
-#mede{display:flex;justify-content:space-between;align-self:flex-end;width:var(--ow,200px);margin:0 16px 4px 0;color:var(--usu);font-size:var(--j1);line-height:16px}
-#mede span:last-child{color:var(--shiro);transform:translateX(35%)}
-/* いまの線。「いま」の字から、全部の席の帯を通す */
 #seki{position:relative}
-#seki::after{content:"";position:absolute;right:16px;top:0;bottom:0;width:2px;background:var(--shiro);opacity:.28;pointer-events:none}
-#seki[data-mitsu="9"]::after,#seki:has(.nashi)::after,#seki[data-mitsu="2"]::after{display:none}
-.se :is(.nm,.say){padding-right:12px}
 .ob svg{right:0}
-.skd .ob::after,.se .ob::after{right:0}
+.skd .ob::after{right:0}
 .ob .nn{fill:var(--ao);opacity:.34;stroke:none}
-#ato{margin-top:auto;padding:14px 18px 18px;color:var(--usu);font-size:var(--j1);border-top:1px solid var(--kons);display:grid;gap:8px;justify-items:start}
-.hanrei2{display:flex;flex-wrap:wrap;gap:3px 16px}
-.hanrei2 span{display:inline-flex;align-items:flex-end;gap:6px;line-height:16px}
-.hanrei2 path{fill:none;stroke:var(--ao);stroke-width:1.8}
-.hanrei2 .lo{opacity:.72}
-.hanrei2 .up{stroke:var(--aoh);stroke-width:2.2}
-.hanrei2 .me{stroke:#fff;stroke-width:3}
-.kari>div{display:grid;grid-template-columns:calc((var(--sh,108px) - 17px)*1.6) minmax(0,1fr);gap:14px;padding:0 16px 0 18px;min-height:64px;align-items:center}
 .aki3{background:none;border:1.5px dashed var(--kon3)}
-.kari .say span{font-variant-numeric:tabular-nums}
 
 /* 場面 (480×300) */
 .b-e,.b-kami,.b-te{width:480px;height:300px;position:relative;overflow:hidden}
@@ -843,12 +778,10 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
  .gk .dai{display:flex;flex-direction:column;overflow:auto;margin-bottom:var(--kh,120px);padding:0 24px 24px}.gk .dai>*{flex:none}.gk .mono{overflow:visible;margin:0;padding:18px 0 8px}.gk .kimeru{border:0;overflow:visible;padding:0;display:contents}
  .gk .kimeru>:is(h2,.toi,.ii,.opts,.miru){order:-1}.gk .kimeru>h2,.gk .kimeru>.toi:first-child{padding-top:18px}.gk .mono{border-top:1px solid var(--sen);margin-top:20px}
  .gk .gy>li{grid-template-columns:minmax(0,1fr) 196px}}
-@media (max-height:980px){.se .ob{height:22px}.se .say{margin-top:1px}}
 @media (min-width:2100px){body{grid-template-columns:480px minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* 1 行だけ出すときは、行の終わりまで使う */
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .say{display:block;white-space:nowrap;text-overflow:ellipsis}
 .gy>.kara1{min-height:58px}
 .kara1 .ks{display:none}
 .kara1 .im{grid-column:3}
@@ -1104,9 +1037,9 @@ body.ip{display:block;font:400 var(--j4)/1.6 -apple-system,"Hiragino Sans","Noto
 .ip.ima1 #men,.ip:not(.ima1) #ima{display:none!important}
 .ip #ima{grid-row:2;padding-bottom:12px}
 /* 動いている画面では、上の帯も、画面の外側 (時計とアドレスの所) も暗くする */
-html.kuro,.ip.ima1{background:var(--kon)}
+html.kuro,.ip.kuro1{background:var(--kon)}
 .hashi{position:fixed;left:0;right:0;height:6px;pointer-events:none;z-index:1}
-.ip.ima1 #bar,.ip.ima1 #migi{background:var(--kon);color:var(--shiro)}
+.ip.kuro1 #bar,.ip.kuro1 #migi{background:var(--kon);color:var(--shiro)}
 .ip #ima>header{flex:none;min-height:44px;padding:0 16px 4px}
 .ip #ima>header #kazu{font-size:var(--j4);font-weight:700}
 .ip #kazu>b{color:var(--ao)}
@@ -1116,21 +1049,7 @@ html.kuro,.ip.ima1{background:var(--kon)}
 .ip .tg .lk{font-size:var(--j3);min-height:44px}
 .ip #tokei{white-space:normal}
 .ip .se>a{grid-template-columns:136px minmax(0,1fr);padding:12px 16px;height:auto;align-items:stretch}
-.ip .se .tx{height:auto}
-/* 席が 11 を超えたら、1 行を低くする */
-.ip #ima [data-mitsu="1"] .se>a{grid-template-columns:98px minmax(0,1fr);padding:8px 16px}
-.ip #ima [data-mitsu="1"] .nm b{font-size:var(--j4)}
-.ip #ima [data-mitsu="1"] .kz{display:none}
 .ip .nm b{font-size:var(--j4)}
-.ip .se .nm{align-items:flex-start}
-/* 絵の高さは、幅で決める (行に合わせて伸ばすと、横へはみ出して字に重なる) */
-.ip .se .sc{align-self:start}
-.ip .naga .say{-webkit-line-clamp:2}
-.ip #ima .shizu:has(.kiku) .ob{height:38px}
-.ip #ima [data-mitsu="1"] .un>b{display:block;font-size:var(--j2)}
-.ip .un>i{font-size:var(--j3)}
-.ip .ngi:has(.kiku) .un time{display:none}
-.ip .se .nm .ai{margin-top:3px}
 .ip .say{font-size:var(--j3)}
 .ip .kiku{bottom:9px;min-height:32px;font-size:var(--j3);line-height:1.4;padding:3px 12px}
 .ip .kiku::after{content:"";position:absolute;inset:-7px -8px}
@@ -1147,10 +1066,10 @@ html.kuro,.ip.ima1{background:var(--kon)}
 /* タブ 1 つが 60px より狭い画面。件数が 3 桁でも、丸を隣のタブに掛けない */
 @media (max-width:359px){.ip #tabs a>span{gap:3px}.ip #tabs b{min-width:22px;padding:0 4px;font-size:var(--j1)}}
 .myaku{width:10px;height:10px;border-radius:50%;background:var(--aos);animation:myaku 1.4s ease-in-out infinite}
-.ip.ima1 #tabs{background:var(--kon);border-color:var(--kon3)}
-.ip.ima1 #tabs a{color:var(--usu)}
-.ip.ima1 #tabs [aria-current]{color:#fff}
-.ip.ima1 #tabs .kz2{background:var(--ao);color:var(--kon)}
+.ip.kuro1 #tabs{background:var(--kon);border-color:var(--kon3)}
+.ip.kuro1 #tabs a{color:var(--usu)}
+.ip.kuro1 #tabs [aria-current]{color:#fff}
+.ip.kuro1 #tabs .kz2{background:var(--ao);color:var(--kon)}
 .ip.kbd #tabs{display:none}
 /* 書く欄 */
 .ip #kaku{position:static;transform:none;width:auto!important;grid-row:3;margin:6px 10px 8px;box-shadow:0 2px 12px rgba(15,28,42,.1);grid-template-columns:minmax(0,1fr) auto auto;padding:10px 10px 8px 18px;max-height:calc((100vh - var(--kb,0px))*.66);overflow:hidden;color:var(--sumi)}
@@ -1189,13 +1108,6 @@ html.kuro,.ip.ima1{background:var(--kon)}
 .ip #yotei small{font-size:var(--j2)}
 .ip .hn{font-size:var(--j3)}
 /* あなたの番の一覧 */
-.ichi{padding:0 16px 16px}
-.ichi li{border-top:1px solid var(--sen)}
-.ichi li:last-child{border-bottom:1px solid var(--sen)}
-.ichi a{display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0}
-.ichi b{display:block;font-size:var(--j4);line-height:1.4}
-.ichi q{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--j3);line-height:1.45;margin:2px 0}
-.ichi small{color:var(--sub);display:block}
 /* 1 件 */
 .ip .mono{overflow:visible;padding:0 16px 24px;margin:0!important}
 .ip .mono h1,.ip .goal h1,.ip .kw h1,.ip .sk h1{font-size:var(--j6);text-wrap:balance}
@@ -1394,7 +1306,7 @@ html.kuro,.ip.ima1{background:var(--kon)}
 .ip #zoom>footer{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:8px 16px calc(16px + env(safe-area-inset-bottom,0px))}
 .ip #zoom>footer>div:empty{display:none}
 .ip #kura{justify-content:center;order:9;-webkit-user-select:none;user-select:none;touch-action:none}
-@media (min-width:700px){.ip.ima1{background:var(--kon)}}
+@media (min-width:700px){.ip.kuro1{background:var(--kon)}}
 
 /* 宛先・コピー */
 .ip .ate>div{grid-template-columns:56px minmax(0,1fr)}
@@ -1439,7 +1351,6 @@ html.kuro,.ip.ima1{background:var(--kon)}
 .ip .tb .taba::before{transform:translate(-2px,-2px)}
 .ip .tb .kasa3::after{transform:translate(-4px,-4px)}
 .ip .tabak{display:grid;align-content:start;margin:0;padding:4px 16px calc(24px + env(safe-area-inset-bottom,0px));max-height:none;overflow:hidden auto;overscroll-behavior:contain;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
-.ip .se .na i{font-size:var(--j3)}
 .ip .haj h3{font-size:var(--j3)}
 .ip .kime .iu p a{display:inline-block;padding:9px 0;margin:-9px 0}
 
@@ -1452,27 +1363,14 @@ html.kuro,.ip.ima1{background:var(--kon)}
 #ue .bk span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ue .pn{flex:none}
 /* 一覧の組の見出し */
-.ichi h2,.gl h2{font-size:var(--j3);color:var(--sub);font-weight:700;margin:20px 0 6px}
-.ichi section:first-child h2,.gl:first-child h2{margin-top:4px}
-.ichi h2 b{display:inline;font-size:var(--j3);margin-left:8px;font-variant-numeric:tabular-nums}
-.ichi{padding-bottom:20px}
-.ichi a{grid-template-columns:104px minmax(0,1fr)}
-.ichi q::before,.ichi q::after{content:none}
-.ichi small{display:flex;gap:0 10px;align-items:baseline}
-.ichi small time{flex:none}
-.ichi small .iso{color:var(--ban);font-weight:700}
-.ichi small span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl h2{font-size:var(--j3);color:var(--sub);font-weight:700;margin:20px 0 6px}
+.gl:first-child h2{margin-top:4px}
+.gl h2 b{display:inline;font-size:var(--j3);margin-left:8px;font-variant-numeric:tabular-nums}
 .gl{padding-bottom:0}
 .gl:last-child{padding-bottom:20px}
 .gl .mw{grid-column:1/-1}.gl .mw:not(:has(.mt>*,.kdn)){display:none}
 /* 長い問いは、1 段小さく */
 .toi1.nagai b{font-size:var(--j4);line-height:1.6;font-weight:600}
-/* 動いている席: 帯は、行の幅いっぱいに出す */
-.ip .un{flex-wrap:wrap;gap:3px 10px;padding-top:4px}
-.ip .un .ob{flex:1 0 100%}
-.ip .un time{font-size:var(--j2)}
-.ip #mede{font-size:var(--j1)}
-.ip #ato{padding:14px 16px 4px;color:var(--usu);font-size:var(--j2);border-top:1px solid var(--kon2)}
 /* 幅の広い表は、読める大きさのまま、表の中だけ横に送る */
 .ip .kami{padding:16px 16px;font-size:var(--j4)}
 .ip .kami.hyou{padding:0;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -1561,21 +1459,6 @@ html.kuro,.ip.ima1{background:var(--kon)}
 .ip #naka .kami.hyou.nao{padding-bottom:130px}
 /* 大きく見る: 1 席ずつ、中身の高さで */
 .ip .kb-gun{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;height:auto;gap:12px;padding:0 14px 24px}
-/* 動いている: 上に席の名前、左に触っている物、右に頼んだことと今していること、下に時間と帯 */
-.ip #ima [data-mitsu="0"] .se:not(.kari)>a{grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:5px 13px;padding:13px 16px 9px}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .tx{display:contents}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .nm{grid-column:1/-1;grid-row:1}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .na{height:auto}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .nm b{font-size:var(--j5);white-space:nowrap;display:block}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .sc{grid-column:1;grid-row:2/4;width:150px}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .tno{grid-column:2;grid-row:2}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .say{grid-column:2;grid-row:3;align-self:start;margin:0;font-size:var(--j4);color:var(--shiro);-webkit-line-clamp:2}
-.ip #ima [data-mitsu="0"] .se.tome .say,.ip #ima [data-mitsu="0"] .se.shizu .say{color:var(--mi)}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .un{grid-column:1/-1;grid-row:4;margin:0;padding:0;flex-wrap:nowrap;align-items:flex-end}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .un .ob{flex:1}
-.ip #ima [data-mitsu="0"] .se:not(.kari) .un>i{display:none}
-.ip .tno{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--usu);font-size:var(--j3);line-height:1.5;overflow-wrap:anywhere}
-.ip #ima [data-mitsu="1"] .tno{display:none}
 /* Office を直している間は、書く欄をしまって、直す欄とボタンを全部見せる */
 .ip.kbdn #shita{display:none}
 .ip.kbdn #men .nao1 textarea{max-height:calc(100vh - var(--kb,0px) - 150px);overflow:auto}
@@ -1645,13 +1528,9 @@ h1:has(>.hata){padding-left:33px;text-indent:-33px}
 .ip .mt{gap:4px 3px}.ip .mt>i,.ip .mt .j-mada,.ip .mt .ic{width:18px;height:18px}
 .ip .hanrei3{padding:2px 16px 12px;border-bottom:0;gap:5px 14px}
 .ip .lh>.hanrei4{display:flex;padding:8px 0 2px}.ip .lh .hanrei4 i{display:inline-block}
-/* していることの行数は、いまの画面と同じにする (席が少ないときは 2 行、多いときと名前が長いときは 1 行) */
 .say[data-say]{align-items:flex-start}
 .say[data-say]>.ic{margin-top:.18em}
 .say[data-say]>.iw{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:wrap}
-.naga .say[data-say]>.iw{-webkit-line-clamp:1}
-.ip .naga .say[data-say]>.iw{-webkit-line-clamp:2}
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .say[data-say]>.iw{display:block;white-space:nowrap}
 .say[data-say]>.ia{line-height:inherit}
 
 .find input{width:250px}
@@ -1719,3 +1598,237 @@ h1:has(>.hata){padding-left:33px;text-indent:-33px}
 .ip #zoom>.zz.hitotsu .pg figcaption{padding-inline:16px}
 .ip #zoom>.zz.hitotsu:has(iframe){padding:0}
 .ip #zoom>.zz.hitotsu iframe{border:0;border-top:1px solid var(--sen);border-radius:0}
+
+/* iPad。幅はウィンドウに合わせる。右側の中身・入力欄・下のタブを同じ画面に残す。 */
+.gd-pad .ip #migi{max-width:none;padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px)}
+.gd-pad #gd-index[hidden]{display:none}
+.gd-pad .ip #migi>#tabs a{min-height:52px}
+.gd-pad .ip #migi #mzH .gw-dl>div{display:grid;grid-template-columns:6.6em minmax(0,1fr);align-items:baseline}
+.gd-pad .ip #migi #mzH .gw-dl dd{min-width:0;overflow-wrap:anywhere}
+.gd-pad .ip #migi :is(.mzi-a,.mzi-c,.mzi-te,.mz-ha button){min-height:44px}
+.gd-pad .ip #migi .mzi-te{min-width:44px}
+@media(max-width:559px){
+ .gd-pad .ip #migi #mzH .gw-dl>div{display:block}
+}
+@media(min-width:744px){
+ .gd-pad .ip #migi>#tabs a{flex-direction:row;gap:7px;font-size:var(--j3)}
+ .gd-pad .ip #migi>#tabs a[aria-current]{background:var(--haku)}
+ .gd-pad .ip.ima1 #migi>#tabs a[aria-current]{background:var(--kon3)}
+ .gd-pad .ip[data-gd-side]:not([data-gd-side=""]) #migi>:is(#bar,#men,#shita){grid-column:2}
+ .gd-pad .ip #migi>#tabs{grid-column:1/-1}
+ .gd-pad .ip #gd-index,.gd-pad .ip[data-gd-side=ima] #migi>#ima{
+   grid-column:1;grid-row:1/4;min-width:0;min-height:0;overscroll-behavior:contain;
+   padding-top:env(safe-area-inset-top,0px);border-right:1px solid var(--sen)}
+ .gd-pad .ip[data-gd-side=ima] #migi>#ima{display:flex!important;flex-direction:column}
+ .gd-pad .ip #gd-index{overflow-y:auto;background:#fff;overflow-wrap:anywhere}
+ .gd-pad .ip #gd-index .mz-g .n2{flex-wrap:wrap;gap:5px 9px}
+ .gd-pad .ip #gd-index .mz-g .n1 b{font-size:var(--j3);line-height:1.5}
+ .gd-pad .ip #gd-index .mz-g>a{padding:11px 14px}
+ .gd-pad .ip #gd-index .mz-bo1{gap:6px;padding:7px 12px;font-size:var(--j3)}
+ .gd-pad .ip #gd-index .mz-bo1 b{min-width:0}
+ .gd-pad .ip #gd-index .mz-bo1 span{white-space:nowrap}
+ .gd-pad .ip #gd-index a[aria-current]{background:#dfeafa;box-shadow:inset 0 0 0 2px var(--sumi);border-radius:10px}
+ .gd-pad .ip #gd-index a:focus-visible{outline:2px solid var(--navy);outline-offset:-3px}
+ .gd-pad .ip.dgon #gd-index{visibility:hidden}
+ .gd-pad .ip:not(.bz)[data-gd-side=""]:not(.task):not(.mz-task) #migi>:is(#bar,#shita,#men,#ima){
+   width:100%;max-width:1024px;justify-self:center}
+ .gd-pad .ip #migi #mzH h1{font-size:var(--j6)}
+ .gd-pad .ip #migi #mzH{padding-bottom:8px}
+}
+/* 一覧の開閉と幅の調節。幅の狭いウィンドウには、同じ会話を一面で出す。 */
+.gd-pad #gd-toggle,.gd-pad #gd-divider,.gd-pad #gd-close{display:none}
+.gd-pad .ip #migi :is(#bar,#men,#shita,#ue){min-width:0}
+.gd-pad .ip #migi #ue :is(.pn a,.bk,.shiryo),.gd-pad .ip #naka .fvt button{min-height:44px}
+.gd-pad .ip #migi #ue .pn a{min-width:44px;justify-content:center}
+.gd-pad .ip #migi #ue .shiryo{border-radius:22px}
+.gd-pad .ip #migi #ue .shiryo::after{inset:0}
+.gd-pad .ip #migi :is(#gd-toggle,#gd-close,#gd-divider,#gd-index a,#seki a):focus-visible{outline:3px solid #3879d3;outline-offset:-3px}
+@media(min-width:744px){
+ .gd-pad .ip #migi{--gd-review:clamp(300px,29vw,400px)}
+ .gd-pad .ip[data-gd-side]:not([data-gd-side=""]) #migi{grid-template-columns:var(--gd-width,30vw) minmax(0,1fr)}
+ .gd-pad .ip #bar:has(#gd-toggle:not([hidden])){display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:6px;padding-inline:8px 12px}
+ .gd-pad .ip #bar>:is(#michi,.find){grid-column:1/-1}
+ .gd-pad .ip #gd-toggle:not([hidden]){display:grid;place-items:center;width:44px;height:44px;color:var(--navy);border-radius:12px}
+ .gd-pad .ip #gd-toggle[aria-expanded=true]{background:var(--haku)}
+ .gd-pad .ip #gd-divider{position:absolute;z-index:5;left:calc(env(safe-area-inset-left,0px) + var(--gd-width,30vw) - 10px);width:20px;top:0;bottom:var(--gd-tabs,53px);touch-action:none;cursor:col-resize;user-select:none;-webkit-user-select:none}
+ .gd-pad .ip[data-gd-side]:not([data-gd-side=""]):not(.dgon) #gd-divider{display:block}
+ .gd-pad .ip #gd-divider::after{content:"";position:absolute;top:calc(50% - 28px);left:7px;width:5px;height:56px;background:#94a4b7;box-shadow:0 0 0 2px #ffffffbb;border-radius:6px}
+ .gd-pad .ip #gd-divider:is(:hover,:focus-visible,.gd-drag)::after{background:var(--navy)}
+ .gd-pad .ip #gd-index .gd-current h2{padding:12px 14px 4px;font-size:var(--j2);color:var(--sub)}
+ .gd-pad .ip #gd-index .mz-ha button{min-width:44px}
+ .gd-pad .ip #gd-index .mz-bo1{min-height:44px}
+ .gd-pad .ip #gd-index:has(#yr){background:var(--kon);color:var(--shiro);border-color:var(--kon3)}
+ .gd-pad .ip #gd-index #yr .se a[aria-current]{background:var(--kon2);box-shadow:inset 4px 0 #94c7ff;border-radius:0}
+ .gd-pad .ip #gd-index #yr,.gd-pad .ip[data-gd-side=ima] #migi #seki{--nb-p:14px;--nb-g:10px;--nb-e:48px}
+ .gd-pad .ip[data-gd-side=ima] #migi #seki .se.mite>a{box-shadow:inset 4px 0 #94c7ff}
+ .gd-pad .ip #migi #naka .ftab{flex-wrap:nowrap;overflow-x:auto;padding-block:2px;scrollbar-width:thin}
+ .gd-pad .ip #migi #naka .ftab button{flex:none;max-width:min(240px,70%);min-height:44px}
+ .gd-pad .ip #migi #naka .fvt [data-ookii]{flex:none;min-height:44px}
+ /* 詳細は会話と並べる。会話・下書き・次の件へ移るタブには引き続き触れられる。 */
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #kage{display:none}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi>:is(#bar,#men,#shita){margin-right:var(--gd-review)!important}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi>#men{overflow:hidden auto!important}
+ .gd-pad .ip.kimeru-on #migi #men .kimeru:not(.ato2){
+  display:block;position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) calc(var(--kb,0px) + var(--gd-tabs,53px)) auto;
+  margin:0;width:var(--gd-review);max-width:none;max-height:none;border:0;border-left:1px solid var(--sen);border-radius:0;
+  background:white;overflow:hidden auto;overscroll-behavior:contain;animation:none;padding:50px 16px 24px;scroll-padding-top:50px;overflow-wrap:anywhere}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #gd-close{
+  display:grid;place-items:center;position:fixed;top:env(safe-area-inset-top,0px);right:calc(env(safe-area-inset-right,0px) + 6px);
+  z-index:21;width:44px;height:44px;border-radius:50%;background:white;color:var(--navy);box-shadow:0 1px 5px #133c6629}
+}
+@media(min-width:744px) and (max-width:1119px){
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi{grid-template-columns:minmax(0,1fr)!important}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi>:is(#bar,#men,#shita){grid-column:1}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi :is(#gd-index,#gd-divider,#gd-toggle,#ima){display:none!important}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi #bar{grid-template-columns:minmax(0,1fr)}
+}
+
+/* 横長の資料と入力欄を同じ中心に置く。入力欄は拡大前後とも一つだけ。 */
+.gd-pad .ip #zoom[open]>#shita{box-sizing:border-box;justify-self:center;width:min(100%,960px);margin-inline:auto}
+.gd-pad .ip #zoom[open]>#shita #kaku{margin-inline:12px}
+.gd-pad .ip #migi .ftab button{min-height:44px;flex-shrink:0}
+@media(min-width:744px){
+ .gd-pad .ip #migi .mono:has(>.naka>:is(.fv,.pg,.kwn))>.ue>header p,
+ .gd-pad .ip #migi .mono:has(.kwn)>.ue>header p{flex-wrap:wrap;gap:0 12px;padding:6px 0;margin:0;min-height:34px;overflow:visible;line-height:1.65}
+ .gd-pad .ip #migi .mono>.ue>header p>*{max-width:100%}
+ .gd-pad .ip #migi .mono>.ue>header p :is(a,.lk){padding:5px 0;margin:-5px 0}
+ .gd-pad .ip #migi .mono>.ue>header p a{max-width:15em}
+ .gd-pad .ip #migi #naka>.fv>.fvt{margin-inline:0;padding-inline:0}
+ .gd-pad .ip.kimeru-on:has(#men .kimeru:not(.ato2)) #migi>:is(#bar,#men,#shita){width:auto!important;max-width:none!important;justify-self:stretch!important;margin-left:0!important}
+ .gd-pad .ip.kimeru-on #migi #men .kimeru:not(.ato2){padding-inline:18px}
+ .gd-pad .ip #migi #gd-divider{left:calc(env(safe-area-inset-left,0px) + var(--gd-width,30vw) - 13px);width:26px}
+ .gd-pad .ip #migi #gd-divider::after{left:10px}
+ .gd-pad .ip.dgon #migi{grid-template-columns:minmax(0,1fr)!important}
+ .gd-pad .ip.dgon #migi>:is(#bar,#men,#shita){grid-column:1!important}
+ .gd-pad .ip.dgon #migi>:is(#gd-index,#ima){display:none!important}
+}
+
+/* iPhone の入力と閲覧。iPad の複数欄は従来のまま。押せる所は 44px、
+   背景を付けるのは、その中の送信・確定と選択中の印だけ。 */
+:root:not(.gd-pad) .ip #ue{min-height:44px}
+:root:not(.gd-pad) .ip #ue .shiryo{min-height:44px;padding:0;background:none;border:0;border-radius:0;color:var(--navy);font-weight:600}
+:root:not(.gd-pad) .ip #ue .shiryo::after,
+:root:not(.gd-pad) .ip #hazu button::after,
+:root:not(.gd-pad) .ip .ftab button::after{content:none}
+:root:not(.gd-pad) .ip #shita #kaku{border:1px solid transparent;box-shadow:none;background:var(--haku);margin:4px 12px 6px}
+:root:not(.gd-pad) .ip #shita #kaku:focus-within{border-color:var(--sen2);background:white}
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake){grid-template-columns:minmax(0,1fr) auto auto auto;column-gap:1px;align-items:center;padding:1px 2px 1px 14px;border-radius:24px}
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #bun{min-height:44px;padding:9px 0;line-height:26px}
+:root:not(.gd-pad) .ip #kaku:not(.ake) #bun::placeholder{white-space:nowrap;color:var(--sub);font-weight:400}
+:root:not(.gd-pad) .ip #shita #kaku #saitei,
+:root:not(.gd-pad) .ip #kaku .tpb{width:44px;height:44px;padding:0;border:0;position:relative;border-radius:0;background:none;box-shadow:none;color:var(--sub)}
+:root:not(.gd-pad) .ip #kaku #saitei:disabled{display:none}
+:root:not(.gd-pad) .ip:not(.kb1) #shita #kaku.ake:has(#saitei:disabled){grid-template-columns:40px minmax(0,1fr) auto}
+:root:not(.gd-pad) .ip #shita #kaku #saitei[aria-pressed=true]{color:var(--pin)}
+:root:not(.gd-pad) .ip #shita #kaku #saitei[aria-pressed=true]::before{content:"";position:absolute;inset:5px;background:var(--pinbg);border-radius:50%;pointer-events:none}
+:root:not(.gd-pad) .ip #kaku #saitei svg{position:relative;stroke-width:1.35}
+:root:not(.gd-pad) .ip #kaku #saitei[aria-pressed=true] svg{stroke-width:1.8}
+:root:not(.gd-pad) .ip #kaku .tpb:focus-within{outline:2px solid var(--aos);outline-offset:-3px}
+:root:not(.gd-pad) .ip #kaku #hazu button,
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #kimeb{min-height:44px;padding-inline:9px;font-size:var(--j3);font-weight:600}
+:root:not(.gd-pad) .ip #kaku #hazu .tomeb .ic{display:none}
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #kimeb.sho{background:none;box-shadow:none;color:var(--navy);padding-inline:10px 13px}
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #kimeb:not(.sho){padding:5px 6px;background-clip:padding-box;border:4px solid transparent;min-width:62px}
+:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #okuru{padding:5px;background-clip:content-box}
+:root:not(.gd-pad) .ip #kaku.ake #muki .sg{background:none;padding:0;gap:5px}
+:root:not(.gd-pad) .ip #kaku.ake #muki .sg button{min-height:44px;padding-block:0;background:none;box-shadow:none;font-weight:500}
+:root:not(.gd-pad) .ip #kaku.ake #muki .sg [aria-pressed=true]{font-weight:700;color:var(--navy);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+
+/* ゴールの候補は、旗と名前の隣に操作を置く。詳細での選択・改名には当てない。 */
+:root:not(.gd-pad) .ip .mono>.ue .ipTei{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin:3px 0 0;padding:2px 4px 2px 9px;background:var(--haku);border-radius:10px}
+:root:not(.gd-pad) .ip .ipTei>.ic{width:15px;height:15px;margin:0}
+:root:not(.gd-pad) .ip .ipTei>.tew{flex:1 1 10em;min-width:0;line-height:1.48;overflow-wrap:anywhere;padding-block:4px;color:var(--sumi);font-weight:500}
+:root:not(.gd-pad) .ip .ipTei>.tew span{display:block}
+:root:not(.gd-pad) .ip .ipTei>.teg{flex:none;align-items:center;margin-left:auto;gap:5px}
+:root:not(.gd-pad) .ip .mono>.ue .ipTei .bt{flex:none;justify-content:center;height:44px;min-width:44px;border:0;box-shadow:none;background:none;font-size:var(--j2);padding:0 6px;color:var(--navy)}
+:root:not(.gd-pad) .ip .mono>.ue .ipTei .teib{padding:0 10px;border-block:6px solid transparent;border-radius:22px;background:var(--navy);background-clip:padding-box;color:white;font-weight:600}
+:root:not(.gd-pad) .ip .mono>.ue .ipTei .teib:disabled{background-color:var(--haku2);color:var(--sub)}
+
+/* 会話と成果物、ゴールの中、ログで同じ下線を使う。 */
+:root:not(.gd-pad) .ip :is(.ftab,.gw-ip,.logt){padding-block:0;gap:8px;align-items:stretch;box-shadow:none;border-radius:0;background:none}
+:root:not(.gd-pad) .ip .mono>.ue>.ftab{padding-inline:10px;margin-bottom:0;min-height:44px;overscroll-behavior-x:contain}
+:root:not(.gd-pad) .ip :is(.ftab,.gw-ip,.logt)>:is(button,a){display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;height:auto;padding:0 6px;border:0;border-radius:0;box-shadow:none;background:none;font-size:var(--j3);line-height:1.42;font-weight:500;color:var(--sub);outline-offset:-3px}
+:root:not(.gd-pad) .ip :is(.ftab,.gw-ip,.logt)>:is([aria-selected=true],[aria-pressed=true],[aria-current]){color:var(--navy);font-weight:700;box-shadow:inset 0 -2px var(--navy)}
+:root:not(.gd-pad) .ip .ftab button{max-width:min(210px,62vw);gap:4px}
+:root:not(.gd-pad) .ip .ftab button>i{display:inline-flex;align-items:center;gap:4px;font-weight:400}
+:root:not(.gd-pad) .ip .ftab button>i svg{stroke-width:1.35}
+:root:not(.gd-pad) .ip .ftab [aria-selected=true]>i{color:inherit}
+:root:not(.gd-pad) .ip .logt{border-bottom:1px solid var(--sen);gap:2px}
+:root:not(.gd-pad) .ip .logt a{padding-inline:0;white-space:normal}
+:root:not(.gd-pad) .ip .mono:has(>#naka>.fv)>.ue>header{margin-bottom:2px}
+:root:not(.gd-pad) .ip .saigo{width:44px;height:44px;padding:0;justify-content:center;border:0;background-color:white;color:var(--navy);box-shadow:0 1px 6px rgba(15,28,42,.15);bottom:8px}
+:root:not(.gd-pad) .ip .saigo .ic{width:19px;height:19px}
+
+/* 成果物を広げる。HTML はタブと同じ段の右端を使い、タブが無いときは文字も残す。 */
+:root:not(.gd-pad) .ip #naka :is(.fvt,.bashoy) [data-ookii],
+:root:not(.gd-pad) .ip #zoom:not(:has(>.tan))>header [data-act=zx],
+:root:not(.gd-pad) .ip #zoom .fvbar [data-bai]{min-width:44px;min-height:44px;justify-content:center;padding:0 6px;background:none;border:0;box-shadow:none;color:var(--navy)}
+:root:not(.gd-pad) .ip #zoom .fvbar [data-bai]:disabled{color:var(--sub);opacity:.55}
+:root:not(.gd-pad) .ip #zoom:not(:has(>.tan))>header [data-act=zx] .ic,
+:root:not(.gd-pad) .ip #naka .fvt [data-ookii] .ic{width:19px;height:19px}
+:root:not(.gd-pad) .ip .mono:has(>#naka>.fv>.fvt>[data-ookii])>.ue>.ftab{margin-right:42px;position:sticky;bottom:0;background:#fff}
+:root:not(.gd-pad) .ip .mono:has(>.ue>.ftab)>#naka>.fv>.fvt:has(>[data-ookii]){position:relative;margin:-44px -8px 0 auto;align-self:flex-end;padding:0;width:44px;overflow:visible}
+:root:not(.gd-pad) .ip .mono:has(>.ue>.ftab)>#naka .fvt [data-ookii]>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+/* ゴールの状況を数字と見出しでそろえる。幅・文字サイズ・件数に合わせて折り返す。 */
+:root:not(.gd-pad) .ip #mzH{padding-bottom:0}
+:root:not(.gd-pad) .ip #mzH .gh{margin:0}
+:root:not(.gd-pad) .ip #mzH .gh h1>.tep{margin-left:auto;margin-right:-10px}
+:root:not(.gd-pad) .ip #mzH .gw-dl{gap:7px;margin:3px 0 0}
+:root:not(.gd-pad) .ip #mzH .gw-dl>div:has(.gw-sj){display:flex;align-items:center;gap:4px 10px}
+:root:not(.gd-pad) .ip #mzH .gw-dl>div:has(.gw-sj) dt{white-space:nowrap}
+:root:not(.gd-pad) .ip #mzH .gw-dl>div:has(.gw-sj) dd{min-width:0}
+:root:not(.gd-pad) .ip #mzH .gw-sj{gap:4px 10px}
+:root:not(.gd-pad) .ip #mzH .mzi-ch{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.4em,1fr));gap:4px;margin:10px 0 0;padding-block:4px;border-block:1px solid var(--sen);font-size:var(--j2)}
+:root:not(.gd-pad) .ip #mzH .mzi-ch:empty{display:none}
+:root:not(.gd-pad) .ip #mzH .mzi-c{flex-direction:column-reverse;align-items:center;justify-content:center;gap:1px;min-height:44px;color:var(--sub);font-size:inherit;line-height:1.4;padding:2px 0;border:none;border-radius:8px}
+:root:not(.gd-pad) .ip #mzH .mzi-c b{font-size:var(--j5);line-height:1.22;font-weight:700;color:var(--sumi)}
+:root:not(.gd-pad) .ip #mzH .mzi-c[data-i=you] b{color:var(--ban)}
+:root:not(.gd-pad) .ip #mzH .mzi-c[data-i=ai] b{color:var(--ao3)}
+:root:not(.gd-pad) .ip #mzH .mzi-c[aria-pressed=true]{background:var(--pinbg);font-weight:700;color:var(--navy)}
+:root:not(.gd-pad) .ip #mzH .mzi-c[aria-pressed=true] b{color:inherit}
+:root:not(.gd-pad) .ip #mzT .mzi-h{flex-wrap:wrap;gap:0 6px;margin:0}
+:root:not(.gd-pad) .ip #mzT .gw-ip{flex:1 1 12em;gap:10px;margin:0;min-width:0;padding:0}
+:root:not(.gd-pad) .ip #mzT .gw-ip button{flex:none;white-space:normal;min-width:44px;padding-inline:3px}
+:root:not(.gd-pad) .ip #mzT .gw-ip button+button{flex:0 1 auto;text-wrap:balance}
+:root:not(.gd-pad) .ip #mzT .mzi-h .lk{margin-left:auto;text-decoration:none;font-weight:500}
+:root:not(.gd-pad) .ip #mzT .gw-b{padding-top:12px;border-top:1px solid var(--sen)}
+:root:not(.gd-pad) .ip #mzT .gw-b .gw-s+.gw-s{margin-top:0}
+:root:not(.gd-pad) .ip #mzT .gw-sk button{border:0;padding-inline:5px}
+:root:not(.gd-pad) .ip #mzT .mzi-k.nashi{border:0;border-radius:0}
+:root:not(.gd-pad) .ip #tabs a{height:48px}
+:root:not(.gd-pad) .ip #tabs a>span{gap:4px}
+:root:not(.gd-pad) .ip #tabs b{height:18px;min-width:19px;line-height:18px;padding:0 5px;border-radius:9px;font-size:var(--j1)}
+:root:not(.gd-pad) .ip :is(#saitei,.ftab button,.logt a,.gw-ip button,.mzi-c,.shiryo,.teho,#kimeb.sho,#hazu button,[data-ookii].bt,[data-act=zx],[data-bai]):active{background-color:var(--haku2)}
+@media(max-width:360px){
+ :root:not(.gd-pad) .ip #shita #kaku:not(.ake){margin-inline:8px;padding-left:11px}
+ :root:not(.gd-pad) .ip #kaku #hazu button,:root:not(.gd-pad) .ip #shita #kaku:not(.ake) #kimeb.sho{padding-inline:4px}
+ :root:not(.gd-pad) .ip #tabs a>span{gap:2px}
+ :root:not(.gd-pad) .ip #tabs b{padding-inline:3px}
+}
+:root:not(.gd-pad) .ip.saiteichu #naka:has(>.kwn,>.yomu){outline-offset:3px}
+:root:not(.gd-pad) .ip #kaku:not(.ake) #saitei:focus-visible,
+:root:not(.gd-pad) .ip #kaku :is(#hazu button,#kimeb,#okuru):focus-visible{outline-offset:-3px}
+:root:not(.gd-pad) .ip #mzH .gw-sj :is(.gw-kd,.gw-ur){max-width:100%;flex-wrap:wrap;height:auto;min-height:22px;padding-block:3px}
+:root:not(.gd-pad) .ip #mzH .gw-tk{white-space:normal}
+:root:not(.gd-pad) .ip #mzH .gw-tk b{white-space:nowrap}
+:root:not(.gd-pad) .ip .ipTei .tew{word-break:normal;text-wrap:balance}
+:root:not(.gd-pad) .ip .ipTei>.tew:has(span+span){flex-basis:85%}
+:root:not(.gd-pad) .ip .ipTei>.tew span+span{margin-top:3px}
+
+/* 幅の狭い端末では管理操作を折り返し、動画・音声で同じペンを繰り返さない。 */
+:root:not(.gd-pad) .ip #mzT .mz-sk.sei{grid-template-columns:minmax(0,1fr)}
+:root:not(.gd-pad) .ip #mzT .mz-sk.sei .ghb{flex-wrap:wrap}
+:root:not(.gd-pad) .ip #mzT .mz-sk.sei .ghb .bt{flex:1 0 auto;padding-inline:5px;border:0;color:var(--navy)}
+:root:not(.gd-pad) .ip .fvmen .vp{gap:2px 12px;margin-top:3px}
+:root:not(.gd-pad) .ip .fvmen .vp .bt{border:0;background:transparent;padding:0 8px;min-height:44px;color:var(--pin);font-weight:600;font-size:var(--j3)}
+:root:not(.gd-pad) .ip .fvmen .vp .bt+.bt .ic{display:none}
+:root:not(.gd-pad) .ip .fvmen .vp .bt:active{background:var(--pinbg)}
+
+/* 質問を残したまま書くときも、モデルと effort を同じ書き方で並べる。 */
+:root:not(.gd-pad) .ip.kb1 #kaku.ake .ashi{gap:3px}
+:root:not(.gd-pad) .ip.kb1 #kaku.ake #kopt{gap:4px}
+:root:not(.gd-pad) .ip.kb1 #kaku.ake #kopt .as{gap:2px;padding:0}
+:root:not(.gd-pad) .ip.kb1 #kaku.ake .ef{gap:0;font-size:0}
+:root:not(.gd-pad) .ip.kb1 #kaku.ake .ef select{min-height:44px;font-size:var(--j3)}
+:root:not(.gd-pad) .ip.kb1 #kaku.ake #okuru[aria-label="この文で答える"]{font-size:var(--j3);padding-inline:10px}

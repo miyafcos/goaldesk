@@ -3,7 +3,7 @@
      o = {f:ファイルの番号, n:名前, p:場所} か {s:会話, t:報告か言葉の時刻, kao:'me' か 'an'}
      場所 = x・y (点。%)・w・h (四角で囲んだ範囲。%)・v・v2 (動画と音声の秒)・c (表のセル)・t (そこの文)・sel (文を選んだ)・g (動画のその場面を写した画像)
    同じ文の中に、いくつの資料の赤字が混ざってもよい ---------- */
-const AKASU = 20, AKABA = '#naka,#nara,#zoom .zz';
+const AKASU = 20, AKABA = '#naka,.np>.naka,#zoom .zz';
 const KAIWA_AKA = false;       // true なら、会話だけは「裁定」を押す前から番号を付けられる
 const akaOn = e => !!(e?.isConnected && e.closest?.(AKABA) && !e.closest('.nao,[inert]') && (S.shusei || (KAIWA_AKA && e.closest('.kwn') && !e.closest('.fv'))));
 /* 場所を表す data-k は、見るときも番号を描くために残す。「ここで直す」の入力用の属性には触らない */

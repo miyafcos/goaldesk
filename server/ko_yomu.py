@@ -19,7 +19,7 @@ import time
 from collections import Counter, OrderedDict
 from pathlib import Path
 from kinou import ai_shurui as AS
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterator
 
 import agento as AG
 import ko_hitokoto as HI
@@ -428,6 +428,13 @@ def hoka_gyo(p: Path) -> list[list[Any]]:
     return mae
 
 
+def cli_ichiran(s: str, ugo: set[str]) -> Iterator[tuple[str, list[Any]]]:
+    """終わって記録も頼みも残らなかった Claude・claude-codex・Codex は、控えにだけ残す"""
+    for i, x in list(cli_moto().get(s, {}).items()):
+        if i in ugo or x[0] not in ("Claude", AS.CC, "Codex") or x[1] or x[4]:
+            yield i, x
+
+
 def cli_ko(i: str, x: list[Any], ugo: set[str], made: float) -> tuple[dict[str, Any], bool]:
     ai, p, h, n, _, mita = x
     r, sunda = {"i": i, "kd": "c", "a": ai, "n": n, "mo": "", "ef": "", "u": int(i in ugo), "rn": [[h, 0 if i in ugo else mita, ""]]}, True
@@ -485,14 +492,19 @@ def codex_ko(sid: str, ugo: set[str], a: float, made: float) -> tuple[list[dict[
 
 
 # ---------- 画面に渡す ----------
+def _ugoki(s: str) -> tuple[Seki | None, set[str]]:
+    """会話の席と、いま動いている子の番号"""
+    seki = next((x for g in (GB, getattr(SOTO, "gb", None)) for x in list(getattr(g, "seki", {}).values()) if x.id == s), None)
+    return seki, {x["i"] for x in (getattr(seki, "gata", None) or {}).get("ag") or []}
+
+
 def ichiran(s: str) -> dict[str, Any]:
     m = kaiwa(s)
     if not m:
         return {"ko": [], "wf": [], "mada": 0}
     sid, p, ai, pty = m
     made, mada, ko, wf = time.time() + BYOU, 0, [], []
-    seki = next((x for g in (GB, getattr(SOTO, "gb", None)) for x in list(getattr(g, "seki", {}).values()) if x.id == s), None)
-    ugo = {x["i"] for x in (getattr(seki, "gata", None) or {}).get("ag") or []}
+    seki, ugo = _ugoki(s)
     if AS.claude_gata(ai) and p:
         d = p.with_suffix("") / "subagents"
         ji: dict[str, float] = {}
@@ -511,7 +523,7 @@ def ichiran(s: str) -> dict[str, Any]:
     for k, t in tabu(sid, GB.tsu) if GB else []:
         if x := tabu_ko(k, t, ugo):
             ko.append(x)
-    for i, x in list(cli_moto().get(s, {}).items()):
+    for i, x in cli_ichiran(s, ugo):
         y, sunda = cli_ko(i, x, ugo, made)
         ko.append(y)
         mada += not sunda
@@ -555,6 +567,8 @@ def hitori(s: str, i: str, n: int = 0) -> dict[str, Any] | None:
         q, kai = next((x for x, (o, _) in list(AG._OYA.items()) if o == sid and x.stem.endswith(i)), None), "Codex"
     if not q and (x := cli_moto().get(s, {}).get(i)):
         if not x[1]:
+            if not x[4]:                        # 空の頼みを渡すと、記録が見つかったときに 1 行目が抜ける
+                return {"g": [], "mada": 0} if i in _ugoki(s)[1] else None
             return {"g": [[x[2], "q", KO.henji(x[4])]][n:], "mada": 0}
         q, kai = Path(x[1]), x[0]
     if not q:
@@ -614,6 +628,6 @@ def _soeru(r: dict[str, Any], s: Seki, tsu: Tsunagari) -> None:
     ima = {x.get("se") for x in ag}
     ow += sum(YH.mijika(k) not in ima for k, _ in tabu(s.sid, tsu))
     ima = {x["i"] for x in ag}
-    ow += sum(i not in ima for i in cli_moto().get(s.id, {}))
+    ow += sum(i not in ima for i, _ in cli_ichiran(s.id, ima))
     if ow:
         r["ow"] = ow

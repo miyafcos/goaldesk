@@ -17,7 +17,9 @@ const teiErabi = i => { const l = teiL(i), on = teiHa(i); return l.length ? `<ul
 const teiNaka = i => JSON.stringify(teiOn(i).map(({k, g, n}) => [k, g, n]));
 const teiB = i => { const n = teiOn(i).length; return teiL(i).length ? `<button class="bt teib" data-tek="${i}" data-naka="${esc(teiNaka(i))}"${n ? '' : ' disabled'}>${n > 1 ? `${n} つに決める` : 'この案に決める'}</button>` : ''; };
 /* 会話の題の下に出す。S.kaeg = 「ゴールを変える」を押した会話 */
-const teiHtml = i => { if (!i || !(S.kaeg === i || (mitei(i) && (TEIAN[i] || SK_.has(i) || SK[i]?.b > NOW() - 4320) && !(SK[i] && tameshi(SK[i]))))) return ''; const e = teiErabi(i);
+const teiHtml = (i, compact = false) => { if (!i || !(S.kaeg === i || (mitei(i) && (TEIAN[i] || SK_.has(i) || SK[i]?.b > NOW() - 4320) && !(SK[i] && tameshi(SK[i]))))) return '';
+  if (compact) return teiL(i).length ? ipTeian(i) : '';
+  const e = teiErabi(i);
   return `<div class="tei">${IC.goal}<div class="tew">${e ? `<small>AI の提案${teiL(i).length > 1 ? '。2 つ以上も選べる' : ''}</small>${e}` : `<b>${S.kaeg === i ? 'ゴールを変える' : 'ゴール未定'}</b><small class="ri">${S.kaeg === i ? '' : SK[i]?.rep.length ? 'AI の提案を待っている。自分で選んでもよい' : '最初の報告が届くと、AI が結び付け先を提案する'}</small>`}</div><div class="teg">${teiB(i)}${goruSel(i)}${IP && teiL(i).length ? `<button class="bt teho" data-act="kimeru">${(n => n ? `ほか ${n} 案` : '選び直す')(teiL(i).length - teiOn(i).length)}</button>` : ''}</div></div>`; };
 const miteiLi = s => { const z = SE.find(z => z.id === s.id); return `<li><div class="mitn">${z ? sekiNa(z) : `<a href="#${SK_.has(s.id) ? 'seki' : 'kaiwa'}/${s.id}">${ai(s.ai)}<b>${esc(s.t)}</b></a>`}<small>${z ? '' : dt(s.b) + '　'}${esc(marume(tanonda(z || s)[0], 60))}</small></div>${teiErabi(s.id) || '<small class="nai">提案はまだ無い</small>'}<div class="teg">${teiB(s.id)}${goruSel(s.id)}</div></li>`; };
 function miteiHtml(){
@@ -32,9 +34,9 @@ function goruNarabe(gs){
 }
 function seiriIre(r){
   Object.entries(r.items).forEach(([k, g]) => { if (I[k]) I[k].g = g; }); const nai = [...G, ...TOJIG].map(g => g.id).filter(i => !r.goals.some(g => g.id === i));
-  [...SEKI, ...SK_.values(), ...KAKOL].forEach(s => { if (s.id in r.kaiwa) s.g = r.kaiwa[s.id]; if (r.gs[s.id]) s.gs = r.gs[s.id]; else delete s.gs; if (I['s-' + s.id]) I['s-' + s.id].g = s.g || 'cho'; });
+  [...SEKI, ...SK_.values(), ...KAKOL].forEach(s => { if (s.id in r.kaiwa) { s.g = r.kaiwa[s.id]; if (HAJIMETA.has(s.id)) HAJIMETA.get(s.id).g = s.g; } if (r.gs[s.id]) s.gs = r.gs[s.id]; else delete s.gs; if (I['s-' + s.id]) I['s-' + s.id].g = s.g || 'cho'; });
   nai.forEach(i => { delete NARABI[i]; delete KI[i]; if (AN[i]) GN[i] = {id:i, name:AN[i], mi:AN[i], log:1}; else delete GN[i]; }); goruNarabe(r.goals);
-  Object.keys(KETTEI).forEach(k => delete KETTEI[k]); Object.assign(KETTEI, r.kettei); kakoNarabe(); junKumu();
+  Object.keys(KETTEI).forEach(k => delete KETTEI[k]); Object.assign(KETTEI, r.kettei); kakoNarabe(); junKumu(); tkKumu(); drawIma();
 }
 /* 整理を 1 つ頼む。どれも、元に戻せる */
 async function seiru(o, ato){

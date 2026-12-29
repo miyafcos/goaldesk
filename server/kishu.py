@@ -11,6 +11,8 @@ import socket
 import stat
 import subprocess
 import sys
+import threading
+import time
 from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
@@ -39,12 +41,70 @@ def tailscale() -> tuple[str, str, frozenset[str]]:
 
 
 # ---------- ファイル ----------
+def kitei(e: str) -> str:
+    """Windows で、その拡張子の既定のアプリ (ProgID)。決まっていなければ空"""
+    def kiku(s: int) -> str:
+        n = ctypes.c_ulong(2048)
+        b = ctypes.create_unicode_buffer(n.value)
+        return b.value if ctypes.windll.shlwapi.AssocQueryStringW(0, s, e, "open", b, ctypes.byref(n)) == 0 else ""      # type: ignore[attr-defined]
+    return "" if kiku(2).lower().endswith("\\openwith.exe") else kiku(20)      # 2 = 実行ファイル, 20 = ProgID
+
+
+class Shei(ctypes.Structure):
+    """ShellExecuteExW に渡す SHELLEXECUTEINFOW"""
+    _fields_ = [("cbSize", ctypes.c_ulong), ("fMask", ctypes.c_ulong), ("hwnd", ctypes.c_void_p), ("lpVerb", ctypes.c_wchar_p), ("lpFile", ctypes.c_wchar_p), ("lpParameters", ctypes.c_wchar_p),
+                ("lpDirectory", ctypes.c_wchar_p), ("nShow", ctypes.c_int), ("hInstApp", ctypes.c_void_p), ("lpIDList", ctypes.c_void_p), ("lpClass", ctypes.c_wchar_p), ("hkeyClass", ctypes.c_void_p),
+                ("dwHotKey", ctypes.c_ulong), ("hIcon", ctypes.c_void_p), ("hProcess", ctypes.c_void_p)]
+
+
+def mae_ni(na: str, moto: int) -> None:
+    """題に na が入ったウィンドウが出たら、前に出す。裏で動くサーバーから開くと、ブラウザの後ろに隠れるため。前のウィンドウが moto (押したとき) から替わったら、何もしない"""
+    u, t = ctypes.WinDLL("user32"), time.time()      # type: ignore[attr-defined]
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    kata = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)      # type: ignore[attr-defined]
+    while time.time() - t < 15 and u.GetForegroundWindow() == moto:
+        mita: list[int] = []
+
+        def miru(h: int, _: Any) -> int:
+            b = ctypes.create_unicode_buffer(400)
+            u.GetWindowTextW(ctypes.c_void_p(h), b, 400)
+            if na in b.value and u.IsWindowVisible(ctypes.c_void_p(h)):
+                mita.append(h)
+            return 1
+        u.EnumWindows(kata(miru), None)
+        if moto in mita:                             # 開いた先が、いま前にあるブラウザ
+            return
+        if mita:
+            h, ima, jibun = ctypes.c_void_p(mita[0]), u.GetWindowThreadProcessId(ctypes.c_void_p(moto), None), ctypes.windll.kernel32.GetCurrentThreadId()      # type: ignore[attr-defined]
+            if u.IsIconic(h):
+                u.ShowWindow(h, 9)                   # 9 = 元の大きさに戻す
+            u.AttachThreadInput(jibun, ima, 1)       # 前にあるウィンドウの入力につなぐと、裏のプロセスからでも前に出せる
+            try:
+                u.BringWindowToTop(h)
+                u.SetForegroundWindow(h)
+            finally:
+                u.AttachThreadInput(jibun, ima, 0)
+            return
+        time.sleep(.2)
+
+
 def hiraku(p: Path) -> None:
-    """そのファイルを、いつものソフトで開く"""
+    """そのファイルを、いつものソフトで開く。
+
+    Windows の os.startfile は、既定のアプリが決まっていても、最小化した「アプリの選択」を出すだけで開かないことがある (2026-12-29 に HTML と PDF で再現)。既定のアプリを調べ、それを指定して開く"""
     if MAC:
         subprocess.run(["open", str(p)], check=True, timeout=20)
     else:
-        os.startfile(p)                                                 # type: ignore[attr-defined]
+        if not (c := kitei(p.suffix)):
+            raise OSError("既定のアプリが決まっていない")
+        i = Shei(fMask=0x1 | 0x100 | 0x400, lpVerb="open", lpFile=str(p), lpDirectory=str(p.parent), nShow=1, lpClass=c)      # CLASSNAME | NOASYNC | FLAG_NO_UI
+        i.cbSize = ctypes.sizeof(i)
+        s, u = ctypes.WinDLL("shell32", use_last_error=True), ctypes.WinDLL("user32")
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        moto = u.GetForegroundWindow() or 0
+        if not s.ShellExecuteExW(ctypes.byref(i)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        threading.Thread(target=mae_ni, args=(p.name, moto), daemon=True).start()
 
 
 def kyouyuu(p: Path) -> bool:

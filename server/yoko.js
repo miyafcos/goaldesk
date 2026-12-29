@@ -11,7 +11,7 @@ function yokoHtml(k, b, te){
 /* 成果物。この件の会話で作ったファイルと、木の成果物の版。押すと、会話の横に並ぶ */
 const dekitaL = k => { const m = new Map(), z = SK_.get(I[k].seki); kaiwaAll(k).forEach(i => SK[i] && kaiwaFairu(SK[i]).forEach(([t, j, n]) => { if (!BUHIN.has(j) && (SEIKA.test(n) || BUNSHO.test(n)) && !(m.get(j)?.t > t)) m.set(j, {i:j, n, t}); })); (z?.sa || []).forEach(([j, n, t, w]) => { if (w && !BUHIN.has(j) && (SEIKA.test(n) || BUNSHO.test(n))) m.set(j, {i:j, n, t:mi(t), ima:1}); }); return [...m.values()].sort((a, b) => b.t - a.t); };
 const hanL = k => I[k].seki ? [] : kusariOf(k).map((e, n) => ({e, n})).filter(x => x.e[0] === 'v').reverse();
-const dkLi = x => `<li><button data-nb="${x.i}" data-na="${esc(x.n)}" aria-pressed="${S.nara?.i === x.i}">${SEIKA.test(x.n) ? chibi(['f', x.i, x.n]) : `<span class="zk">文書</span>`}<span><b>${esc(naDe(x.n))}</b><small>${shu(x.n)}　${x.ima ? '作っている途中' : dt(x.t)}</small></span></button></li>`;
+const dkLi = x => `<li><button data-nb="${x.i}" data-na="${esc(x.n)}" aria-pressed="${hnNarabi(x.i)}">${SEIKA.test(x.n) ? chibi(['f', x.i, x.n]) : `<span class="zk">文書</span>`}<span><b>${esc(naDe(x.n))}</b><small>${shu(x.n)}　${x.ima ? '作っている途中' : dt(x.t)}</small></span></button></li>`;
 function dekitaHtml(k){
   const l = dekitaL(k), a = l.filter(x => SEIKA.test(x.n)), b = l.filter(x => !SEIKA.test(x.n)), h = hanL(k);
   return `${h.length > 1 ? `<h3>これまでの版<b>${h.length}</b></h3><ul class="zt">${h.map(({e, n}, j) => `<li><button data-zoom="${k}/${n}">${chibi(e[3])}<span><b>${esc(e[2])}</b><small>${h.length - j} 版　${dt(e[1])}</small></span></button></li>`).join('')}</ul>` : ''}${a.length ? `<h3>${h.length > 1 ? 'この件で作ったファイル' : '作ったファイル'}<b>${a.length}</b></h3><ul class="zt">${a.map(dkLi).join('')}</ul>` : ''}${b.length ? `<h3>文書<b>${b.length}</b></h3><ul class="zt">${b.map(dkLi).join('')}</ul>` : ''}` || '<p class="nai">まだ無い。できると、ここに出る</p>';
@@ -29,14 +29,14 @@ function kimeYoko(k){
 
 /* 前提。この件の席が読んだ仕様・もらった物・決まり。押すと、中身の横に並ぶ */
 async function zenteiYomu(ids){ const z = ZT.get(ids) || {l:null, t:0}; if (z.yomi) return; z.yomi = 1; ZT.set(ids, z); try { z.l = await totte('api/zentei?k=' + ids); } catch { z.l ??= []; } z.t = Date.now(); z.yomi = 0; draw(1); }
-const zenteiLi = ([i, n, f, t, , w]) => { const s = shu(n), e = SEIKA.test(n); return `<li><button data-nb="${i}" data-na="${esc(n)}" aria-pressed="${S.nara?.i === i}">${e ? chibi(['f', i, n]) : `<span class="zk">${s === 'ファイル' ? '文書' : s}</span>`}<span><b>${esc(naDe(n))}</b><small>${esc(f.replace(/^_+/, ''))}　${maekara(t)}${w ? 'に直した' : ''}</small></span></button></li>`; };
+const zenteiLi = ([i, n, f, t, , w]) => { const s = shu(n), e = SEIKA.test(n); return `<li><button data-nb="${i}" data-na="${esc(n)}" aria-pressed="${hnNarabi(i)}">${e ? chibi(['f', i, n]) : `<span class="zk">${s === 'ファイル' ? '文書' : s}</span>`}<span><b>${esc(naDe(n))}</b><small>${esc(f.replace(/^_+/, ''))}　${maekara(t)}${w ? 'に直した' : ''}</small></span></button></li>`; };
 function zenteiHtml(k){
   const g = I[k].g, zen = !!S.motto.zz, ids = (zen ? SEKI.filter(s => s.g === g).map(s => s.id) : kaiwaAll(k)).join(), z = ZT.get(ids); if (!z || Date.now() - z.t > 6e4) zenteiYomu(ids); if (!z?.l) return '<p class="nai">前提を読み込んでいる</p>';
   return `${z.l.map(([n, l, m]) => { return `<h3>${esc(n)}<b>${l.length}</b></h3><ul class="zt">${l.map(zenteiLi).join('')}</ul>${m ? `<p class="nai">ほかに、古い物が ${m} 件</p>` : ''}`; }).join('') || '<p class="nai">この成果物のセッションは、まだ何も読んでいない</p>'}${!zen && SEKI.some(s => s.g === g && !ids.includes(s.id)) ? '<button class="bt motto" data-act="motto" data-m="zz">このゴールのほかのセッションが読んだ物も出す</button>' : ''}`;
 }
 
 /* ---------- 前提を、中身の横に並べる。幅が足りない画面と iPhone では、大きく見る面で開く ---------- */
-function naraberu(i, n){ if (!IP && innerWidth <= 1240 && $('#naka') && tabHiraku(i, n)) return; if (IP || !$('#men .nara')) { taba = ''; fairuMiru(i, n); return; } S.nara = S.nara?.i === i ? null : {i, n}; draw(1); }
+/* naraberu は henji.js */
 const naraHtml = () => S.nara ? `<header><h2>${esc(naDe(S.nara.n))}</h2><button class="bt" data-act="narayame" aria-label="並べるのをやめる">${IC.x}</button></header><div class="naka" id="nara" data-i="${S.nara.i}">${fvWaku(S.nara.i, S.nara.n)}</div>` : '';
 
 /* ---------- 動いているターミナル。「あなたの番」と同じ並べ方で、中央に触っている物、右に頼んだことと段取り ---------- */

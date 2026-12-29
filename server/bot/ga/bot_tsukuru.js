@@ -42,7 +42,7 @@
   function update() {
     if (S.okuri.length) { const l = S.okuri; S.okuri = []; BZ.okurinaosu(l); }
     // 開いていた bot かグループが無くなったら (別の端末でアーカイブしたときなど)、ホームに戻る。
-    if (S.live && S.page === location.hash && route().a && !['tsukuru','gurupu','sagasu'].includes(route().a) && !BZ.tokoro()) history.replaceState(null,'','#bot');
+    if (S.live && S.page === location.hash && route().a && !['tsukuru','gurupu','sagasu'].includes(route().a) && !(route().a === 'storage' && S.data?.storage && BZ.storage) && !BZ.tokoro()) history.replaceState(null,'','#bot');
     const a = S.an;
     if (a) {
       const r = S.data.an?.[a.id];

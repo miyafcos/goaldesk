@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import math
 import threading
@@ -95,20 +96,18 @@ class Credit:
         self.hozon = threading.Lock()
         self.hajime = yomikomu(okiba)
         self._shoki = {}
-        self.l = yomu(okiba / "credit.json").get("l", {})
+        x = yomu(okiba / "credit.json")
+        self.l = x.get("l", {})
+        self.dare = x.get("dare", {})             # 初めの記録の「無い」を当てた相手。名前 → メール全体のハッシュ
         self.modoru = yomu(okiba / "waku_modoru.json")
 
     def shuu(self, gyou: list[dict], moto: dict) -> None:
         now = int(time.time())
         with self.hozon:
             with self.jou:
+                dare = dict(self.dare)
+                self._ateru_hajime([(g["i"], g["na"], moto[g["i"]][2]) for g in gyou])
                 for g in gyou:
-                    # 表示名は改名や同名の区別で変わる。照合後に持つのは行の印と初期値だけ。
-                    i = g["i"]
-                    mail = moto[i][2]
-                    key = mail.partition("@")[0].casefold() if isinstance(mail, str) else ""
-                    if h := self.hajime.get(key) or self.hajime.get(g["na"]):
-                        self._shoki[i] = h
                     w = g.get("wk")
                     if not w or w[0] < 1 or not w[1] or not g["plan"]:
                         continue
@@ -118,6 +117,30 @@ class Credit:
                     l.append([now, w[1], g["plan"]])
                 self.modoru = {i: [x for x in l if x[0] >= now - 35 * HI] for i, l in self.modoru.items()}
             SR.nokosu(self.o / "waku_modoru.json", self.modoru)
+            if self.dare != dare:
+                self._kaku()
+
+    def _ateru_hajime(self, gyou: list[tuple[str, str, str]]) -> None:
+        """初めの記録 (名前 → 有料クレジットの有無) を、いまの一覧の行 (行の番号・表示名・メール) に当てる。
+        「残っている」は、名前が合う行のすべてに当てる。「無い」は、メールの @ より前が合うアカウントが 1 つだけのときに当てて、そのメールに結び付ける。
+        あとから足した、@ より前が同じ別のアカウントに当てると、残高が分からないのに「無い」と出て、97% で止まらなくなる"""
+        nai: dict[str, dict[str, str]] = {}
+        for i, na, mail in gyou:
+            key = mail.partition("@")[0].casefold() if isinstance(mail, str) else ""
+            aru = next((h for n in (key, na) if (h := self.hajime.get(n)) and h[0] == "aru"), None)
+            if aru:
+                self._shoki[i] = aru
+            elif key in self.hajime:
+                nai.setdefault(key, {})[i] = hashlib.sha256(mail.strip().casefold().encode()).hexdigest()
+        for key, l in nai.items():
+            if key not in self.dare and len(set(l.values())) == 1:
+                self.dare[key] = next(iter(l.values()))
+            for i, d in l.items():
+                if d == self.dare.get(key):
+                    self._shoki[i] = self.hajime[key]
+
+    def _kaku(self) -> None:
+        SR.nokosu(self.o / "credit.json", {"hajime": self.hajime, "dare": self.dare, "l": self.l})
 
     def ateru(self, plan, modoru, now):
         with self.jou:
@@ -135,14 +158,16 @@ class Credit:
                 if mae and (mae[1] > t or (mae[2] == "kuchi" and moto == "kiroku" and time.time() - mae[1] <= HI)):
                     return
                 self.l[i] = [k, t, moto]
-            SR.nokosu(self.o / "credit.json", {"hajime": self.hajime, "l": self.l})
+            self._kaku()
 
     def joutai(self, gyou: dict) -> list:
         if gyou["ai"] != "Codex":
             return ["fumei", 0]
         with self.jou:
             i = gyou["i"]
-            h = self._shoki.get(i) or self.hajime.get(gyou["na"])
+            h = self._shoki.get(i)
+            if not h and self.hajime.get(gyou["na"], [""])[0] == "aru":      # 表示名は変えられるので、止める側だけを名前で当てる
+                h = self.hajime[gyou["na"]]
             if not h and gyou.get("kc") in self.hajime.values():
                 h = gyou["kc"]  # 再起動して最初の読み直しまで。設定に残っている初期値だけ。
             x = self.l.get(i)
@@ -180,6 +205,9 @@ class Credit:
             l = [x for x in rows if x["ai"] == "Codex" and x["ima"]]
             g = l[0] if len(l) == 1 else None
         n = wari(g)
+        # 週の値がなくても5時間枠が上限に近ければ知らせる。開始・送信の判定は変えない。
+        if n is None and g and g.get("h5"):
+            n = g["h5"][0]
         if n is None or n < 97 or g["kc"][0] == "nai":
             return None, []
         seki = [s for s in self.hyou.seki() if s.get("st") == "ugo" and not s.get("ne")

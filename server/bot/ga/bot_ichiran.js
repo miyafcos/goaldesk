@@ -16,6 +16,7 @@
   const roko = (p,u,s) => { const a = isH(p) || u.b ? u.b && dareka(u.b).ai : BZ.ugoAi(p); return a ? BZ.roko(a,'li'+p.id,s) : ''; };
   const koko = p => route().a === p.id ? ' aria-current="true"' : '';
   function gyou(p) {
+    if (p.storage === true) return BZ.storageRow();
     const u = ugoku(p), n = kazu(p), mute = fu(p).mute ? `<i class="tk-mu" title="通知を止めている">${BZ.bellX}</i>` : '';
     if (!IP) return `<li><a class="tk-lb${n ? ' on' : ''}" href="#bot/${p.id}"${koko(p)} title="${esc(p.na)}">${BZ.kaoP(p,26)}<b>${esc(p.na)}</b>${u ? `<span class="tk-ro" role="img" aria-label="動いている">${roko(p,u,16) || '<i></i>'}</span>` : ''}${mute}${n}</a></li>`;
     const x = p.log?.findLast(y => y.jibun ? !('kiri' in y) : y.owari && y.b !== ''), k = x && !x.jibun && jou(x), dare = !x ? '' : x.jibun ? '自分　' : isH(p) && x.b ? dareka(x.b).na+'　' : '';
@@ -68,7 +69,7 @@
   /* 連絡 bot の入口は、この中の初めの header の直後に入る。 */
   function ichiran() {
     const tome = tokoroL().filter(p => fu(p).tome), nokori = p => !fu(p).tome, narabi = () =>
-      (tome.length ? kukaku('固定',tome) : '') + (tokoroL().length ? kukaku('グループ',heyaL().filter(nokori),'heya',!heyaL().length) : '') + kukaku('bot',bots().filter(nokori),'bot',!bots().length) + shimauH();
+      (tome.length ? kukaku('固定',tome) : '') + (tokoroL().length ? kukaku('グループ',heyaL().filter(nokori),'heya',!heyaL().length) : '') + kukaku('bot',[...bots().filter(nokori),...(S.data.storage && BZ.storageRow ? [{storage:true}] : [])],'bot',!bots().length) + shimauH();
     if (IP) return '<header hidden></header>' + narabi();
     const r = route();
     return `<header class="tk-hd">${BZ.sagasuI()}<a class="tk-lb tk-ho" href="#bot" data-a="ie"${r.a ? '' : ' aria-current="page"'}>${BZ.ie}<b>ホーム</b></a></header>${S.sagasu.trim() ? BZ.sagasuH() : narabi()}`;

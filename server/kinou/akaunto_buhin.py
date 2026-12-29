@@ -1,4 +1,6 @@
-"""アカウントの部品 (goaldesk-accounts) を起動して頼む。mycmux が動いていない間、アカウントの一覧・切り替え・リセット券・ログインの追加を受け持つ。
+"""アカウントの部品 (goaldesk-accounts) を起動して頼む。アカウントの一覧・切り替え・リセット券・ログインの追加は、すべてここを通る。mycmux には頼まない。
+
+mycmux が動いている間は、同じログインのトークンを両方が更新しないように、部品に頼まない (部品の側も断る)。
 
 標準入出力で、1 行 1 件の JSON をやり取りする。
   頼み   {"id": 1, "cmd": "account.usage", "args": {…}}
@@ -11,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import json
+import math
 import os
 import subprocess
 import threading
@@ -20,11 +23,17 @@ from pathlib import Path
 from typing import Any
 
 import kishu
+import soto as SO
 
 NA = "goaldesk-accounts" if kishu.MAC else "goaldesk-accounts.exe"
 MYCMUX_IRU = "goaldesk.error.mycmux_running"
 KIDOU, HENJI, YASUMI = 15, 60, 300               # 起動を待つ秒・返事を待つ秒・起動できないときに、次に試すまでの秒の上限
 KOUSHIN = 3 * 3600                               # 使っていないアカウントのログインは、枠を読んだときに更新される。画面を開かない日も切れないように、この間隔で読む
+MACHI = 60                                       # 部品が「mycmux が動いている」と断ったときに、次に確かめるまでの秒
+KIETA = 55                                       # mycmux が居なくなってから、部品に頼むまでの秒。mycmux の起動し直しの間に頼むと、同じトークンを両方が更新し、片方が使えなくなる
+UTSUSU = 300                                     # mycmux が動いている間に、登録とログインの控えを取り直す間隔 (秒)
+KYOUGOU = "mycmux が動いている間は、使用中のアカウントの枠だけを出す。アカウントの一覧と切り替えは、mycmux を閉じて 1 分ほどで使えるようになる"
+TOJITA = "mycmux が閉じたばかりなので、使用中のアカウントの枠だけを出している。1 分ほどで、アカウントの一覧と切り替えが使えるようになる"
 
 
 class Okurenai(ConnectionError):
@@ -42,16 +51,19 @@ def doko() -> Path | None:
 
 
 def hikisuu() -> list[str]:
-    """本物の起動の引数。--own は GoalDesk の置き場、--shared は mycmux の置き場 (登録済みのアカウントを引き継ぐ)"""
+    """--own は GoalDesk の置き場。--shared は mycmux の置き場で、登録済みのアカウントがある間だけ、部品がその登録をそのまま使う。
+    外すと、登録済みのアカウントを 1 つずつログインし直すことになる。別々に持つと、mycmux と行き来したときに、片方で更新したトークンがもう片方で使えなくなる"""
     p = doko()
     if not p:
         return []
     if kishu.MAC:
         d = Path.home() / "Library/Application Support"
-        own, shared = d / "GoalDesk", d / "com.miyazaki.mycmux"
+        own, kyuu = d / "GoalDesk", d / "com.miyazaki.mycmux"
+    elif "LOCALAPPDATA" in os.environ and "APPDATA" in os.environ:
+        own, kyuu = Path(os.environ["LOCALAPPDATA"], "GoalDesk"), Path(os.environ["APPDATA"], "com.miyazaki.mycmux")
     else:
-        own, shared = Path(os.environ["LOCALAPPDATA"], "GoalDesk"), Path(os.environ["APPDATA"], "com.miyazaki.mycmux")
-    return [str(p), "--own", str(own), "--shared", str(shared)]
+        return []
+    return [str(p), "--own", str(own), "--shared", str(kyuu)]
 
 
 class Buhin:
@@ -62,20 +74,51 @@ class Buhin:
         self.machi: dict[int, list[Any]] = {}     # 頼みの番号 → [Event, 返事]
         self.ban = itertools.count(1)
         self.tsugi, self.dame = 0.0, 0            # 次に起動してよい時刻・続けて起動できなかった数
+        self.owari = threading.Event()
+        self.inai = -math.inf                     # mycmux が居なくなったと分かった時刻。動いている間は inf、1 度も見ていなければ -inf
+        self.riyuu = ""                           # 起動できなかった理由。画面には部品の返事をそのまま出さない
         self.kyouyuu = False                      # mycmux の登録をそのまま使っているか
         self.login: dict[str, tuple[str, dict[str, Any]]] = {}      # ログインの番号 → 終わりの知らせ
         self.touroku: Callable[[], None] = lambda: None      # ターミナルでのログインが、自動で登録された
 
+    def _mycmux(self) -> bool:
+        """mycmux が動いているか、閉じてから KIETA 秒たっていないか"""
+        if SO.mycmux_iru():
+            self.inai = math.inf
+        elif self.inai == math.inf:
+            self.inai = time.monotonic()
+        return time.monotonic() - self.inai < KIETA
+
     def iru(self) -> bool:
         """頼めるか。動いていなければ起動し、使えるようになるまで待つ"""
         with self.jou:
-            if self.p and self.p.poll() is None:
-                return True
-            if time.monotonic() < self.tsugi or not (c := self.hiki()):
+            if self.owari.is_set():
                 return False
+            if self._mycmux():
+                self.riyuu = MYCMUX_IRU
+                return False
+            if self.p and self.p.poll() is None:
+                if self.riyuu == MYCMUX_IRU:
+                    if time.monotonic() < self.tsugi:
+                        return False
+                    # 途中で競合したときも、ログイン中の部品は閉じない。排他が解けたかを読み取りだけで確かめる。
+                    self.tsugi = time.monotonic() + MACHI
+                    try:
+                        self._koukan("account.list", {}, 5)
+                    except (OSError, RuntimeError, ValueError):
+                        return False
+                    self.riyuu, self.tsugi = "", 0.0
+                return True
+            if time.monotonic() < self.tsugi:
+                return False
+            if not (c := self.hiki()):
+                self.riyuu = "missing"
+                return False
+            self.riyuu = "starting"
             ok = self._kidou(c)
-            self.dame = 0 if ok else self.dame + 1
-            self.tsugi = time.monotonic() + (5 if ok else min(2 ** self.dame, YASUMI))      # 前の部品が、仕事を済ませて終わるまで最大 60 秒ある
+            self.dame = 0 if ok else min(self.dame + 1, 9)
+            yasumi = MACHI if self.riyuu == MYCMUX_IRU else min(2 ** self.dame, YASUMI)
+            self.tsugi = time.monotonic() + (5 if ok else yasumi)
             return ok
 
     def _kidou(self, c: list[str]) -> bool:
@@ -100,28 +143,36 @@ class Buhin:
         return False
 
     def _yomu(self, p: subprocess.Popen[str], machi: dict[int, list[Any]], tsuita: list[bool], e2: threading.Event) -> None:
-        with contextlib.suppress(OSError, ValueError):
-            for w in p.stdout or ():
+        assert p.stdout
+        with p.stdout, contextlib.suppress(OSError, ValueError):
+            for w in p.stdout:
                 try:
                     o = json.loads(w)
                 except ValueError:
                     continue
+                if not isinstance(o, dict):
+                    continue
                 if "event" in o:
-                    self._shirase(str(o["event"]), o.get("payload") or {}, tsuita, e2)
+                    x = o.get("payload")
+                    self._shirase(str(o["event"]), x if isinstance(x, dict) else {}, tsuita, e2)
                 elif m := machi.pop(o.get("id"), None):
                     m[1] = o
                     m[0].set()
         p.wait()
+        with self.kaku, contextlib.suppress(OSError, ValueError):
+            if p.stdin:
+                p.stdin.close()
         e2.set()
-        while machi:                              # 答える前に終わった
-            machi.popitem()[1][0].set()
+        for n in list(machi):                    # 答える前に終わった。期限切れで呼び出し側が先に取り除くこともある。
+            if m := machi.pop(n, None):
+                m[0].set()
 
     def _shirase(self, na: str, x: dict[str, Any], tsuita: list[bool], e2: threading.Event) -> None:
         if na in ("ready", "failed"):
-            self.kyouyuu = bool(x.get("shared"))
-            if na == "failed" and x.get("error") != MYCMUX_IRU:
-                print("アカウントの部品が始まらない", str(x.get("error"))[:100], flush=True)
-            tsuita.append(na == "ready")
+            self.kyouyuu = x.get("shared") is True
+            ok = na == "ready" and type(x.get("shared")) is bool      # 知らない返事をする部品には、頼まない
+            self.riyuu = "" if ok else str(x.get("error") or "not_ready")
+            tsuita.append(ok)
             e2.set()
         elif na == "registered":
             self.touroku()
@@ -134,10 +185,20 @@ class Buhin:
         """答え。断られたら RuntimeError(名前)、間に合わなければ TimeoutError、途中で止まれば ConnectionError"""
         if not self.iru():
             raise Okurenai
+        try:
+            return self._koukan(cmd, args, byou)
+        except RuntimeError as e:
+            if str(e) == MYCMUX_IRU:
+                with self.jou:
+                    self.riyuu = MYCMUX_IRU
+                    self.tsugi = time.monotonic() + MACHI
+            raise
+
+    def _koukan(self, cmd: str, args: dict[str, Any], byou: float) -> dict[str, Any]:
         n, m = next(self.ban), [threading.Event(), None]
         with self.kaku:
             p, machi = self.p, self.machi
-            if not p or not p.stdin:
+            if self.owari.is_set() or not p or not p.stdin:
                 raise Okurenai
             machi[n] = m
             try:
@@ -161,23 +222,42 @@ class Buhin:
 
     def tomeru(self) -> None:
         """標準入力を閉じる。部品は、途中の仕事を済ませてから自分で終わる"""
+        self.owari.set()
         with self.jou, self.kaku:
             p, self.p = self.p, None
             if p and p.stdin:
                 with contextlib.suppress(OSError):
                     p.stdin.close()
 
-    def mawaru(self, mycmux: Callable[[], bool]) -> None:
-        """画面を開いていない間も動かし続ける。ターミナルでのログインの登録と、使っていないログインの更新のため"""
-        yonda, inai = 0.0, 0
-        while True:
-            time.sleep(60)
-            with contextlib.suppress(Exception):
-                if mycmux():
-                    inai = 0
-                    self.tomeru()
-                    continue
-                inai += 1                         # mycmux の起動し直しの間に始めないように、2 回続けて居ないときだけ
-                if inai >= 2 and self.iru() and (not yonda or time.monotonic() - yonda > KOUSHIN):
-                    yonda = time.monotonic()
-                    self.tanomu("account.usage", {}, 120)
+    def naze(self) -> str:
+        """一覧が出せないときは、部品からのエラーの詳細を出さずに伝える。"""
+        if self.riyuu == MYCMUX_IRU:
+            return TOJITA if 0 <= time.monotonic() - self.inai < KIETA else KYOUGOU
+        if self.riyuu == "goaldesk.error.already_running":
+            return "前の GoalDesk の処理が終わるまで、切り替えを保留中"
+        if "the account list" in self.riyuu:
+            return "アカウントの一覧を読み込めない。保存先の空きと権限を確かめる"
+        if self.riyuu == "missing":
+            return "アカウント管理機能が見つからない。GoalDesk のインストールを確かめる"
+        if self.riyuu:
+            return "アカウントの一覧を取得できない。しばらくしてから自動で再確認する"
+        return ""
+
+    def utsusu(self) -> None:
+        """登録とログインを、GoalDesk の置き場にも控える。mycmux をデータごと消した後も、続きから使えるように。mycmux の置き場は読むだけなので、mycmux が動いていてもよい"""
+        if c := self.hiki():
+            n = subprocess.DEVNULL
+            subprocess.run([*c, "--copy"], cwd=Path.home(), stdin=n, stdout=n, stderr=n, creationflags=kishu.URA, timeout=60, check=False)
+
+    def mawaru(self) -> None:
+        """画面を閉じていても、公式 CLI のログインを登録し、使っていないログインも更新する。mycmux が動いている間は、控えだけを取る"""
+        yonda, utsushita = 0.0, -math.inf
+        while not self.owari.wait(60):
+            with contextlib.suppress(OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                if self.iru():
+                    if not yonda or time.monotonic() - yonda > KOUSHIN:
+                        yonda = time.monotonic()
+                        self.tanomu("account.usage", {}, 120)
+                elif self.inai == math.inf and time.monotonic() - utsushita > UTSUSU:
+                    utsushita = time.monotonic()
+                    self.utsusu()

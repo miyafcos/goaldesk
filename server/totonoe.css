@@ -11,15 +11,14 @@ body:not(.ip) .mono:has(.kwn)>.ue>*,body:not(.ip) .mono:has(>.naka>:is(.kami,.yo
 body:not(.ip) .mono>.naka:has(>.skd){max-width:none}
 body:not(.ip) .mono>.naka>:is(.yomu,.kami,.zen,.skd){max-width:var(--kwh);margin-inline:auto}
 @media (min-width:2100px){.kwn .an.yomu,.mono>.naka>.yomu{font-size:var(--j4,16.5px)}.kwn .me{font-size:var(--j4,15.5px)}}
-@media (min-width:1801px){body:is([data-v=seki],[data-v=kaiwa]){--kmw:460px}}
-@media (min-width:2100px){body:is([data-v=seki],[data-v=kaiwa]){--kmw:560px}}
-@media (max-width:1300px){body{grid-template-columns:256px minmax(0,1fr)}body[data-v=ban]{--kiw:196px;--kmw:264px}body[data-v=goal]{--kiw:240px}body[data-v=goal].task{--kiw:200px;--kmw:264px}body:is([data-v=seki],[data-v=kaiwa]){--kmw:280px}.find input{width:170px}}
+@media (min-width:1801px){body[data-v=kaiwa]{--kmw:460px}}
+@media (min-width:2100px){body[data-v=kaiwa]{--kmw:560px}}
+@media (max-width:1300px){body{grid-template-columns:256px minmax(0,1fr)}body[data-v=goal]{--kiw:240px}body[data-v=goal].task{--kiw:200px;--kmw:264px}body:is([data-v=seki],[data-v=kaiwa]){--kmw:280px}.find input{width:170px}}
 @media (max-width:1000px){body:not(.ip){grid-template-columns:minmax(0,1fr)}body:not(.ip) #ima{display:none}}
 .mono>.ue>header{margin-bottom:12px}
 .mono h1{text-wrap:pretty}
 .mono .lk{color:var(--navy);text-decoration:underline;text-decoration-color:var(--sen2);text-underline-offset:3px;font-size:var(--j2,13px);white-space:nowrap}
 .gk>.ki{padding-bottom:calc(var(--kh,90px)*0 + 28px)}
-#mede[hidden],.hanrei2[hidden]{display:none}
 .mw{white-space:nowrap}
 .toi1{width:100%;text-align:left}
 .ip .toi1:not(.zen) b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -220,8 +219,11 @@ body:not(.saiteichu) .fvmen.fvhiki .pg:not(.nao *){cursor:grabbing}
 .ip #zoom .fvbar .bt,.ip #zoom .fvbar .sg button{min-width:44px;min-height:44px;font-size:var(--j3)}
 .ip #zoom .fvbar .fvbai [data-bai=reset]{min-width:66px}
 .ip #zoom .fvbar .oft{justify-content:center}
-.ip #zoom .fvmen.fve{touch-action:pan-x pan-y}
-.ip #zoom .fvmen.fve.fvooki{touch-action:none}
+.ip #zoom .fvmen:is(.fve,:has(>.kami.hyou)){touch-action:pan-x pan-y}
+.ip.saiteichu #zoom .fvmen.fve.fvooki{touch-action:none}
+.ip #zoom .fvmen>:is(.pg,.pgr),.ip #zoom .fvmen>.kami.hyou>table{transform-origin:0 0}
+.ip #zoom .fvmen.fvtsumami{overflow:hidden}
+.ip #zoom .fvmen.fvtsumami>:is(.pg,.pgr),.ip #zoom .fvmen.fvtsumami>.kami.hyou>table{will-change:transform}
 .ip .fvmen .kami:not(.hyou) .bd:not(td *){left:0}
 @media (prefers-reduced-motion:no-preference){
  :root:not(.tomeu) .fvbar .bt{transition:background-color .2s,border-color .2s,color .2s}
@@ -507,18 +509,13 @@ body.narabe .nara{margin-bottom:0;padding-bottom:40px}
 .ip #kaku.ake #hakob{grid-column:3}
 .ip #kaku.ake #muki{grid-column:1/3}
 .ip #kaku.ake #okuru{grid-column:3;padding:0 14px;font-size:var(--j4,15px)}
-.se .un{min-width:0}
-.se .un>i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1560px){
- /* 左の欄: 動きの無いセッションは、題を 1 行目、「動きなし N 分」を 2 行目に、欄の幅いっぱいで出す */
- #ima [data-mitsu="2"] .shizu .tx{grid-template-columns:minmax(0,1fr)}
- #ima [data-mitsu="2"] .shizu .un{display:none}
  /* 右の欄のタブ 4 つを 1 行に収める */
  .yt{padding-inline:6px}.yt button{padding-inline:7px;font-size:var(--j2,13px);gap:4px}
  /* 成果物を開いているときの木は、小さい絵を省いて名前を読めるようにする */
- body[data-v=goal].task .ke>a{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(16px + var(--d)*12px);min-height:38px}
- body[data-v=goal].task .ke>a>:is(.eb,.cb){display:none}
- body[data-v=goal].task .ke>a>.ma{grid-column:1/3}
+ body[data-v=goal].task .gk .ke>a{grid-template-columns:minmax(0,1fr) auto;padding-left:calc(16px + var(--d)*12px);min-height:38px}
+ body[data-v=goal].task .gk .ke>a>:is(.eb,.cb){display:none}
+ body[data-v=goal].task .gk .ke>a>.ma{grid-column:1/3}
  body[data-v=goal].task #hakob span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 /* iPhone の大きく見る面では、書く欄を画面の幅いっぱいまで使う (狭いと「新しいセッションに」が送るボタンに隠れる) */
@@ -858,15 +855,6 @@ u-g{display:block;flex:none}
 @keyframes hoshi{50%{opacity:0}}
 .se:is(.shizu,.tome) .au,.se:is(.shizu,.tome) .au .mg{animation:none}
 
-/* 「あなたの番」の一覧: 会社のアイコンと、モデル・effort。幅が足りないときは、ゴールの名前のほうを省く */
-.ichi b>.ai{display:inline-block;vertical-align:-2px;margin-right:5px}
-.ichi small .mo{flex:none;color:var(--sumi)}
-.ki .ma>.mo{flex:0 1 auto;color:var(--sumi)}
-.ki .ma>.mo+span{flex:0 9999 auto}
-.ichi small{gap:0 8px}
-body[data-v=ban] .ki .ke>a>.ma{justify-content:flex-start;gap:7px;font-size:var(--j1,12.5px)}
-body[data-v=ban] .ki .ke>a>.ma>time{margin-left:auto;flex:none}
-@media(max-width:1560px){body[data-v=ban] .ki .ke>a>.ma>.mo+span{display:none}body[data-v=ban] .ki .ke>a>.ma{font-size:var(--j1,12px);gap:4px;letter-spacing:-.03em;margin-right:-10px}}
 
 /* ---------- iPhone の書く欄。質問への答えのボタン・書いている間の質問・付けた画像 ---------- */
 #kotae1{display:flex;gap:8px;overflow-x:auto;padding:6px 12px 0;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -1041,7 +1029,7 @@ dialog:is(#zoom,#oki)>#shita>#shirase.uku{width:max-content;margin:0;right:max(2
 .ip .mono:has(.kwn)>.ue>header p{flex-wrap:nowrap;gap:10px;margin:0 -16px;padding:0 16px;min-height:32px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
 .ip .mono:has(.kwn)>.ue>header p>*{flex:none}
 .ip .mono:has(.kwn)>.ue>header p a{max-width:9.5em}
-.ip .mono:has(.kwn)>.ue>header p time{order:1}
+.ip .mono:has(.kwn)>.ue>header p time{order:2}
 /* 1 段の帯は横に送れるようにしてあるので、はみ出した分は押せない。上下に 4px ずつ足して、リンクを 40px の高さで押せるようにする */
 .ip .mono:has(>.naka>:is(.fv,.pg,.kwn))>.ue>header p,.ip .mono:has(.kwn)>.ue>header p{min-height:40px;margin-block:-4px}
 .ip .mono:has(>.naka>:is(.fv,.pg))>.ue>header p :is(a,.lk),.ip .mono:has(.kwn)>.ue>header p :is(a,.lk){padding:11px 0;margin:-11px 0}
@@ -1075,10 +1063,10 @@ body:not(.ip) .kb2{flex:none;margin:0}
 body:not(.ip,.t-hidari) #ima>header{padding-block:3px}
 body:not(.ip) #ima>header .iro{min-height:18px;line-height:18px;margin:0;white-space:nowrap}
 /* 一覧の無い画面では、場所だけ残して隠す (タブの位置を動かさない) */
-body:is([data-v=log],[data-v=kaiwa],[data-v=sagasu],[data-v=seki],.narabe,.mz-hiro,.nashi1) #ichib{visibility:hidden}
+body:is(:not([data-v=goal]),.narabe,.mz-hiro,.nashi1) #ichib{visibility:hidden}
 /* 一覧を閉じた */
 body.t-ichiran:not(.ip){--kiw:0px!important}
-body.t-ichiran:not(.ip) .ki{display:none}
+body.t-ichiran:not(.ip) .gk>.ki{display:none}
 body.t-ichiran:not(.ip,.narabe) .gk{grid-template-columns:minmax(0,1fr)}
 /* 右の欄を閉じた。答えのボタンがあるときは、開くボタンに橙の点を出す */
 #bar #migib{margin:0 -10px 0 -14px;position:relative}
@@ -1102,11 +1090,7 @@ body.u-hiku iframe{pointer-events:none}
  .t-hidari #ima>header h2 b{font-size:18px}
  .t-hidari #ima>header .iro{font-size:12px;margin:0;white-space:nowrap}
  .t-hidari #ima>header #okib{font-size:12px;padding:5px 2px;width:66px;white-space:normal;line-height:1.35;text-align:center;justify-content:center;min-height:0}
- .t-hidari #ima :is(#imaic,.sp,#tokei,#mede,.hanrei2,[data-act=tomeugo]){display:none}
- .t-hidari #ima #ato{padding-inline:4px;justify-items:center}
- .t-hidari #ima #seki .se>a,.t-hidari #ima #seki .kari>div{display:grid;grid-template-columns:min(56px,calc((var(--sh,48px) - 9px)*1.6));justify-content:center;align-items:center;height:min(48px,calc(var(--sh,48px) - 1px));min-height:0;padding:0}
- .t-hidari #ima [data-mitsu="9"] .se>a{height:48px!important;grid-template-columns:56px!important}
- .t-hidari #ima .tx{position:absolute;width:1px;height:1px!important;overflow:hidden;clip-path:inset(50%)}
+ .t-hidari #ima :is(#imaic,.sp,#tokei,[data-act=tomeugo]){display:none}
  .t-hidari #ima .shizu::after{content:"!";position:absolute;right:6px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--mi);color:var(--kon);font-size:12px;line-height:16px;font-weight:700;text-align:center;pointer-events:none}
  .t-hidari #ima .kz{display:none}
  .t-hidari #ima #seki .nashi{font-size:12px;padding:10px 6px}
@@ -1114,8 +1098,7 @@ body.u-hiku iframe{pointer-events:none}
 
 /* 最初の幅。画面の幅に合わせて少しずつ変わる。中央は 1440px で 650px、1728px で 800px 前後 */
 @media (min-width:1001px) and (max-width:1800px){
- body:not(.ip,.narabe,.t-hidari){grid-template-columns:clamp(240px,18.4vw,320px) minmax(0,1fr)}
- body[data-v=ban]:not(.ip){--kiw:clamp(196px,16vw,272px);--kmw:clamp(256px,19.6vw,340px)}
+ body:not(.ip,.narabe,.t-hidari){grid-template-columns:clamp(268px,18.4vw,320px) minmax(0,1fr)}
  body:is([data-v=seki],[data-v=kaiwa]):not(.ip){--kmw:clamp(264px,20.5vw,350px)}
  body[data-v=goal]:not(.ip,.task,.mz-hiro){--kiw:clamp(236px,17.8vw,300px)!important}
  body.mz-on[data-v=goal]:not(.ip,.mz-hiro){--kmw:clamp(256px,19vw,320px)}
@@ -1127,10 +1110,10 @@ body.u-hiku iframe{pointer-events:none}
 /* 自分で決めた幅。画面が狭いときは、割合で頭打ちにする */
 @media (min-width:1001px){
  body.u-hidari:not(.ip,.narabe,.t-hidari){grid-template-columns:min(var(--u-hidari),30vw) minmax(0,1fr)}
- body.u-ichiran:not(.ip,.narabe,.nashi1,.t-ichiran):is([data-v=ban],[data-v=goal].task){--kiw:min(var(--u-ichiran),28vw)!important}
- body.u-ichiran-goal:not(.ip,.nashi1,.mz-hiro,.t-ichiran)[data-v=goal]{--kiw:min(var(--u-ichiran-goal),28vw)!important}
+ body.u-ichiran:not(.ip){--yw:min(var(--u-ichiran),24vw)}
+ body.u-ichiran-goal:not(.ip,.nashi1,.mz-hiro,.t-ichiran,[data-hd~=ryou])[data-v=goal]{--kiw:min(var(--u-ichiran-goal),28vw)!important}
  body.u-migi:not(.ip,.nashi1,.t-migi):is([data-v=ban],[data-v=seki],[data-v=kaiwa]){--kmw:min(var(--u-migi),40vw)!important}
- body.u-migi-goal:not(.ip,.nashi1,.t-migi)[data-v=goal]{--kmw:min(var(--u-migi-goal),40vw)!important}
+ body.u-migi-goal:not(.ip,.nashi1,.t-migi,[data-hd~=ryou])[data-v=goal]{--kmw:min(var(--u-migi-goal),40vw)!important}
 }
 
 @media (max-width:1800px){
@@ -1166,35 +1149,8 @@ body.u-hiku iframe{pointer-events:none}
  body:not(.ip) .ghb .bt{min-height:32px;padding-inline:11px}
 }
 @media (max-width:1800px){
- /* 左の欄。絵を小さくして題に幅を回す。長い題は 2 行まで出し、その行はゴールの名前の代わりに時間を出す */
  body:not(.ip) #okib{font-size:12px}
  body:not(.ip,.t-hidari) #imaic{display:none}
- body:not(.ip,.t-hidari) #ima #seki:not([data-mitsu="9"]) .se>a{grid-template-columns:min(60px,calc((var(--sh,68px) - 9px)*1.6)) minmax(0,1fr);gap:10px;padding:0 16px 0 14px}
- body:not(.ip) #ima #seki:not([data-mitsu="9"]) .na b{font-size:13px;line-height:16px}
- body:not(.ip) #ima #seki:not([data-mitsu="9"]) .say{font-size:12px;line-height:16px;min-height:16px}
- body:not(.ip) #ima #seki:not([data-mitsu="9"]) .nm .ai{width:14px;height:14px;margin-top:2px}
- /* 行は「題 (2 行まで)・していることと時間・ゴールの名前・下端に作業の帯」。低い行では、ゴールの名前、帯の順に外す */
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .na{display:block;height:auto}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .na>*:not(b){display:none}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .na b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .tx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-content:center;height:auto;position:static;padding:0 8px 0 0}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .nm{grid-column:1/-1}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .say{grid-row:2;grid-column:1;margin:0;padding:0}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .un{display:contents;visibility:visible}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .un>:is(i,b){display:none}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .un>time{display:block;grid-row:2;grid-column:2;min-width:0;line-height:16px}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2:is(.shizu,:has(.kiku,.say small)) .un>time{display:none}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2:is(.shizu,:has(.kiku,.say small)) .say{grid-column:1/-1}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"]) .se.hiku2 .un>.ob{display:block;position:absolute;left:84px;right:16px;bottom:1px;height:8px;margin:0}
- body:not(.ip) #ima #seki.ni:not([data-mitsu="9"],.taka) .se.hiku2.naga .un>.ob{display:none}
- body:not(.ip) #ima #seki.taka:not([data-mitsu="9"]) .se.hiku2:not(.naga) .un>i,body:not(.ip) #ima #seki.takai:not([data-mitsu="9"]) .se.hiku2 .un>i{display:block;grid-row:3;grid-column:1/-1;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- body:not(.ip) #ima #seki.taka:not([data-mitsu="9"]) .se.hiku2 .tx{padding-bottom:8px}
- body:not(.ip) #seki.ni:not([data-mitsu="9"])::after{display:none}
- /* 要確認の一覧。絵を小さくして、モデルと時刻が右の線に付かないようにする */
- body[data-v=ban]:not(.ip) .ki .ke>a{grid-template-columns:48px minmax(0,1fr);gap:10px;padding:6px 10px 6px 14px}
- body[data-v=ban]:not(.ip) .ki .ke .cb{width:48px}
- body[data-v=ban]:not(.ip) .ki .ke>a>.ma{margin-right:0}
- body[data-v=ban]:not(.ip) .ki h2:not(:has(a)){padding:12px 14px 4px}
  body:not(.ip) .mz-ha{margin-inline:10px}
  body:not(.ip) .mz-ha button{padding-inline:2px;font-size:12px}
  body:not(.ip) .ki .git .bt{min-height:32px}
@@ -1213,6 +1169,102 @@ body:not(.ip) #kaku{container:kaku/inline-size}
  body:not(.ip) #kaku select{font-size:12.5px;padding:0 2px}
 }
 
+/* ---------- 左の欄「稼働中」の並び。ゴールの見出しと、1 行の中身。PC と iPhone の両方 ----------
+   #seki と #yr の data-dan (ugoki.js の takasa) で、出す文の段が決まる: 3 = 全部 / 2 = 途中の言葉は空いた行にだけ / 1 = 題も 1 行 */
+:is(#ima,#you,.ichi){--nb-e:52px;--nb-g:12px;--nb-p:16px;--nb-r:17px}
+:is(#nbr,#ybr){flex:none;padding:6px var(--nb-p) 0;color:var(--usu);font-size:var(--j1,12px);line-height:16px}
+:is(#seki,#yr){flex:none;overflow-anchor:none}
+/* 見出し */
+:is(#seki,#yr) .nb-m h3{font-size:var(--j3,13px);font-weight:700;line-height:18px}
+:is(#seki,#yr) .nb-m h3>*{display:flex;align-items:center;gap:6px;padding:12px var(--nb-p) 5px;color:var(--usu2)}
+:is(#seki,#yr) .nb-m:first-child h3>*{padding-top:7px}
+:is(#seki,#yr) .nb-m h3>*:hover{color:#fff}
+:is(#seki,#yr) .nb-m h3>*:hover .nb-n{text-decoration:underline;text-underline-offset:3px}
+:is(#seki,#yr) .nb-m h3>*:focus-visible{outline-offset:-3px}
+:is(#seki,#yr) .nb-m .ic{flex:none;width:14px;height:14px;color:var(--usu)}
+:is(#seki,#yr) .nb-m .nb-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(#seki,#yr) .nb-m b{flex:none;margin-left:4px;margin-right:6px;font-variant-numeric:tabular-nums}
+:is(#seki,#yr) .nb-m time{margin-left:auto;flex:none;white-space:nowrap;color:var(--usu);font-size:var(--j1,12px);font-weight:400;font-variant-numeric:tabular-nums}
+:is(#seki,#yr) .nb-m time:empty{display:none}
+/* 行。1 段目に題を欄の幅いっぱい、その下の左に小さい絵と時間、右に文 */
+:is(#seki,#yr) .se>:is(a,div){display:grid;grid-template-columns:var(--nb-e) minmax(0,1fr);gap:2px var(--nb-g);padding:4px var(--nb-p);align-items:start}
+:is(#seki,#yr) .se.mite>a{background:var(--kon2)}
+:is(#seki,#yr) .nb-d{grid-column:1/-1;display:flex;align-items:flex-start;gap:6px;min-width:0;line-height:18px;word-break:normal}
+:is(#seki,#yr) .nb-d .ai{flex:none;width:15px;height:15px;margin-top:2px}
+:is(#seki,#yr) .nb-d b{flex:1;min-width:0;max-height:36px;font-size:var(--j5,14px);font-weight:700;color:var(--shiro);overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+/* 題の末尾を起点に、同じ行の余白だけを使う。折り返しと省略位置は題だけで決まる。 */
+#seki .nb-d b:has(.nb-an){position:relative;align-self:stretch}
+#seki .nb-an{position:absolute;max-height:100%;margin-left:6px;overflow:hidden;text-overflow:ellipsis;color:var(--usu);font-size:var(--j1,12px);font-weight:400;white-space:nowrap}
+:is(#seki,#yr) .nb-d .soto{margin-left:7px;vertical-align:1px;color:var(--usu2)}
+/* いつ始めたセッションか。.nb-hnashi は、これが無いときの題の行数を測る間だけ付く (ugoki.js の nbDaiGyou) */
+#seki.nb-hnashi .nb-h{display:none}
+#seki .nb-h{flex:none;color:var(--usu);font-size:var(--j1,12px);font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#seki,#yr) .nb-l{display:grid;gap:1px;padding-top:2px;justify-items:center}
+:is(#seki,#yr) .nb-l .sc{width:var(--nb-e)}
+:is(#seki,#yr) .nb-l time{color:var(--usu);font-size:var(--j1,12px);line-height:16px;min-height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+:is(#seki,#yr) .nb-w{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-auto-flow:row dense;column-gap:8px;grid-auto-rows:max-content;align-content:start;min-width:0;height:calc(var(--nb-r)*3);overflow:hidden;font-size:var(--j3,13px);line-height:var(--nb-r);word-break:normal;text-wrap:wrap}
+:is(#seki,#yr) .nb-w>*{grid-column:1/-1;min-width:0;overflow:hidden}
+:is(#seki,#yr) .nb-j{display:flex;align-items:baseline;gap:6px}
+:is(#seki,#yr) .nb-mo{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto;font-size:var(--j1,12px);color:var(--usu)}
+:is(#seki,#yr) .nb-k+.nb-mo{max-width:55%}
+:is(#seki,#yr) .nb-k{min-width:0;overflow:hidden;color:var(--usu2);text-overflow:ellipsis;white-space:nowrap}
+#seki .nb-s,#seki .nb-i{color:var(--usu);overflow-wrap:anywhere}
+:is(#seki,#yr) .nb-k{font-weight:600}
+#seki .nb-i:not(:empty){padding-inline:5px;background:rgb(255 255 255 / 7%);border-radius:4px;color:var(--usu2)}
+#seki .nb-i:not(:empty)::before{content:"";display:inline-block;vertical-align:-.12em;width:1em;height:1em;margin-right:.32em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linejoin='round'%3E%3Cpath d='M4 2.5h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H8L4 14v-2.5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2Z'/%3E%3C/svg%3E") center/contain no-repeat}
+#seki .nb-s[data-nbs],#seki .nb-i{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+:is(#seki,#yr) .nb-s .ic{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-2px;color:var(--usu2)}
+:is(#seki,#yr) .nb-s .c-chuui{color:var(--mi)}
+:is(#seki,#yr) .nb-s .ia{margin-right:5px;font-size:var(--j1,12px);color:var(--usu2);font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#seki,#yr) :is(.shizu,.tome) .nb-s .ia{color:var(--mi);font-weight:700}
+:is(#seki,#yr)[data-dan="3"] .nb-w{height:calc(var(--nb-r)*4)}
+#seki .nb-i[data-gyou="1"]{-webkit-line-clamp:1}
+#seki .nb-i[data-gyou="0"]{display:none}
+:is(#seki,#yr)[data-dan="1"] .nb-d b,#seki .nb-d b.nb-ichi{display:block;white-space:nowrap;text-overflow:ellipsis}
+/* 入れ子 (エージェント)。行の文の左の端にそろえる */
+#seki .x-ne{padding:0 calc(var(--nb-p) - 6px) 6px calc(var(--nb-p) + var(--nb-e) + var(--nb-g) - 6px)}
+/* 欄が狭いとき (1440px の画面の 265px・自分で狭くした幅)。画面の幅ではなく、欄の幅で決める */
+body:not(.ip) :is(#ima,#you){container:ima/inline-size;overflow-anchor:none}
+@container ima (width < 341px){
+ #seki :is(.nb-mo,.nb-h),#seki .nb-j:not(:has(.nb-k)){display:none}
+ :is(#seki,#yr),:is(#nbr,#ybr){--nb-e:50px;--nb-g:9px;--nb-p:12px;--nb-r:16px}
+ body:not(.ip) :is(#seki,#yr) .nb-d b{font-size:13px}
+ body:not(.ip) :is(#seki,#yr) .nb-d .ai{width:14px;height:14px}
+ body:not(.ip) :is(#seki,#yr) .nb-w{font-size:12px}
+}
+@container ima (max-width:239px){
+ :is(#seki,#yr),:is(#nbr,#ybr){--nb-e:46px;--nb-g:6px;--nb-p:8px}
+ :is(#seki,#yr) .nb-s .ia{white-space:normal}
+ #seki .x-ne{padding-left:24px}
+ :is(#seki,#yr) .nb-l time{letter-spacing:-.03em}
+}
+/* 欄を閉じた形。見出しは名前の頭だけ、行は絵・会社・時間 */
+@media (min-width:1001px){
+ .t-hidari #ima #nbr{display:none}
+ .t-hidari #ima #seki .nb-m a{padding:10px 4px 3px;justify-content:center}
+ .t-hidari #ima #seki .nb-m h3{font-size:12px;line-height:16px}
+ .t-hidari #ima #seki .nb-m :is(b,.ic,time){display:none}
+ .t-hidari #ima #seki .se>:is(a,div){grid-template-columns:max-content max-content;justify-content:center;align-items:center;gap:1px 2px;padding:6px 0 4px}
+ .t-hidari #ima #seki :is(.nb-d,.nb-l){display:contents}
+ .t-hidari #ima #seki .nb-l .sc{grid-area:1/1/2/3;justify-self:center;width:52px}
+ .t-hidari #ima #seki .nb-d .ai{grid-area:2/1;align-self:center;width:13px;height:13px;margin:0}
+ .t-hidari #ima #seki .kari .nb-d .ai{grid-column:1/-1;justify-self:center}
+ .t-hidari #ima #seki .nb-l time{grid-area:2/2;font-size:12px;line-height:16px;letter-spacing:-.04em}
+ .t-hidari #ima #seki :is(.nb-d b,.nb-w){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .t-hidari #ima #seki :is(.nb-an,.nb-h){display:none}
+}
+/* iPhone */
+.ip :is(#ima,.ichi){--nb-e:76px;--nb-g:12px;--nb-r:calc(var(--j3)*1.55)}
+.ip :is(#seki,#yr) .nb-m h3{font-size:var(--j4);line-height:22px}
+.ip :is(#seki,#yr) .nb-m h3>*{padding:16px var(--nb-p) 8px;min-height:44px}
+.ip :is(#seki,#yr) .se>:is(a,div){padding:10px var(--nb-p) 11px;gap:6px var(--nb-g)}
+/* 11 本からは、題を 1 行にし (data-dan=1)、見出しと行の余白も詰める */
+.ip :is(#seki,#yr)[data-dan="1"] .nb-m h3>*{padding-top:14px}
+.ip :is(#seki,#yr)[data-dan="1"] .se>:is(a,div){padding-block:9px 10px;row-gap:4px}
+.ip :is(#seki,#yr) .nb-d{line-height:1.4;font-size:var(--j5)}
+.ip :is(#seki,#yr) .nb-d b{font-size:var(--j5);max-height:2.8em}
+.ip :is(#seki,#yr) .nb-d .ai{width:17px;height:17px;margin-top:.2em}
+.ip #seki .nb-h{line-height:calc(var(--j5)*1.4)}
 /* ---------- PC: 要確認から外す・止める (#hazu)。書く欄の右上に置き、右の欄を閉じていても押せる。文は、ボタンの下にもぐらせない (--hzw = ボタンの幅) ---------- */
 body:not(.ip) #kaku{position:relative}
 body:not(.ip) #hazu{position:absolute;top:8px;right:10px;display:flex}
@@ -1238,6 +1290,9 @@ body:not(.ip) #hazu .tomeb{border-color:var(--aka);color:var(--aka)}
 @keyframes hirogaru{from{opacity:0;transform:translateY(8px)}}
 :root:not(.tomeu) :is(#zoom,#oki)[open],:root:not(.tomeu) #dougu:not([hidden]){animation:hirogaru .18s ease-out}
 :root:not(.tomeu) #zoom[open]::backdrop,:root:not(.tomeu) #oki[open]::backdrop{animation:usuku .18s ease-out}
+
+/* 成果物を読み込んでいる間の仮の絵の「文書」など。絵ごと薄くしている (.fv0 .cb) ので、黒にしてコントラスト 4.5 を超えさせる */
+.fv0 .z-fa b{color:#000}
 
 /* ---------- PC の右の欄の、質問と答え ----------
    質問と答えを 1 枚の面 (.toidai) に載せる。区切りは線でなく、面の明るさの差と影で付ける。
@@ -1290,16 +1345,187 @@ body:not(.ip) #hazu .tomeb{border-color:var(--aka);color:var(--aka)}
 .toidai .ii .bt:hover{background:var(--t-ko2)}
 .toidai .op.fill+.miru,.toidai .opts~.miru{margin-top:12px}
 @media (max-width:1800px){body:not(.ip) .kimeru .toidai h2{font-size:16px}body:not(.ip) .kimeru .toidai h2.nagai{font-size:15px}.toidai:has(.op,.ii){margin-inline:-6px;padding:17px 15px 15px;border-radius:16px}}
-/* 黒い面。左の稼働中と同じ質感で、主役の答えだけを白くする */
-.toidai:has(.op,.ii){--t-men:#0f1c29;--t-ji:#f3f7fb;--t-sub:#a3b4c5;--t-ko:#1d2d3e;--t-ko2:#283b4f;--t-shu:#fff;--t-shu2:#e6eef7;--t-shuji:#0c1621;--t-shusub:#4c5c6c;--t-fuda:#dfe8f2;--t-wa:#fff;--t-sen:#6f859b;--t-era:transparent;--t-waku:#3a5067;
- --t-ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230c1621' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.500 8.500l3 2.900L12.500 5'/%3E%3C/svg%3E");
- box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 1px 0 rgba(255,255,255,.1),0 1px 3px rgba(10,18,28,.25),0 16px 32px -12px rgba(10,18,28,.45)}
-.toidai .op{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-.toidai .op.fill{box-shadow:0 1px 2px rgba(0,0,0,.35)}
-.toidai .op.era{background:#243648;box-shadow:inset 0 0 0 1.5px #fff}
-.toidai .op.era:hover:not(:disabled){background:#2b4055}
-.toidai .op.era i{background:#3d556d}
-.toidai .op:disabled{background:var(--t-ko);color:var(--t-sub)}
-/* 黒地の白い字は太って見えるので、質問の太さを 1 段下げる */
-.toidai h2,.toidai h2.nagai{font-weight:500}
+/* 薄い青の面 (12/29)。影なし。濃いのは主役の答えだけ。ほかの答えは、面より少しだけ明るい地にする */
+.kimeru .toidai:has(.op,.ii){--t-men:#e9f1fa;--t-ji:#15202c;--t-sub:#4d5d6e;--t-ko:transparent;--t-usu:rgba(255,255,255,.62);--t-ko2:#d6e4f3;--t-shu:#17324f;--t-shu2:#214568;--t-shuji:#fff;--t-shusub:#c9d6e4;--t-fuda:rgba(255,255,255,.16);--t-wa:#17324f;--t-sen:#7b8fa3;--t-era:#fff;--t-waku:#b4c5d6;
+ --t-ck:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.500 8.500l3 2.900L12.500 5'/%3E%3C/svg%3E");
+ margin:-4px -8px 22px;padding:14px;border-radius:12px;box-shadow:none}
+.kimeru .toidai :is(h2,h2.nagai){padding:0;font-size:14.5px!important;line-height:1.6;letter-spacing:.01em;font-weight:600}
+.kimeru .toidai h2.nagai{font-size:13.5px!important;font-weight:500}
+.kimeru .toidai .toi>small{padding:0;font-size:12px}
+.kimeru .toidai .toi+.toi{margin-top:20px}
+.kimeru .toidai .opts{gap:2px;margin-top:10px!important}
+.kimeru .toidai .op{min-height:32px;padding:6px 10px!important;border-radius:8px!important;box-shadow:none}
+.kimeru .toidai .op b{font-size:13px!important;line-height:1.5;letter-spacing:.01em;font-weight:500}
+.kimeru .toidai .op small{margin-top:1px;font-size:12px;line-height:1.5;letter-spacing:0}
+.kimeru .toidai .op.fill{margin-bottom:3px;box-shadow:none}
+.kimeru .toidai .op.fill b{font-weight:600}
+.kimeru .toidai .op i{margin-left:6px;padding:0 5px;border-radius:4px;font-size:11px;line-height:17px;font-weight:500}
+.kimeru .toidai .op.op-s{min-height:30px;padding:4px!important;color:var(--t-sub)}
+.kimeru .toidai .op.op-s b{font-size:12.5px!important;white-space:nowrap}
+.kimeru .toidai .op.op-s:hover{color:var(--t-ji)}
+.kimeru .toidai .op[aria-pressed]{padding-left:34px!important}
+.kimeru .toidai .op[aria-pressed]::before{left:9px;top:8px;width:16px;height:16px}
+.kimeru .toidai .op.era{background:#fff;box-shadow:none}
+.kimeru .toidai .op.era i{background:#e3ebf4}
+.kimeru .toidai .op.era:hover:not(:disabled){background:#fff}
+.kimeru .toidai .op.era::before{border-width:5px}
+.kimeru .toidai .op.fuku.era::before{border:0}
+.kimeru .toidai .op:disabled{background:#d6e2ee;color:var(--t-sub)}
+.kimeru .toidai .hoka{height:32px;padding:0 10px;border-radius:8px;font-size:13px;margin-top:3px}
+.kimeru .toidai .toi~.opts .op{min-height:34px}
+.kimeru .toidai .miru{padding:0;font-size:12px;margin-top:8px}
+.kimeru .toidai .ii{gap:4px 6px;margin-top:8px;padding-top:9px;border-top:1px solid #d0deec}
+.kimeru .toidai .ii small{padding:0;font-size:12px}
+.kimeru .toidai .ii .bt{min-height:26px;padding:3px 10px;border-radius:7px;font-size:12.5px;background:#fff}
+/* 押すと答えになる物は、地を少し明るくしてボタンだと分かるようにする。選んでから送る物は、選んだ物だけ明るくする */
+.kimeru .toidai .op:not(.fill,[aria-pressed],:disabled){background:var(--t-usu)}
+.kimeru .toidai .op:not(.fill,[aria-pressed],:disabled):hover{background:#fff}
+.kimeru .toidai .opts{gap:5px}
+.kimeru .toidai .op.fill{margin-bottom:0}
+.kimeru .toidai .op:not(.op-s)+.op-s:last-child{padding:4px 10px!important}
+.kimeru .toidai :is(.shs,.shr){padding:0}
 .toidai .shr{color:var(--t-ji)}
+/* 質問の下に並ぶ、続きの用件の期日。.st time の --sub は白い面の色なので、黒い面では薄すぎて読めない */
+.toidai:has(.op,.ii) .st time{color:var(--t-sub)}
+
+/* ---------- 左の欄「稼働中」の、並び順と高さの切り替え (ugoki.js の nbSentaku と nbTakasa) ----------
+   #seki と #yr の data-dan="0" = 画面に収めるために縮めた行。data-gyo = 題の下の文の行数 (4〜1)。.nb-dake = 題だけの行。--nb-ya = 余った高さの、1 行の取り分。
+   縮めた行の決まりは、欄を閉じた形 (.t-hidari #ima #seki …) より弱く書く */
+:is(#nbr,#ybr){display:flex;gap:2px;padding:4px calc(var(--nb-p) - 6px) 0}
+:is(#nbr,#ybr) select{flex:0 1 auto;min-width:0;height:24px;padding:0 6px;border:0;border-radius:7px;background:none;color:var(--usu2);color-scheme:dark;font-size:12px;line-height:18px;white-space:nowrap;cursor:pointer;field-sizing:content}
+:is(#nbr,#ybr) select:hover{background:var(--kon2);color:var(--shiro)}
+:is(#nbr,#ybr) select:focus-visible{outline-offset:-2px}
+.ip :is(#nbr,#ybr){padding-top:0}
+.ip :is(#nbr,#ybr) select{height:44px;font-size:var(--j2)}
+/* 一覧の見た目は、書く欄のモデル (#km) と同じ */
+@supports (appearance:base-select){
+ :is(#nbr,#ybr) select,:is(#nbr,#ybr) select::picker(select){appearance:base-select}
+ :is(#nbr,#ybr) select{display:inline-flex;align-items:center;gap:5px;min-height:0;min-inline-size:0}
+ :is(#nbr,#ybr) select::picker-icon{content:"";flex:none;width:6px;height:6px;margin:-3px 2px 0 1px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+ :is(#nbr,#ybr) select::picker(select){min-width:160px;margin:6px 0;padding:6px;border:1px solid var(--sen2);border-radius:12px;background:#fff;color:var(--sumi);color-scheme:light;box-shadow:0 10px 30px rgba(21,32,44,.18)}
+ :is(#nbr,#ybr) option{display:flex;align-items:center;gap:9px;min-height:32px;padding:0 10px;border-radius:7px;font-size:var(--j2,13.5px);font-weight:400;color:var(--sumi);white-space:nowrap;cursor:pointer}
+ :is(#nbr,#ybr) option::checkmark{order:9;margin-left:auto;content:"✓";color:var(--aos);font-weight:700}
+ :is(#nbr,#ybr) option:is(:hover,:focus-visible){background:var(--haku2);outline:none}
+ :is(#nbr,#ybr) option:checked{background:#e3eefb;font-weight:700}
+ :is(#nbr,#ybr) option:checked:is(:hover,:focus-visible){background:#d3e4f8}
+ .ip :is(#nbr,#ybr) option{min-height:44px;font-size:var(--j4,15px)}
+}
+/* 話しかけた順: ゴールの名前を、何の件かの上に出す。その行だけ、文の枠を 1 行高くする。:where は、縮めた行の決まりより強くしないため */
+:is(#seki,#yr) .nb-g{min-width:0;overflow:hidden;color:var(--usu);text-overflow:ellipsis;white-space:nowrap}
+:is(#seki,#yr) .nb-g .ic{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-1px}
+:is(#seki,#yr) .nb-j:has(.nb-g){display:flex}
+:is(#seki,#yr).hira .nb-w:where(:has(>.nb-g)){height:calc(var(--nb-r)*4)}
+:is(#seki,#yr).hira[data-dan="3"] .nb-w:where(:has(>.nb-g)){height:calc(var(--nb-r)*5)}
+/* 余った高さ */
+:is(#seki,#yr) .se>:is(a,div){padding-block:calc(4px + var(--nb-ya,0px)/2)}
+/* 「していること」の右に出す、エージェントの数と時間 (会社ごと) */
+#seki .nb-t{display:flex;grid-column:2;gap:4px;white-space:nowrap}
+#seki[data-ne="3"] .nb-t:not(:empty)+.nb-s{grid-column:1}
+#seki:not([data-ne="3"]) .nb-t,#seki .nb-t:empty{display:none}
+#seki .nb-t>:not(.vh){display:flex;align-items:center;gap:3px;padding:0 5px 0 4px;border-radius:5px;background:var(--kon3);color:var(--usu2);font-size:12px;line-height:15px;font-variant-numeric:tabular-nums}
+#seki .nb-t .ai{width:11px;height:11px}
+#seki .nb-t i{font-style:normal}
+/* 縮めた行。左に絵と時間、右に題と文 */
+:is(#seki,#yr)[data-dan="0"]{--nb-e:46px;--nb-g:9px;--nb-r:15px}
+:is(#seki,#yr)[data-gyo="4"]{--nb-n:4;--nb-e:clamp(40px,18cqi,60px)}
+:is(#seki,#yr)[data-gyo="3"]{--nb-n:3;--nb-e:clamp(40px,18cqi,60px)}
+:is(#seki,#yr)[data-gyo="2"]{--nb-n:2}
+:is(#seki,#yr)[data-gyo="1"]{--nb-n:1}
+:is(#seki,#yr)[data-dan="0"] .nb-m h3{font-size:12px;line-height:16px}
+:is(#seki,#yr)[data-dan="0"] .nb-m h3>*{padding-block:calc(3px + min(var(--nb-ya,0px),8px)) 1px}
+:is(#seki,#yr)[data-dan="0"] .nb-m .ic{width:12px;height:12px}
+:is(#seki,#yr)[data-dan="0"] .se>:is(a,div){gap:0 var(--nb-g);padding-block:calc(1px + var(--nb-ya,0px)/2) calc(var(--nb-ya,0px)/2)}
+:is(#seki,#yr)[data-dan="0"] .nb-l{grid-area:1/1/3/2;align-self:center;gap:0;padding:0}
+:is(#seki,#yr)[data-dan="0"] .nb-l .sc{border-radius:4px}
+:is(#seki,#yr)[data-dan="0"] .nb-l time{line-height:15px;min-height:15px}
+:is(#seki,#yr)[data-dan="0"] .nb-d{grid-area:1/2;align-items:center;gap:5px;line-height:16px}
+:is(#seki,#yr)[data-dan="0"] .nb-d>.ai{width:14px;height:14px;margin:0}
+:is(#seki,#yr)[data-dan="0"] .nb-d b{display:block;max-height:none;font-size:13px;white-space:nowrap;text-overflow:ellipsis}
+:is(#seki,#yr)[data-dan="0"] .nb-w{grid-area:2/2;height:calc(var(--nb-r)*var(--nb-n));font-size:12px}
+#seki[data-gyo="1"] .nb-i{display:none}
+:is(#seki,#yr)[data-dan="0"] .nb-s{-webkit-line-clamp:1}
+:is(#seki,#yr)[data-dan="0"] .nb-s[data-gyou="2"]{-webkit-line-clamp:2}
+:is(#seki,#yr)[data-dan="0"] .nb-s[data-gyou="3"]{-webkit-line-clamp:3}
+:is(#seki,#yr):is([data-gyo="2"],[data-gyo="1"]) .nb-w>.nb-g{display:none}
+#seki[data-dan="0"] .x-ne{padding-bottom:2px}
+#seki[data-dan="0"] .x-ne :is(button,.x-ne-o){height:20px;font-size:12px}
+#seki[data-dan="0"] .x-ne ul::before{top:-5px;bottom:10px}
+#seki[data-dan="0"] .x-ne li::before{top:10px}
+/* 文が 1 行: 絵を左、時間を「していること」の右に置く。余った高さは絵にも使う */
+:is(#seki,#yr)[data-gyo="1"]{--nb-e:min(60px,20cqi,calc((28px + var(--nb-ya,0px))*1.6))}
+:is(#seki,#yr)[data-gyo="1"] .se>:is(a,div){grid-template-columns:var(--nb-e) minmax(0,1fr) auto}
+:is(#seki,#yr)[data-gyo="1"] .nb-l{display:contents}
+:is(#seki,#yr)[data-gyo="1"] .nb-l .sc{grid-area:1/1/3/2;align-self:center;margin-block:calc((28px - var(--nb-e)/1.6)/2)}
+:is(#seki,#yr)[data-gyo="1"] .nb-l time{grid-area:2/3}
+@container ima (width >= 341px){#seki[data-gyo="1"] .se:has(.nb-t:not(:empty)) .nb-l time{min-width:50px;text-align:right}}      /* 左隣のエージェントを縦にそろえる。50px は「10時間前」の幅 */
+:is(#seki,#yr)[data-gyo="1"] .nb-s .ia{white-space:normal}      /* 幅に入らなくても、「1時間17分前か…」まで出す */
+:is(#seki,#yr)[data-gyo="1"] .nb-d{grid-area:1/2/2/4}
+:is(#seki,#yr)[data-gyo="1"] :is(.se:not(.kari) .nb-j,.kari .nb-s,.nb-mo){display:none}
+/* 欄が狭いとき: 「していること」に幅を残すため、エージェントを、モデルの出ない件の右か、「いつ始めたか」の出ない題の右に置く。
+   エージェントのまわりの余白は、題と件に回す。文が 1 行の行では題を優先し、数も省いて時間だけにする (数はマウスを乗せると出る) */
+@container ima (width < 341px){
+ #seki .nb-t>:not(.vh){gap:2px;padding:0;background:none}
+ #seki[data-gyo="1"] .nb-t i{display:none}
+ #seki[data-gyo="1"] .nb-t{margin-left:calc(5px - var(--nb-g))}
+ #seki[data-ne="3"]:not([data-gyo="1"]) .nb-w:has(>.nb-t:not(:empty)):has(.nb-k)>.nb-j{grid-column:1}
+ #seki[data-ne="3"]:not([data-gyo="1"]) .nb-w:has(.nb-k)>.nb-t:not(:empty)+.nb-s{grid-column:1/-1}
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake) .nb-w:has(>.nb-t:not(:empty)){display:contents}
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake):has(.nb-t:not(:empty))>a{grid-template-columns:var(--nb-e) minmax(0,1fr) auto min-content}      /* 4 列目はエージェントの幅。話しかけてからの時間がそれより長い分は 3 列目が受け、題はその上まで使う */
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake):has(.nb-t:not(:empty)) .nb-d{grid-column:2/4}
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake) .nb-t{grid-area:1/4;place-self:center end}
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake) .nb-t:not(:empty)+.nb-s{grid-area:2/2}
+ :is(#seki,#yr)[data-gyo="1"] .se:not(.nb-dake):has(.nb-t:not(:empty)) .nb-l time{grid-area:2/3/3/5;justify-self:end}
+}
+/* 題だけの行。題を優先し、エージェントは時間だけにする (数はマウスを乗せると出る) */
+:is(#seki,#yr)[data-gyo] .nb-dake>a{grid-template-columns:minmax(0,1fr) auto auto;padding-block:calc(2px + var(--nb-ya,0px)/2)}
+:is(#seki,#yr)[data-gyo] .nb-dake :is(.sc,.nb-h,.nb-w>:not(.nb-t)){display:none}
+:is(#seki,#yr)[data-gyo] .nb-dake .nb-w{display:contents}
+:is(#seki,#yr)[data-gyo] .nb-dake .nb-d{grid-area:1/1}
+:is(#seki,#yr)[data-gyo] .nb-dake .nb-t{grid-area:1/2;align-self:center}
+:is(#seki,#yr) .nb-dake .nb-t i{display:none}
+:is(#seki,#yr)[data-gyo] .nb-dake .nb-l time{grid-area:1/3;line-height:16px}
+/* 見出しと見分けるため、見出しの字の左の端から始める。欄が狭いときは、下げる幅も狭くする */
+:is(#seki,#yr):not(.hira)[data-gyo] .nb-dake>a{padding-left:calc(var(--nb-p) + 4.3cqi)}
+/* 欄を閉じた形で画面に収めるとき (data-toji)。1 = 見出しを線にする。2 = 時間も外し、会社のアイコンと絵を横に並べる */
+.t-hidari #ima #seki:is([data-toji="1"],[data-toji="2"]) .nb-m{height:4px;background:var(--kon3)}
+.t-hidari #ima #seki:is([data-toji="1"],[data-toji="2"]) .nb-m h3{display:none}
+.t-hidari #ima #seki[data-toji="2"] .se>:is(a,div){grid-template-columns:13px max-content;gap:0 3px;padding:calc(3px + max(0px,var(--nb-ya,0px) - 13px)/2) 0}
+.t-hidari #ima #seki[data-toji="2"] .nb-l .sc{grid-area:1/2;width:calc((20px + min(var(--nb-ya,0px),13px))*1.6)}
+.t-hidari #ima #seki[data-toji="2"] .nb-d .ai{grid-area:1/1}
+.t-hidari #ima #seki[data-toji="2"] .nb-l time{display:none}
+/* 縦のスクロールバーが出ても、下に横のスクロールバーを出さない */
+body:not(.ip) #ima{overflow-x:hidden}
+
+/* CTX と総額。モデル・effort と同じ並びの 1 つとして置く */
+.mono>.ue>header .ryou{display:contents}
+.ryou>span,.mono>.ue>header [data-kei]{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* PC: 1 行に入らないときは、折り返す前にゴール名を 8 字まで縮める (8em で並べてから、空いた分だけ元の長さまで伸ばす) */
+body:not(.ip) .mono>.ue>header p:has(>.ryou)>a:first-child{flex:1 1 8em;max-width:max-content;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* iPhone: 横に送らなくても見えるように、モデル・時刻・ターミナルより前に出す */
+.ip .mono>.ue>header p>:is(.dare,.ryou~*){order:1}
+.ip .mono>.ue>header p:has(>.ryou)>a:first-child{max-width:8em;overflow:hidden;text-overflow:ellipsis}
+.ip .mono:has(>.naka>:is(.fv,.pg))>.ue>header p:has(>.ryou)>a:first-child{max-width:7em}      /* 実物を開いたときは、ターミナルのリンクが先頭に来る */
+
+/* ---------- 要確認の一覧 (gamen.js の retsuHtml と yrTakasa)。行と見出しは上の .nb-* を稼働中と共用し、ここには要確認だけの物を書く ---------- */
+#ybr[hidden]{display:none}
+#yr:not([data-gyo="1"]) .nb-l time{max-width:calc(var(--nb-e) + 6px);white-space:normal;word-break:keep-all;text-align:center}
+#yr .nb-l time.iso{color:var(--mi);font-weight:700}
+#yr .nb-s{color:var(--usu2);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#yr[data-dan="3"] .nb-s{-webkit-line-clamp:3}
+#yr[data-gyo="4"] .nb-s{-webkit-line-clamp:3}
+#yr[data-gyo="3"] .nb-s{-webkit-line-clamp:2}
+#yr:is([data-gyo="2"],[data-gyo="1"]) .nb-s{-webkit-line-clamp:1}
+#yr .se[hidden]{display:none}
+/* 選んでいる行と、直前に見ていた行 */
+#yr [aria-current]{background:var(--kon2);box-shadow:none;border-radius:9px}
+/* 枠は、行の上と下に 1px ずつ出して引く。文が 1 行の行は余白が 1px しか無く、内側に引くと字に重なる。稼働中の行も同じ */
+#seki .se.mite>a{box-shadow:none}
+:is(#seki .se.mite,#yr .se:has([aria-current])){overflow:visible}
+:is(#seki .se.mite,#yr .se:has([aria-current]))::before{content:"";position:absolute;z-index:1;inset:-2px 0 -1px;border:2px solid #eef4fa;border-radius:9px;pointer-events:none}
+#yr .moto>a{outline:2px dashed var(--usu);outline-offset:-2px;border-radius:9px}
+#yr .moto>a:focus-visible{outline-style:solid}
+:is(#seki .se.mite,#yr .se:has([aria-current])),:is(#seki .se.mite,#yr .se:has([aria-current]))+.se{border-top-color:transparent}
+/* 種類の見出し。押すと、その種類を開閉する */
+#yr .nb-m button{width:100%;text-align:left;font:inherit;cursor:pointer}
+#yr .nb-m button .ic{transition:transform .15s}
+#yr .nb-m button[aria-expanded=true] .ic{transform:rotate(90deg)}

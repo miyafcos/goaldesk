@@ -67,26 +67,6 @@ class Claude(Seki):
             ji = self.hari
         self.ichido(w, ji, self.nama["mienai"] or self.hitome(w))
 
-    def toi_modosu(self, n: int, *kaki: str) -> None:
-        """選択肢が n 個の質問で、言葉で答える行に入ったままになっていれば、打った言葉 (kaki のどれか) を消して選択肢の行へ戻る。ほかの字が書いてあれば触らない"""
-        kore = re.compile(rf"^\s*❯\s*{n + 1}\.\s+")
-
-        def kaita() -> str | None:
-            g = [x.w for x in self.gamen()]
-            i = next((i for i in range(len(g) - 1, -1, -1) if kore.match(g[i])), None)
-            if i is None:
-                return None
-            z = next((j for j in range(i + 1, len(g)) if not g[j].strip()), len(g))
-            r = tsumeru(kore.sub("", g[i]) + "".join(g[i + 1:z]))
-            return "" if r == "Typesomethingelse" else r
-        r = kaita()
-        if r and (w := next((w for w in kaki if tsumeru(w).startswith(r)), "")):
-            self.uchi("\x7f" * len(w), yoi=lambda: (x := kaita()) and tsumeru(w).startswith(x))
-            matsu(lambda: kaita() == "", 12)
-        if kaita() == "":
-            self.uchi(key="up", yoi=lambda: kaita() == "")
-            matsu(lambda: kaita() is None, 12)
-
     def _ichi_g(self) -> list[str]:
         """開いているモデルの一覧の、題から下の行。入力欄が開いていれば、見えているのは会話に引用した一覧なので、空を返す"""
         g = self.gamen()
@@ -250,47 +230,128 @@ class Codex(Seki):
                     break
         return "\n".join(g[max(0, a - 6):a]), l
 
+    taisho: dict[str, Any]                        # いま答えている 1 問。記録に残っているかを、キーごとに確かめる
+
+    @staticmethod
+    def _toi_ashi(g: list[str]) -> int:
+        """質問の下のキー案内の行。狭いと 3 行に分かれる。会話に残った古い質問は拾わない。"""
+        for i in range(len(g) - 1, max(-1, len(g) - 4), -1):
+            if "enter submit" in g[i]:
+                a = " ".join(g[i:])
+                if (" skip" in a and a.endswith(("main prompt", "prev question", "next question", "queued messages"))) or a.endswith("enter submit"):
+                    return i
+        return -1
+
+    def _toi_gamen(self) -> list[str]:
+        return [y.w.strip() for y in self.gamen() if y.w.strip()]
+
+    def _eranda_toi(self, x: dict[str, Any]) -> tuple[int, str] | None:
+        """同じ質問なら、選んでいる行の番号 (0 から) と自由記入欄の字を返す。"""
+        g = self._toi_gamen()
+        z = self._toi_ashi(g)
+        if z < 0:
+            return None
+        # 一覧を出せない高さでは、選んだ行と「option 1/4」だけになる。
+        h = re.search(r"\boption (\d+)/(\d+)\b", " ".join(g[z:]))
+        opts = x["options"]
+        a = z
+        l: list[tuple[int, bool, str]] = []
+        for i in range(z - 1, -1, -1):
+            if m := self.GYOU.match(g[i]):
+                a = i
+                l.insert(0, (int(m[2]), bool(m[1]), m[3]))
+                if m[2] == "1" or h:
+                    break
+        title = tsumeru(x["question"])[-30:]
+        if not title or not tsumeru("".join(g[:a])).endswith(title):
+            return None
+        if h:
+            if not l or int(h[2]) != len(opts) + 1 or not 1 <= int(h[1]) <= int(h[2]) or l[0][0] != int(h[1]):
+                return None
+        else:
+            # 自由記入欄に番号が付かない表示もある。
+            if len(l) == len(opts) and g[z - 1].lstrip("› ") == "Type your answer":
+                l.append((len(opts) + 1, g[z - 1].startswith("›"), ""))
+            if [n for n, _, _ in l] != list(range(1, len(opts) + 2)):
+                return None
+        for n, _, w in l:
+            if n <= len(opts) and not tsumeru(w).startswith(tsumeru(opts[n - 1]["label"])[:6]):
+                return None
+        selected = [n - 1 for n, on, _ in l if on]
+        if len(selected) != 1:
+            return None
+        return selected[0], l[-1][2] if selected[0] == len(opts) else ""
+
+    def _toiran(self) -> bool:
+        return self._toi_ashi(self._toi_gamen()) >= 0
+
+    def _tatanda(self) -> bool:
+        """入力欄の上に、質問の欄を開く案内がある。"""
+        return any(re.search(r"(?:←|↑)\s+to answer$", w) for w in self._toi_gamen()[-12:])
+
     def kotaeru(self, q: list[dict[str, Any]], k: dict[int, list[int] | str], owatta: bool) -> None:
         kotoba = "\n".join(f"「{q[n]['question']}」には: {v if isinstance(v, str) else '、'.join(q[n]['options'][i - 1]['label'] for i in v)}" for n, v in k.items())
-        if owatta or self.ran() is not None and not self._hiraku(q[0]):      # 番が終わったあとは質問の欄が開かないので、言葉で答える
-            return self._kotobade(kotoba)
+        self.taisho = q[0]
+        if (self.yousu()["view"].get("attention") or {}).get("kind") == "approval":
+            raise Kotowari("セッションで別の許可を求めているので、答えなかった")
+        if not self._toiran():
+            # 作業中の非同期質問が 1 問で、通常欄に自分で書いた答えを渡すとき。
+            # 質問の欄を開くと、mycmux は自由記入も通常文として断る。
+            # 空の通常欄から質問と答えを一緒に渡す。キーごとの元の質問の照合 (mada) は続ける。
+            if (not owatta and self.mamori and len(q) == 1 and q[0].get("async") and isinstance(k.get(0), str)
+                    and self.ran() == "" and not hiraite(self.yousu())):
+                self.att = ""
+                return self.okuru(totonoeru(kotoba))
+            if owatta and not self._tatanda():
+                return self._kotobade(kotoba)
+            if self.ran() is not None or self._tatanda():
+                if not self._hiraku() and not self._tatanda() and self.ran() == "":
+                    return self._kotobade(kotoba)
         for n, x in enumerate(q):
-            if not self._deru(lambda x=x: self._kore(x), lambda: self._erabi("enter submit")[1]):
-                if not n and matsu(lambda: self.ran() is not None, 3) and self.ran() == "":      # 開いたあとで番が終わり、質問の欄が閉じた
+            self.taisho = x
+            if not self._deru(lambda x=x: self._kore(x), self._toiran):
+                if not n and matsu(lambda: self.ran() is not None, 3) and self.ran() == "" and not self._toiran() and not self._tatanda():
                     return self._kotobade(kotoba)
                 raise Kotowari("セッションの質問が、画面で見た物と違う", "", n > 0)
             try:
                 self._hitotsu(x, k[n])
             except Kotowari as e:                # 答えている間に番が終わると、席は質問の欄を閉じ、打ってあった答えを「> 質問」と一緒に入力欄へ移す
-                if e.wakaranai or n or not matsu(lambda: self.ran() is not None, 3):
+                if e.wakaranai or n or self.kimeta or not matsu(lambda: self.ran() is not None, 3) or self._toiran() or self._tatanda():
                     raise
                 if self.ran() and not (isinstance(k[n], str) and self.kesu(f"> {x['question']} {k[n]}")):
                     raise
                 return self._kotobade(kotoba)
 
     def _kotobade(self, w: str) -> None:
+        if not self.mada() or self._toiran() or self._tatanda():
+            raise Kotowari("セッションの質問が、画面で見た物と違う")
         self.att, self.mada = "", lambda: True   # 質問の欄はもう無い。ふつうの文として送る
         self.okuru(w)
 
     def _hitotsu(self, x: dict[str, Any], v: list[int] | str) -> None:
         """開いている質問 1 つに答える"""
-        l, dake = self._erabi("enter submit")[1], lambda: True
-        ima = lambda: next((i for i, y in enumerate(self._erabi("enter submit")[1]) if y[0]), -1)      # noqa: E731
-        saki = len(l) - 1 if isinstance(v, str) else v[0] - 1
+        def ima() -> int:
+            return r[0] if (r := self._eranda_toi(x)) else -1
+
+        saki = len(x["options"]) if isinstance(v, str) else v[0] - 1
+        if not self.att and not self.kimeta and not isinstance(v, str) and ima() == saki:
+            # Shift+← は mycmux では本文の書き込み。直後の Enter は本文の送信と解釈される。
+            # 開いたままの再操作でも控えが残り得る。既定の行も矢印で選び、移動と戻りを確かめる。
+            self.ugokasu(ima, 1 if saki == 0 else saki - 1)
         self.ugokasu(ima, saki)
+        dake = lambda: True                      # noqa: E731
         if isinstance(v, str):
-            dake = self._kotoba(v, lambda: self._kore(x) and ima() == saki, lambda: "".join(y[1] for y in self._erabi("enter submit")[1][-1:]))
-        self._kimeru(lambda: self._kore(x), lambda: self._kore(x) and ima() == saki and dake(), key="enter")
+            dake = self._kotoba(v, lambda: ima() == saki, lambda: (self._eranda_toi(x) or (-1, ""))[1])
+        self._kimeru(lambda: self._kore(x), lambda: ima() == saki and dake(), key="enter")
 
     def _kore(self, x: dict[str, Any]) -> bool:
-        u, l = self._erabi("enter submit")
-        return bool(l) and tsumeru(x["question"])[-30:] in tsumeru(u) and len(l) == len(x["options"]) + 1 and narabi(x, [y[1] for y in l])
+        return self._eranda_toi(x) is not None
 
-    def _hiraku(self, x: dict[str, Any]) -> bool:
-        self._uchi1(self.HIRAKU)
+    def _hiraku(self) -> bool:
+        self._uchi1(self.HIRAKU, lambda: not self._toiran() and (self._tatanda() or self.ran() is not None))
         t = k = tokei()
         while tokei() - t < OSOI and tokei() - k < 5:      # 作業中なら開く。番が終わっていれば開かない
-            if self._kore(x):
+            if self._toiran():
                 return True
             if self.ugoiteru():
                 k = tokei()

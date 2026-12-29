@@ -237,23 +237,13 @@ def kengen(ai: str, l: list[str]) -> list[str]:
     """起動の引数 l のうち、権限の物"""
     r, m, n = [], set(KENGEN[ai].split()), 1
     while n < len(l) and l[n] != "--":
-        if l[n] in m or l[n].split("=")[0] + "=" in m and "=" in l[n]:
+        if l[n] in m or l[n].split("=")[0] + "=" in m and "=" in l[n] or l[n][2:] and l[n][:2] + "=" in m:      # 終わりは、間を空けない形 (-sread-only)
             r.append(l[n])
         elif l[n] + "=" in m and n + 1 < len(l):
             r += l[n:n + 2]
             n += 1
         n += 1
     return r
-
-
-def hikisuu_mac(pid: int) -> list[str]:
-    """Mac で動いているプロセスの、起動の引数。ps の文字列では、頼みの文の中の字と引数を見分けられないので、OS から 1 つずつ取る"""
-    n, b = C.c_size_t(1 << 20), C.create_string_buffer(1 << 20)
-    if C.CDLL(None).sysctl((C.c_int * 3)(1, 49, pid), 3, b, C.byref(n), None, 0):      # KERN_PROCARGS2
-        return []
-    w = b.raw[4:n.value]
-    w = w[w.index(b"\0"):].lstrip(b"\0")
-    return [x.decode("utf-8", "replace") for x in w.split(b"\0")[:int.from_bytes(b.raw[:4], "little")]]
 
 
 def kankyou(a: dict[str, Any]) -> dict[str, str]:

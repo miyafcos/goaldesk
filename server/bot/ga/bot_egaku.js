@@ -124,7 +124,7 @@
     if (y < 0) el.scrollTop += y - 12;
   }
   /* 押すとすぐ決まるボタン。描き直しで動いた物と出たばかりの物は、押した人が見ていた物と違う事があるので、0.5 秒は受けない。 */
-  const KIMARU = ['kotae','yaru','yaranai','tomeru','tsuzuki','tsuzukeru','hazusu','shimau','mou','ugokasu','ghazu'].map(a => `[data-a=${a}]`).join();
+  const KIMARU = ['kotae','yaru','yaranai','tomeru','tsuzuki','tsuzukeru','hazusu','shimau','mou','ugokasu','ghazu','storage'].map(a => `[data-a=${a}]`).join();
   let ugoitaT = new Map();
   const basho = () => new Map(all(KIMARU).map(e => { const r = e.getBoundingClientRect(); return [key(e),[r.left,r.top]]; }));
   function kuraberu(mae) {
@@ -169,7 +169,7 @@
   }
   /* ホームと、作る画面。PC では左の並びを残したまま、右に出す。 */
   function iriguchi(page,r) {
-    const naka = r.a === 'tsukuru' ? BZ.tsukuru : r.a === 'gurupu' ? BZ.gurupu : IP && r.a === 'sagasu' ? BZ.sagasuP : null;
+    const naka = r.a === 'storage' && S.data.storage && BZ.storage ? BZ.storage : r.a === 'tsukuru' ? BZ.tsukuru : r.a === 'gurupu' ? BZ.gurupu : IP && r.a === 'sagasu' ? BZ.sagasuP : null;
     if (IP) return naka ? put(page,naka()) : BZ.home(page);
     put(page,'<div class="bz-he bz-he2"><nav class="bz-ra" data-sc="ra" aria-label="グループと bot の一覧"></nav><div class="bz-nk2"></div></div>');
     put(q('.bz-ra'),BZ.ichiran());

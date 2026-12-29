@@ -18,7 +18,7 @@ async function botHajime(b, tid, moto = b.an){
   try { await botHajime1(b, tid); } finally { MZ.hajime.delete(moto); draw(1); }
 }
 /* 始めた直後は、会話の番号がまだ無いことがある。同じ名前のセッションが新しく一覧に出るのを待つ (45 秒まで)。mae = 頼む前から開いていた会話。「もう一度」では同じ名前が並ぶので、これを除かないと前の会話と取り違える。長い名前は、サーバーが途中で切る */
-async function botSeki(n, mae){ for (let k = 0; k < 30; k++) { const i = [...SK_.values()].find(z => !mae.has(z.id) && (z.t === n || z.t.length > 30 && n.startsWith(z.t)))?.id; if (i) return i; await new Promise(r => setTimeout(r, 1500)); } return ''; }
+async function botSeki(n, mae){ for (let k = 0; k < 30; k++) { const i = [...SK_.values()].find(z => !mae.has(z.id) && (z.t === n || z.t?.length > 30 && n.startsWith(z.t)))?.id; if (i) return i; await new Promise(r => setTimeout(r, 1500)); } return ''; }
 async function botHajime1(b, tid){
   const g = G.some(x => x.id === b.g) ? b.g : ''; shirase({w:`「${esc(b.n)}」を始めている`, machi:1, task:1});
   const mae = new Set(SK_.keys()); let r; try { r = await okuruS('api/tanomu', {w:b.shiji, g, ...(tid ? {tk:tid.split('/')[1]} : {}), gna:g ? GN[g].name : '', n:b.n, ai:'Claude', mo:b.mo, ef:b.ef}); } catch { r = {ok:false, w:'サーバーに届かなかった'}; }
@@ -73,8 +73,8 @@ document.addEventListener('dragend', () => $$('.mz-no').forEach(x => x.classList
 
 /* ---------- 新しいセッションを始めたあと。書いた文が「稼働中」の一番上とゴールの並びに入り、付くタスクが決まると、そのタスクへ移る ----------
    付けるタスクを選ぶのはサーバー (kinou/tsuke.py)。TK.tsuke = 選んでいる途中の会話 → ゴール、TK.tsukem = 頼みの文だけでは決められず、最初の報告を待っている会話
-   KARI の 1 件 = {n 名前, a AI, t 始めた時刻 (秒), g ゴール, tk 開いていたタスク, de 書く欄の場所, mae 頼む前から開いていた会話, id 会話の番号 (決まってから), ok 返事が届いた時刻}
-   HAJIMETA = この画面で始めた会話 → {k 行の名前, g ゴール, t 番号が決まった時刻, ue まだ稼働中に出ていない, zumi 付く先が決まった, nari 出たあと}
+   KARI の 1 件 = {n 名前, a AI, mo モデル, ef effort, t 端末時刻 (秒), at サーバー時刻 (秒), w 送信文, g ゴール, tk 開いていたタスク, de 書く欄の場所, mae 頼む前から開いていた会話, id 会話の番号 (決まってから), ok 返事が届いた時刻}
+   HAJIMETA = この画面で始めた会話 → {k 行の名前, g ゴール, t 番号が決まった時刻, zumi 付く先が決まった, nari 出たあと}
    TSUITA = 付く先が決まったばかりの会話 → {g ゴール, t タスク (空 = 決められなかった), ri 元の行の場所, deta 動かした} */
 const HAJIMETA = new Map(), TSUITA = new Map(), HIKARI = new Map(), TOBUM = 520, HIKARUM = 1900, YOKU = 'cubic-bezier(.4,0,.1,1)';
 let TSUT = 0, TSUTM = 0;                                                // この時刻までは、ゴールの並びを描き直さない (描き直すと、動きが途中で切れる)
@@ -83,16 +83,24 @@ const tsKey = i => HAJIMETA.get(i)?.k || i, tsGyou = k => $(`.mz-tsk [data-ts="$
 
 /* ---------- 稼働中の仮の行を、本物のセッションに替える ---------- */
 const kariNuku = x => { const n = KARI.indexOf(x); if (n < 0) return false; KARI.splice(n, 1); return true; };
-function hajimeta(i, x){ if (!HAJIMETA.has(i)) HAJIMETA.set(i, {k:'k' + x.t, g:x.g, t:Date.now(), ue:1}); const n = SE.findIndex(z => z.id === i); if (n > 0) SE.unshift(SE.splice(n, 1)[0]); }
+function hajimeta(i, x){
+  if (HAJIMETA.has(i)) return;
+  HAJIMETA.set(i, {k:'k' + x.t, g:x.g, t:Date.now()});
+  const t = x.at ?? x.t + ZURE;
+  if (t > (NBS.get(i) || 0) && nbTaisho(x.w, true)) nbOkutta(i, x.w, t, false, true);
+}
 /* 仮の行のセッションが一覧に届いたら、仮の行を外す。番号の無いうちは、頼んだあとに開いた同じ名前の物を探す。まだ動き出していなければ、8 秒までは仮の行のままにする */
 function kariOwari(){
-  KARI.filter(x => x.mae).forEach(x => { const z = x.id ? SK_.get(x.id) : [...SK_.values()].find(z => !x.mae.has(z.id) && !HAJIMETA.has(z.id) && (z.t === x.n || z.t.length > 30 && x.n.startsWith(z.t))); if (!z || (z.st === 'hima' && Date.now() - (x.ok || Date.now()) < 8000)) return; hajimeta(z.id, x); kariNuku(x); });
+  KARI.filter(x => x.mae).forEach(x => { const z = x.id ? SK_.get(x.id) : [...SK_.values()].find(z => !x.mae.has(z.id) && !HAJIMETA.has(z.id) && (z.t === x.n || x.n?.endsWith('…') && z.t?.startsWith(x.n.slice(0, -1)))); if (!z || (z.st === 'hima' && Date.now() - (x.ok || Date.now()) < 8000)) return; hajimeta(z.id, x);
+    if (nbYoyaku?.id === 'kari-' + x.t) nbYoyaku.id = z.id;
+    kariNuku(x); });
 }
-/* 新しく始めた物は、仮の行があった一番上に置く。hon.js の ireru が呼ぶ */
-const hajimeNo = z => { const h = HAJIMETA.get(z.id); if (!h?.ue) return 1e6; h.ue = 0; h.no = -h.t; return h.no; };
 /* 「頼む」の返事が届いた。始まったら、本物の行が出るまで仮の行を残す (90 秒まで) */
 function kariKotae(x, r){
-  if (r.ok && !r.mane && !r.hajimete) { x.id = r.id || ''; x.ok = Date.now(); if (x.id) hajimeta(x.id, x); kariOwari(); setTimeout(() => { if (kariNuku(x)) { drawIma(); goalKaku(); } }, 9e4); } else kariNuku(x);
+  if (r.ok && !r.mane && !r.hajimete) { x.id = r.id || ''; x.ok = Date.now(); if (x.id) hajimeta(x.id, x); kariOwari(); setTimeout(() => { if (kariNuku(x)) { drawIma(); goalKaku(); } }, 9e4); } else {
+    if (nbYoyaku?.id === 'kari-' + x.t) nbYoyaku = null;
+    kariNuku(x);
+  }
   drawIma(); hajimeteDeta(); goalKaku();
 }
 
@@ -107,7 +115,7 @@ function tsTobasu(x, b, c){
 }
 /* 「頼む」を押したとき。飛ぶ先は 1 つだけ: 稼働中の行。それが見えない iPhone では、ゴールの並びの行 */
 function kariUgoku(x){
-  if (!tsUgo()) return; const l = $(`#seki [data-kr="${x.t}"]`), g = tsGyou('k' + x.t), li = l?.offsetParent ? l : g, b = li?.getBoundingClientRect(), c = li?.querySelector('.ai')?.getBoundingClientRect(); if (l?.offsetParent) akeru(l, 1); if (g) { TSUT = Date.now() + TOBUM + 140; akeru(g, li === g); }
+  if (!tsUgo()) return; const l = $(`#seki [data-kr="${x.t}"]`), g = tsGyou('k' + x.t), li = l?.offsetParent ? l : g, b = li?.getBoundingClientRect(), c = li?.querySelector('.ai')?.getBoundingClientRect(); if (l?.offsetParent) l.firstElementChild.animate([{opacity:0}, {opacity:0, offset:.68}, {opacity:1}], {duration:TOBUM + 120, easing:'ease-out'}); if (g) { TSUT = Date.now() + TOBUM + 140; akeru(g, li === g); }
   if (c && x.de.width) tsTobasu(x, b, c);
 }
 /* 仮の行が本物に替わった。同じ場所なので、中身だけを静かに入れ替える */

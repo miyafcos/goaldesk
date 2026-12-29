@@ -1,0 +1,58 @@
+/* PC の一覧と iPhone の一覧の両方から開く容量整理。 */
+#bzmen .sb-icon{width:26px;height:26px;flex:none;padding:3px;color:var(--aos,#2061aa);background:#e7f0fc;border-radius:8px}
+#bzmen .sb-mobile .sb-icon{width:44px;height:44px;padding:8px;border-radius:14px;grid-row:1/3}
+#bzmen .sb-mobile .bz-l1{justify-content:flex-start;gap:10px}
+#bzmen .sb-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--sub);margin-inline:4px}
+#bzmen .sb-dot.sb-on{background:#198055}
+#bzmen .sb-dot.sb-bad{background:#ac501b}
+#bzmen .sb-body{max-width:810px;margin-inline:auto;color:var(--sumi);font-size:var(--c);line-height:1.55}
+#bzmen .sb-title,#bzmen .sb-control,#bzmen .sb-control>div,#bzmen .sb-tabs,#bzmen .sb-disk>div:first-child{display:flex;align-items:center;gap:10px}
+#bzmen .sb-title{margin:10px 0 12px}
+#bzmen .sb-title .sb-icon{width:34px;height:34px;padding:5px;border-radius:10px}
+#bzmen .sb-state{padding:3px 10px;border-radius:16px;background:#eef1f5;color:#4c5c6d;font-size:var(--b);font-weight:600}
+#bzmen .sb-state.sb-on{color:#126642;background:#e0f3e9}
+#bzmen .sb-state.sb-bad{color:#98450c;background:#fff2de}
+#bzmen .sb-tabs{border-bottom:1px solid var(--sen);gap:20px}
+#bzmen .sb-tabs :is(button,a){display:inline-flex;align-items:center;min-height:40px;text-decoration:none;color:var(--sub);border:0;background:none;padding:0 4px;cursor:pointer}
+#bzmen .sb-tabs a{font-weight:600;border-bottom:2px solid transparent}
+#bzmen .sb-tabs a[aria-current],#bzmen .sb-tabs a:hover{color:var(--aos,#21579d);border-color:currentColor}
+#bzmen .sb-tabs button{margin-left:auto;color:var(--aos,#21579d)}
+#bzmen .sb-control{flex-wrap:wrap;justify-content:space-between;padding-block:14px}
+#bzmen .sb-control>span{color:var(--sub);font-size:var(--b);font-variant-numeric:tabular-nums}
+#bzmen .sb-control>div{flex-wrap:wrap;gap:8px}
+#bzmen .sb-control button{min-height:35px;padding-inline:13px;white-space:nowrap}
+#bzmen .sb-control button.teib{background:#205dab;border-color:#205dab;color:#fff}
+#bzmen .sb-body button:disabled{opacity:.6;cursor:default}
+#bzmen .sb-disks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#bzmen .sb-disk{border:1px solid var(--sen);border-radius:12px;padding:14px 16px;font-variant-numeric:tabular-nums}
+#bzmen .sb-disk>div:first-child{flex-wrap:wrap;gap:4px;justify-content:space-between}
+#bzmen .sb-disk strong{font-size:var(--e);letter-spacing:-.02em}
+#bzmen .sb-meter{overflow:hidden;background:#e7edf3;height:6px;border-radius:7px;margin:10px 0 7px}
+#bzmen .sb-meter i{display:block;height:100%;border-radius:7px;background:#4779b5}
+#bzmen .sb-disk:first-child .sb-meter i{background:#b66a24}
+#bzmen .sb-body h2{margin:22px 0 6px;font-size:var(--d);font-weight:650}
+#bzmen .sb-note{border-left:3px solid #ac601e;padding:7px 11px;background:#fff6e6;color:#773600;margin:12px 0;border-radius:4px}
+#bzmen .sb-log,#bzmen .sb-line{display:grid;align-items:baseline;gap:4px 14px;border-bottom:1px solid var(--sen);padding:10px 0}
+#bzmen .sb-line{grid-template-columns:minmax(9em,32%) minmax(0,1fr)}
+#bzmen .sb-line dt{font-weight:550}
+#bzmen .sb-line dd small{display:block;margin-top:2px;font-size:var(--b)}
+#bzmen .sb-log{grid-template-columns:7em minmax(0,1fr) 5.5em 7em;font-variant-numeric:tabular-nums}
+#bzmen .sb-log :is(b,span:last-child){text-align:right}
+#bzmen .sb-total b{font-size:var(--d)}
+#bzmen .sb-path h3{font-weight:600;font-size:var(--c);margin:16px 0 5px}
+#bzmen .sb-path p{font-size:var(--b);overflow-wrap:anywhere;user-select:text;margin-block:3px}
+#bzmen .sb-time{text-align:right;margin:15px 0 0;color:var(--sub);font-size:var(--a)}
+@container bz (max-width:810px){
+  #bzmen .sb-disks{gap:8px}
+  #bzmen .sb-disk{padding:10px}
+  #bzmen .sb-disk strong{display:block;width:100%;font-size:var(--d)}
+  #bzmen .sb-disk small{display:block;font-size:var(--a)}
+  #bzmen .sb-log{grid-template-columns:minmax(0,1fr) auto;gap:1px 8px}
+  #bzmen .sb-log time{grid-row:2}
+  #bzmen .sb-log span:first-of-type{grid-row:1;grid-column:1}
+  #bzmen .sb-log span:last-child{font-size:var(--a);color:var(--sub)}
+  #bzmen .sb-line{grid-template-columns:minmax(0,1fr);gap:1px}
+  #bzmen .sb-line dt{font-size:var(--b);color:var(--sub)}
+  #bzmen .sb-total small{display:block}
+}
+.ip #bzmen .sb-control button,.ip #bzmen .sb-tabs :is(a,button){min-height:44px}

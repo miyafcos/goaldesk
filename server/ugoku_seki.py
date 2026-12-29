@@ -117,6 +117,16 @@ def saisho(p: Path) -> str:
     return k.tano[1] if k.tano else ""
 
 
+def sabu_ugoku(k: Y.Kaiwa, i: str, now: float) -> bool:
+    """2 時間より長いサブエージェントが、まだ動いているか。その会話の記録が、30 分以内に増えているかで見る"""
+    if k.haik.get(i, ("",))[0] != "a":
+        return False
+    try:
+        return now - (k.path.with_suffix("") / "subagents" / f"agent-{i}.jsonl").stat().st_mtime < 1800
+    except OSError:
+        return False
+
+
 def fairu_wo_hirou(bun: str) -> list[list[str]]:
     """返事の中の、押すと開くファイルの [番号, 名前]。同じ物は 1 回"""
     r: list[list[str]] = []
@@ -224,6 +234,9 @@ class Genba:
         z["off"], z["cwd"] = k.yonda, k.cwd or z.get("cwd", "")
         z["dai"], z["model"], z["effort"] = k.dai or z.get("dai", ""), k.model or z.get("model", ""), k.effort or z.get("effort", "")
         kawaru |= KU.tanomi_ireru(z, self.tanomi.get(i, {}))
+        if not z["say"] and z["rep"] and not z.get("ai") and (w := k.tano[1] if k.tano else saisho(k.path)):      # ほかのセッションが頼んで開いたタブ。頼みの文を、最初の言葉として入れる
+            z["say"].append([min(z["rep"][0][0], round(KU.mi(k.tano[0]), 1) if k.tano else z["rep"][0][0]), "別のセッションからの依頼: " + tanonda(w), 0, 0])
+            z["yoso"] = kawaru = True
         if not z["say"] or (z.get("ai") and i not in self.ichi and i not in self.tanomi and i not in KU.HANASU and not YH.hito(z["say"])):      # Codex・Grok・agy は、ほとんどがほかの席の頼んだ会話
             return False
         if not KU.nazukeru(z, self.ichi):
@@ -353,7 +366,7 @@ class Genba:
                 self.ver += 1
 
     def narabe(self) -> list[dict[str, Any]]:
-        """開いているタブの一覧。agy の席は会話の番号が付いていないので、agy の記録から足す"""
+        """開いているタブの一覧。agy の席は会話の番号が付いていないので、agy の記録から足す。Codex は、mycmux が付け損ねることがある"""
         b, c = self.b, self.cli                  # 読んでいる間に、別のスレッドが空にすることがある
         if not b or not c:
             raise RuntimeError("cannot read mycmux port: つながっていない")
@@ -366,6 +379,8 @@ class Genba:
             if AI_NA.get(y.get("liveAgentKind") or "") == "agy":
                 agy = YH.agy_no_seki() if agy is None else agy
                 x["agent_kind"], x["agent_session_id"] = "agy", agy.get(x["session_id"], "")
+            elif x.get("agent_kind") == "codex" and not x.get("agent_session_id"):
+                x["agent_session_id"] = YH.codex_no_tabu(x["session_id"], x.get("lifecycle") == "alive")
         return l
 
     def ikiteru(self, p: str) -> bool:
@@ -408,6 +423,8 @@ class Genba:
         """席 1 つを、画面に渡す形にする。時刻は秒"""
         k, g, now = s.k, s.g, time.time()
         z = self.z.get(s.id) or {}
+        if z.get("yoso") and g.get("na") and s.id not in KU.NAMAE:      # 頼みの文でなく、タブの名前を題にする
+            z["t"] = KO.fuseru(str(g["na"]))
         mo, ef = (k.model, k.effort) if k else ("", "")
         if x := self.kaeta.get(s.id):           # 画面から替えたモデル。会話の記録に出るまでは、替えた方を出す
             if len(x) < 4:
@@ -429,15 +446,15 @@ class Genba:
             return r
         if not AS.claude_gata(s.ai) and not k.owatta and g.get("ui_state") in ("idle", "done") and now - max(k.saigo, k.hajime) > 25 and not self.toi_aru(s):      # 番の途中で止めた会話と、席だけが閉じて開き直された会話
             k.owaru(k.saigo, tometa=True)
-        hai = [w for t, w in k.hai.values() if now - t < SERVER_TO_MINASU]
+        hai = [w for i, (t, w) in list(k.hai.items()) if now - t < SERVER_TO_MINASU or sabu_ugoku(k, i, now)]
         saigo = z["rep"][-1] if z.get("rep") else [0, ""]
         kire = saigo[1] if len(saigo) > 2 and k.owatta and not k.tometa else ""       # 通信切れや上限で止まった理由
         bun = next((x[1] for x in reversed(z.get("rep") or []) if len(x) < 3), "")
         toi = KO.toi_wo_sagasu(bun) if k.owatta and bun else ""
-        if k.toi and not kaku and not (k.toi["id"] == s.kotaeta[0] and now - s.kotaeta[1] < 40):      # 答えが席の記録に出るまで、数秒かかることがある。その間は、もう一度聞かない
+        if (shitsumon := k.toi) and not kaku and not (shitsumon["id"] == s.kotaeta[0] and now - s.kotaeta[1] < 40):      # 答えが席の記録に出るまで、数秒かかることがある。その間は、もう一度聞かない
             r["st"] = "toi"
-            r["toi"] = {"id": k.toi["id"], "t": round(k.toi["t"]), "q": [{"q": KO.fuseru(str(q.get("question") or "")), "h": KO.fuseru(str(q.get("header") or "")), "m": bool(q.get("multiSelect")),
-                                                                        "o": [[KO.fuseru(str(o.get("label") or "")), KO.fuseru(str(o.get("description") or ""))] for o in q.get("options") or [] if isinstance(o, dict)]} for q in k.toi["q"] if isinstance(q, dict)]}
+            r["toi"] = {"id": shitsumon.get("view_id", shitsumon["id"]), "t": round(shitsumon["t"]), "q": [{"q": KO.fuseru(str(q.get("question") or "")), "h": KO.fuseru(str(q.get("header") or "")), "m": bool(q.get("multiSelect")),
+                                                                        "o": [[KO.fuseru(str(o.get("label") or "")), KO.fuseru(str(o.get("description") or ""))] for o in q.get("options") or [] if isinstance(o, dict)]} for q in shitsumon["q"] if isinstance(q, dict)]}
         elif kaku:
             r["st"] = "kaku"
         elif k.owatta:
@@ -452,7 +469,7 @@ class Genba:
         r["hc"] = AG.komando(k, SERVER_TO_MINASU)
         KD.soeru(r, s, self.tsu)
         if k.mado:
-            r["bu"] = min(100, round(k.mado[0] / k.mado[1] * 100))
+            r["bu"] = Y.wariai(k.mado)
         te = [y for y in k.te if y.t > now - 7200 and not (y.k == "kan" and not CY.WABUN.search(y.w))]      # 英語の考えは出さない
         x2 = next((y for y in reversed(te) if y.k == "iu" and y.t >= k.hajime and CY.WABUN.search(y.w)), None)
         if x2:                                  # AI が自分で言った、いまの作業

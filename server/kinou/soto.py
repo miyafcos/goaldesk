@@ -13,8 +13,6 @@ from __future__ import annotations
 import contextlib
 import json
 import re
-import os
-import signal
 import sys
 import threading
 import time
@@ -22,12 +20,13 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 import ai_shurui as AS
 import jimae as JM
 import kako  # noqa: F401  本体のフォルダを読めるようにする
 import kotoba as KO
 import kura as KU
-import moderu as MO
 import nemuri as NE
 import okuri as OK
 import okuri_moto as OM
@@ -36,7 +35,7 @@ import ugoku_seki as US
 import yomu as Y
 import yomu_hoka as YH
 from jimae import claude_ima, hitotoori as _hitotoori
-from soto_shita import Te, _dare, _na, cc_ima, hosoku, kakunin_no, kotae_kata, oya, soroeru, tsukamu
+from soto_shita import Te, _dare, _na, cc_ima, hosoku, kakunin_no, kotae_kata, matsu_codex, oya, soroeru, tsukamu
 from soto_te import KAWATTA, umare
 
 HOME, WIN = Path.home(), sys.platform == "win32"
@@ -47,6 +46,8 @@ TANMATSU = {"windowsterminal": "Windows Terminal", "warp": "Warp", "code": "VS C
 JOU = threading.RLock()
 KOTAENAI = 10.0                                  # 打ったキーを CLI が受け取るのを待つ秒
 BASHO_FUMEI = "場所が分からない"
+ISOGASHII = "{} で作業しているか、確認を待っているので、送っていない。終わってから送る。すぐに送るときは、先に「止める」を押す"
+SEN = re.compile("─{4,}")                        # Claude Code の画面の区切り線
 TOKIDOKI = 10                                    # 画面を閉じている間に、一覧と会話を読む間隔 (秒)。質問が来たら通知を出し (tsuchi.py)、手の空いたセッションを休ませるため。50 本で、1 回に CPU 0.07 秒 (12/28)
 
 
@@ -103,6 +104,8 @@ class Kawari:
         def mieru(r: dict[str, Any]) -> bool:
             y, x = r["kasoru"]
             return 0 <= y < len(r["l"]) and x <= 2 and bool(re.match(r"\s*[❯›>]\s+\S", r["l"][y]))
+        if p in self.claude and claude_ima(self.pid(p)).get("status") == "waiting":      # 質問か確認が開いている。入力欄は出ていない
+            return
         if mieru(self.te("yomu", p)):
             self.te("utsu", p, w="", key="end")
             t, n = time.time(), 0
@@ -140,6 +143,8 @@ class Kawari:
         if na == "pane.spawn_tab":
             if not a.get("mita"):                    # 鍵を持ったまま mycmux と話さないように、先に確かめてから呼ぶことがある (nemuri.okosu)
                 self.mae(str(a.get("sid") or a.get("resumeSessionId") or next(iter((a.get("commandArgv") or [])[2:3]), "")))      # agy の会話の番号は、引数の中にある
+                if a.get("target") == "codex" and a.get("resumeSessionId"):
+                    matsu_codex(str(a["resumeSessionId"]))
             pid = JM.hajimeru(a)
             for _ in range(20 if WIN else 0):        # 起動した直後は、まだつなげないことがある。小さいままでも動くので、変えられなくても続ける
                 with contextlib.suppress(RuntimeError):
@@ -215,6 +220,7 @@ class Ichiran:
     def __init__(self, k: Kawari) -> None:
         self.k = k
         self.basho_m: dict[int, str] = {}
+        self.dare_m: dict[int, bool] = {}
         self.soto_m: dict[int, bool] = {}
         self.codex_t, self.codex_th, self.t0 = 0.0, threading.Thread(), 0.0
         self.codex_m: dict[Path, tuple[float, int, str]] = {}      # 記録のファイル → (調べた時刻, つかんでいるプロセス, 会話の番号)
@@ -254,7 +260,7 @@ class Ichiran:
         r = self.basho_m[pid] = r or BASHO_FUMEI
         return r
 
-    def _g(self, P: dict[int, tuple[int, str]], pid: int, kind: str, sid: str, na: str = "", cwd: str = "", st: str = "", toki: Any = None) -> dict[str, Any]:
+    def _g(self, P: dict[int, tuple[int, str]], pid: int, kind: str, sid: str, na: str = "", cwd: str = "", st: str = "", toki: Any = None, machi: str = "") -> dict[str, Any]:
         b, n = self.basho(P, pid), self.k.nemoto.get(pid, 0)
         p = f"soto:{pid}:{self.umare.get(pid, 0)}"
         if kind.startswith("claude"):
@@ -262,7 +268,7 @@ class Ichiran:
         if n:
             JM.kakitome(n, sid=sid)
         self.k.yousu[p] = kakunin_no(st, toki, self.k.yousu.get(p) or {})
-        return {"session_id": p, "agent_kind": kind, "agent_session_id": sid, "lifecycle": "alive", "ui_state": {"busy": "working", "shell": "idle"}.get(st, st), "attention": "approval" if st == "waiting" else "", "na": JM.D.get(n, {}).get("na") or na, "cwd": cwd,
+        return {"session_id": p, "agent_kind": kind, "agent_session_id": sid, "lifecycle": "alive", "ui_state": {"busy": "working", "shell": "idle"}.get(st, st), "attention": "" if st != "waiting" else "input" if machi == "input needed" else "approval", "na": JM.D.get(n, {}).get("na") or na, "cwd": cwd,
                 "workspace": {"name": "" if n else b}, "soto": b, "tsu": f"ji:{sid}" if n else f"{p}:{sid}", "yomu": int(not n and b == "ChatGPT"), "utsu": int(not n and not WIN and b != "ChatGPT"), "ji": int(bool(n))}
 
     def narabe(self, shitteru: set[str]) -> list[dict[str, Any]]:
@@ -272,6 +278,7 @@ class Ichiran:
         mae, self.umare = self.umare, {i: umare(i) if WIN else JM.D[i]["t"] if i in JM.D else 1 for i, x in P.items() if _na(x[1]) in CLI}
         onaji = {i for i, t in self.umare.items() if t and mae.get(i, t) == t}      # 番号が使い回された物は、前に調べたことを捨てる
         self.basho_m = {i: b for i, b in self.basho_m.items() if i in onaji}
+        self.dare_m = {i: b for i, b in self.dare_m.items() if i in onaji}
         self.soto_m = {i: b for i, b in self.soto_m.items() if i in onaji}
         self.k.nemoto = {i: n for i, n in self.k.nemoto.items() if i in onaji}
         self.codex_m = {f: x for f, x in self.codex_m.items() if not x[1] or x[1] in onaji}
@@ -294,7 +301,7 @@ class Ichiran:
                     if not isinstance(o, dict) or o.get("kind") != "interactive" or o.get("entrypoint") != "cli" or not o.get("sessionId"):
                         continue
                     sid = o["sessionId"]
-                    x = self._g(P, int(f.stem), ai.lower(), sid, o.get("name") or "", (o.get("cwd") or "").replace("\\", "/"), o.get("status") or "", o.get("statusUpdatedAt"))
+                    x = self._g(P, int(f.stem), ai.lower(), sid, o.get("name") or "", (o.get("cwd") or "").replace("\\", "/"), o.get("status") or "", o.get("statusUpdatedAt"), o.get("waitingFor") or "")
                     if ai != AS.CC:
                         r.append(x)
                     elif sid not in cc or x["ji"] > cc[sid]["ji"]:
@@ -309,7 +316,16 @@ class Ichiran:
             self.codex_th.start()
         l = [(i, sid) for _, i, sid in list(self.codex_m.values()) if i in pid and sid]
         l += [(i, sid) for i in sorted(pid - {i for i, _ in l}) if (sid := str((JM.D.get(self.k.nemoto.get(i, 0)) or {}).get("sid") or ""))]      # サーバーを起動し直したすぐあとは、まだ調べ終わっていない。この画面から起動した物は、控えの会話とみなす
-        return [self._g(P, i, "codex", sid) for i, sid in l]
+        return [{**g, "yomu": 1, "utsu": 0} if not g["ji"] and self.ura(i) else g for i, sid in l for g in [self._g(P, i, "codex", sid)]]
+
+    def ura(self, pid: int) -> bool:
+        """ほかのプログラム (Claude・VS Code など) が動かしている Codex か。文を打つ画面が無く、止めると、そのプログラムの仕事も止まるので、見るだけにする"""
+        if pid not in self.dare_m:
+            try:
+                self.dare_m[pid] = not {"exec", "mcp-server", "app-server"}.isdisjoint(psutil.Process(pid).cmdline()[1:])
+            except psutil.Error:                     # 次に見たときに調べ直す
+                return False
+        return self.dare_m[pid]
 
     def _codex_miru(self, pid: set[int]) -> None:
         """pid の Codex が、どの会話の記録をつかんでいるかを調べ直す"""
@@ -363,6 +379,7 @@ class Genba(US.Genba):
         self.b = self.cli = Kawari()
         self.jou_n, self.jou_i = threading.Lock(), threading.Lock()
         self.l, self.shitteru = Ichiran(self.b), None      # shitteru = 本体の一覧。まだ読んでいなければ None
+        self.toi_mita: dict[str, list[Any]] = {}     # 確認を待っているセッション → [確認の番号, 画面を読んだ回数, 読んだ時刻, 質問の画面か]
         self.utsutta: set[str] = set()               # mycmux から移した会話 (hikkoshi.py)。本体の一覧から消えるより先に、こちらの一覧に入れておく
 
     def narabe(self) -> list[dict[str, Any]]:
@@ -432,12 +449,35 @@ class Genba(US.Genba):
         return p not in self.tojita and Kawari.pid(p) in JM.ikiteru()
 
     def kakunin(self, s: US.Seki) -> str:
-        """外の席は、入力欄が映っていれば答えを待っていない"""
-        if s.g.get("attention") != "approval" or (s.k and s.k.toi_hiraki()):
+        """外の席は、入力欄が映っていれば答えを待っていない。
+
+        質問 (input) は、ふつうは会話の記録から読む (toi_hiraki)。Claude Code 2.1.358 は、開いた質問を記録に書かず、閉じたときに書くことがある。その間は、ターミナルの画面から選んでもらう"""
+        k = str(s.g.get("attention") or "")
+        if not k or (s.k and s.k.toi_hiraki()):
             s.kaku = ("", 0.0)
             return ""
-        s.kaku = s.kaku if s.kaku[0] else ("approval", time.time())
-        return "approval" if time.time() - s.kaku[1] > 2 else ""
+        if s.kaku[0] != k:
+            s.kaku = (k, time.time())
+        if time.time() - s.kaku[1] <= 2:
+            return ""
+        return "input" if k == "approval" and self.toi_gamen(s) else k
+
+    def toi_gamen(self, s: US.Seki) -> bool:
+        """確認を待っている Claude のターミナルに出ているのは、質問か。Haiku 5.5 の質問は、記録に出ないうえに、待っている理由にも質問と書かれないことがある。描き終わる前のこともあるので、確認 1 つにつき 3 回まで読む"""
+        p = s.g["session_id"]
+        if not AS.claude_gata(s.ai) or s.g.get("utsu") or s.g.get("yomu"):      # 画面を読めない
+            return False
+        i = str((self.b.yousu.get(p) or {}).get("attention_id"))
+        m = self.toi_mita.get(p)
+        if not m or m[0] != i:
+            m = self.toi_mita[p] = [i, 0, 0.0, False]
+        if not m[3] and m[1] < 3 and time.time() - m[2] > 3:
+            m[1], m[2] = m[1] + 1, time.time()
+            with contextlib.suppress(RuntimeError, OSError):
+                l = [w for x in self.b.read(p)["lines"] if (w := x.strip())]
+                n = max((n for n, w in enumerate(l) if SEN.fullmatch(w)), default=-1)      # 質問の欄は、最後の区切り線の下に出る
+                m[3] = "".join(l[n + 1:n + 2]).startswith(("Ask · ", "Ask  "))
+        return bool(m[3])
 
     def gata(self, s: US.Seki) -> dict[str, Any]:
         ne = s.g.get("ne")
@@ -466,6 +506,7 @@ class Jibun(TO.Todokeru):
         self.dame: dict[str, str] = {}               # 起動した席 → 会話を始められなかった理由
         self.hajime: dict[str, US.Seki] = {}         # 初めて使うときの確認かログインを待っている席。会話がまだ無いので、一覧には出ない
         self.neru = NE.Nemuri(self)
+        self.owaraseru: Callable[[US.Seki, int, str, bool], str] = lambda *a: "移す機能が動いていないので、送っていない"      # hikkoshi.py が入れる
 
     def _heya(self) -> str:
         return ""
@@ -541,8 +582,15 @@ class Jibun(TO.Todokeru):
             return {"ok": False, "w": "画面が変わったので、入れていない。いまの画面を見て、もう一度貼る"}
         return {"ok": True, "w": "コードを入れた"}
 
+    def isogashii(self, s: US.Seki, pid: int) -> bool:
+        """本人のターミナルの会話 s が、作業しているか、確認を待っているか。終わらせると、途中で切れる"""
+        if not AS.claude_gata(s.ai):
+            return bool(s.k and not s.k.owatta)
+        st = claude_ima(pid).get("status")
+        return st == "busy" or st == "waiting" and not self._toi(s)
+
     def utsusu(self, i: str, tomeru: bool = False) -> dict[str, Any] | None:
-        """本人のターミナルで開いている会話を、GoalDesk で開き直す。元の方は終わらせる。同じ会話を 2 つのプロセスで開かないため。
+        """本人のターミナルで開いている会話を終わらせて、GoalDesk の休んでいるセッションにする。同じ会話を 2 つのプロセスで開かないため。
         移したら None。移していないか、止めるだけなら、画面に返す答え"""
         with self._hitotsu("utsusu " + i):
             s = self._seki(i)
@@ -551,26 +599,14 @@ class Jibun(TO.Todokeru):
             b, pid = s.g["soto"] if s.g["soto"] != BASHO_FUMEI else "元のターミナル", Kawari.pid(s.g["session_id"])
             if self.okuranai:
                 return {"ok": True, "w": "GoalDesk に移した", "mane": 1}
-            st = (claude_ima(pid).get("status") if AS.claude_gata(s.ai) else "") or ""
-            if not tomeru and (st == "busy" or st == "waiting" and not self._toi(s) or not AS.claude_gata(s.ai) and s.k and not s.k.owatta):
-                return {"ok": False, "w": f"{b} で作業しているか、確認を待っているので、送っていない。終わってから送る。すぐに送るときは、先に「止める」を押す"}
+            if not tomeru and self.isogashii(s, pid):
+                return {"ok": False, "w": ISOGASHII.format(b)}
             exe = "claude" if AS.claude_gata(s.ai) else s.ai.lower()
             ima = claude_ima(pid) if AS.claude_gata(s.ai) else {}
             if _na(_hitotoori().get(pid, (0, ""))[1]) != exe or AS.claude_gata(s.ai) and (ima.get("sessionId") != s.g["agent_session_id"] or ima.get("ai") != s.ai):
-                return {"ok": False, "w": f"{b} では、もう別の会話を開いている。まだ送っていない"}
-            ken, mo = JM.kengen(s.ai.lower(), JM.hikisuu_mac(pid)), s.k.model if s.k and s.ai != "agy" else ""
-            os.kill(pid, signal.SIGTERM)
-            if not OK.matsu(lambda: not JM.umare(pid), 12, .3):
-                return {"ok": False, "w": f"{b} のセッションが終わらなかったので、まだ送っていない。{b} で閉じてから、もう一度送る"}
-            sid = s.g["agent_session_id"]
-            a: dict[str, Any] = {"cwd": (s.k.cwd if s.k else "") or s.g["cwd"], "label": s.g["na"], "kengen": ken}
-            a.update({"commandArgv": ["agy", "--conversation", sid]} if s.ai == "agy" else {"target": s.ai.lower(), "resumeSessionId": sid, **(MO.kidou(s.ai, mo, s.k.effort) if mo and mo != MO.ichiran()[s.ai]["mo0"] else {})})
-            try:
-                p = str(self.gb.b.send_request("pane.spawn_tab", a)["sessionId"])
-            except RuntimeError as e:
-                return {"ok": False, "w": f"{b} のセッションは終わったが、GoalDesk で開き直せなかった。もう一度送ると、続きから開く", "aya": str(e)[:200]}
-            if not (OK.matsu(lambda: (x := self._seki(i)) and x.g["session_id"] == p, 60, .5) and (self._hiraita(i, p) if AS.claude_gata(s.ai) else self._hiraita2(i, p, s.ai))):
-                return {"ok": False, "w": "GoalDesk に移したが、入力欄がまだ使えない。左に出てから、もう一度送る"}
+                return {"ok": False, "w": f"{b} では、もう別の会話を開いている。まだ{'止めて' if tomeru else '送って'}いない"}
+            if w := self.owaraseru(s, pid, b, tomeru):
+                return {"ok": False, "w": w}
             return {"ok": True, "w": "止めて、GoalDesk に移した"} if tomeru else None
 
     def _watasu(self, s: US.Seki, t: OK.Seki, bun: str) -> None:
@@ -600,9 +636,9 @@ class Jibun(TO.Todokeru):
         self.gb.ichi = self.hon.gb.ichi
         return i
 
-    def tojiru(self, i: str) -> dict[str, Any]:
-        r = super().tojiru(i)
-        return r if r["ok"] else {**r, "w": "セッションのプログラムが終わらなかった。もう一度閉じる"}
+    def tojiru(self, i: str, mada: Any = None) -> dict[str, Any]:
+        r = super().tojiru(i, mada)
+        return {**r, "w": "セッションのプログラムが終わらなかった。もう一度閉じる"} if "aya" in r else r
 
     def nazukeru(self, i: str, na: str) -> dict[str, Any]:
         if i in self.hon.gb.z:
@@ -734,16 +770,16 @@ class Soto:
             return self.td.neru.ukeru(p, o, s)
         if g["utsu"] and p != "/api/yonda":
             if p == "/api/kotaeru":
-                if not s.k or not s.k.toi or s.k.toi["id"] != str(o["toi"]):
+                if not s.k or not s.k.toi or s.k.toi.get("view_id", s.k.toi["id"]) != str(o["toi"]):
                     return {"ok": False, "w": TO.TOJITA}
                 p, o = "/api/okuru", {**o, "w": KO.kotae_bun(s.k.toi["q"], o["k"])}
                 if not o["w"]:
                     return {"ok": False, "w": "選んだ番号が、選択肢に無い"}
             if r := self.td.utsusu(i, p == "/api/tomeru"):
                 return r
-            if not (s := self.kore(i)):
+            if not (s := self.kore(i)) or not s.g["ji"]:
                 return {"ok": False, "w": "GoalDesk に移したが、まだ一覧に出ていない。出てから、もう一度送る"}
-            g = dict(s.g)
+            return self._ukeru(p, {**o, "tsu": s.g["tsu"]})
         with self.gb.b.kimeru(g["session_id"]):
             r = self.suru(p, o, i, s)
         return {**r, "g": {**r["g"], "tsu": g["tsu"]}} if r.get("g") else r
@@ -791,7 +827,7 @@ class Soto:
         if s.g["ji"] and p == "/api/moji":
             return self.td.moji(i, str(o["w"]))
         if s.g["ji"] and p == "/api/tojiru":
-            return self.td.tojiru(i)
+            return self.td.tojiru(i, o.get("mada"))
         if s.g["ji"] and p == "/api/nazukeru":
             return self.td.nazukeru(i, str(o["n"]))
         return {"ok": False, "w": f"{b} で開いているセッションでは、これは使えない。{b} でする"}

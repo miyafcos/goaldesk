@@ -140,7 +140,7 @@ const miHazusu = b => { noteKesu(n => n.mi === b); const y = MIX.get(b); if (y) 
 /* 控えが届いた。変わったら true */
 function miIre(l){
   const j = JSON.stringify(l); if (j === MIJ) return false; MIJ = j; const mae = MITO, ari = new Set(l.map(x => x.ban)); MITO = l; OKUBUN.forEach(o => { if (ari.has(o.ban)) o.mita = 1; });
-  for (const x of mae) if (!ari.has(x.ban)) miHazusu(x.ban);      // ほかの端末で送り直したか、届いていたと分かった
+  for (const x of mae) if (!ari.has(x.ban)) { NBYAME.delete(x.ban); miHazusu(x.ban); }      // ほかの端末で送り直したか、届いていたと分かった
   drawNote(); okuKaku(); return true;
 }
 
@@ -148,18 +148,32 @@ function miIre(l){
 /* 触っている間 (最後に触ってから 3 分)・書きかけがある間・大きく見ている間・動画を流している間は、見ている物を勝手に入れ替えない */
 let SAWATTA = 0; const miteru = k => { const r = R(); return (r.a === k || r.b === k || (r.v === 'seki' && 's-' + r.a === k)) && (Date.now() - SAWATTA < 180000 || !!$('#bun').value.trim() || $('#zoom').open || !!NAO || $$('#naka video,#naka audio').some(v => !v.paused)); };
 /* 開いている席の質問と報告が先。木の物は、期日の近い順。席の報告が木より前なら、木の方で見せる (同じ事を 2 回出さない) */
-function junKumu(){
-  const mae = JUN.join(), l = []; okuriOwari();
+function junKumu(seiri = true){
+  if (seiri) okuriOwari();
+  const mae = JUN.join(), l = [];
   for (const z of [...SK_.values(), ...nokoL()]) {
-    const k = 's-' + z.id; if (!matsuS(z)) { if ((R().v === 'seki' && R().a === z.id) || okuK(k)) { I[k] = imaKoto(z); continue; } if (I[k] && miteru(k) && !z.mita && !OKURI.has(k)) { I[k].mata = 1; l.push(k); } else delete I[k]; continue; }
-    I[k] = {id:k, seki:z.id, g:z.g || 'cho', name:z.t, st:'you', q:z.q || '', at:mi(z.at), st0:z.st, when:'', steps:[]};
+    const k = 's-' + z.id; if (!matsuS(z) && !(PINS.has(z.id) && !ugoki(z))) { if ((R().v === 'seki' && R().a === z.id) || okuK(k)) { I[k] = imaKoto(z); continue; } if (I[k] && miteru(k) && !z.mita && !OKURI.has(k)) { I[k].mata = 1; l.push(k); } else delete I[k]; continue; }
+    I[k] = {id:k, seki:z.id, g:z.g || 'cho', name:z.t, st:'you', q:z.q || '', at:mi(z.at || z.s || 0), st0:z.st, when:'', steps:[]};
     if (OKURI.has(k) || (mi(z.at) <= KIT && !['toi', 'kaku', 'kire'].includes(z.st) && Object.keys(KUSARI).some(i => I[i]?.st === 'you' && !kotaeta(i) && kaiwaOf(i) === z.id))) continue;
     l.push(k);
   }
-  const s = k => shouS(k) ? -1 : ({toi:0, kaku:0, mon:1, kire:2, hou:3}[I[k].st0]); l.sort((a, b) => s(a) - s(b) || I[b].at - I[a].at);
+  // PC は「何分前」と同じ時刻の新しい順。質問から報告に移った行にも以前の分類を持ち越さない。
+  const s = k => shouS(k) ? -1 : ({toi:0, kaku:0, mon:1, kire:2, hou:3}[I[k].st0] ?? 4);
+  l.sort((a, b) => (IP ? s(a) - s(b) : 0) || I[b].at - I[a].at);
   /* 同じ用件が、席の新しい報告として上に出ているときは、木の方を重ねて出さない */
   const m = Object.keys(KUSARI).filter(k => I[k].st === 'you' && !TOJIG.some(g => g.id === I[k].g) && !OKURI.has(k) && !KOTAE.has(k) && (miteru(k) || (!kotaeta(k) && !(l.includes('s-' + kaiwaOf(k)) && SK_.get(kaiwaOf(k))?.st !== 'kire' && itemOf(kaiwaOf(k)) === k)))), t = k => { const x = kigen(I[k].when); return x < Infinity ? x : 1e6 - (KUSARI[k].at(-1)?.[1] || 0); };
-  JUN.length = 0; JUN.push(...l, ...m.sort((a, b) => t(a) - t(b))); okukMiru(l); return mae !== JUN.join();
+  const keys = l.concat(m.sort((a, b) => t(a) - t(b)));
+  JUN.length = 0;
+  if (IP) JUN.push(...keys);
+  else {
+    // 画面と同じ見出し順で「次の 1 件」へ進む。未固定の会話は時刻順、期限のある物は期限順を保つ。
+    const pin = k => hnPinJun(I[k].seki || kaiwaOf(k));
+    for (const [, rows] of yrKumi(keys)) {
+      if (PINS.size) rows.sort((a, b) => pin(b) - pin(a));
+      JUN.push(...rows);
+    }
+  }
+  okukMiru(l); return mae !== JUN.join();
 }
 /* 送った物を、まだ開いているか。報告が届いて「あなたの番」に戻ったら、そこで終わり */
 function okukMiru(l){
@@ -171,7 +185,15 @@ function okukMiru(l){
 let SVER = 0;                                                         // mycmux の外のセッションの版
 function ireru(o){
   const r = {seki:[], owari:[], kaiwa:[], jun:false, hajimari:[]}; ZURE = o.now - Date.now() / 1000; r.mi = !!o.mi && miIre(o.mi); if (o.jou) JOU = o.jou; const sh = shouIre(o.shou, o.shoun); if (o.jun) JUNM = o.jun; if (o.teian) { teianIre(o.teian); r.teian = true; } if (o.dekita) { EVER = o.e; eDekita(o.dekita); }
-  if (o.sv) SVER = o.sv; if (!o.jun && !sh) { VER = o.v; r.jun = junKumu(); const n = SE.length, l = SE.filter(z => ugoki(z) || okuri(z.id)); if (l.length < n) { SE.length = 0; SE.push(...l); r.retsu = true; } return r; }
+  // 送信待ちの終了と配達失敗を反映してから、同じ状態で両方の一覧を作る。
+  function ichiran(rows){
+    okuriOwari();
+    r.retsu = nbNarabe(rows.filter(z => z && (ugoki(z) || okuri(z.id))));
+    r.jun = junKumu(false);
+    return r;
+  }
+  if (o.sv) SVER = o.sv;
+  if (!o.jun && !sh && !o.kaiwa?.length && !o.seki?.length) { VER = o.v; return ichiran(SE); }
   r.shou = sh; VER = o.v; if (o.jun) AYA = o.aya || '';
   (o.kaiwa || []).forEach(s => { kaiwaIre(s); r.kaiwa.push(s.id); });
   if (o.noko) { TOJIQ.clear(); o.noko.forEach(z => TOJIQ.set(z.id, {...z, toji:1})); }
@@ -180,8 +202,341 @@ function ireru(o){
   (o.seki || []).forEach(z => { if (Date.now() - (TOJITA.get(z.id) || 0) < 8000) return; z.item = ''; SK_.set(z.id, z); r.seki.push(z.id); (z.fs || []).forEach(([i]) => fvKawatta(i, z.at)); });
   shouKasaneru(); [...SK_.keys()].forEach(k => { if (!JUNM.includes(k) && (TOJIQ.has(k) || !(I['s-' + k] && miteru('s-' + k)))) SK_.delete(k); });
   SK_.forEach(z => { z.item = itemOf(z.id); if (mae.get(z.id) && !ugoki(z)) r.owari.push(z.id); if (ugoki(z) && mae.get(z.id) === false) r.hajimari.push(z.id); });
-  okuriOwari(); const jun = JUNM.map(i => SK_.get(i)).filter(z => z && (ugoki(z) || okuri(z.id))), a = SE.map(z => z.id).join();
-  /* 左の並びは、動き出した順に固定する。描き直すたびに順が入れ替わると、目で追えなくなる */
-  kariOwari(); const mo = new Map(SE.map((z, n) => [z.id, n])); jun.forEach(z => { if (!mo.has(z.id)) mo.set(z.id, hajimeNo(z)); }); jun.sort((x, y) => mo.get(x.id) - mo.get(y.id) || y.h - x.h); SE.length = 0; SE.push(...jun);
-  r.retsu = a !== SE.map(z => z.id).join(); r.jun = junKumu(); return r;
+  kariOwari();
+  return ichiran(JUNM.map(i => SK_.get(i)));
+}
+
+/* ---------- 左の欄の並び。ゴールごとに分け、本人が最後に話しかけた順に、新しい物を上にする。ゴールどうしも、ゴールの中も同じ ---------- */
+/* ほかのセッションが送ってきた連絡。会話の記録では、本人の言葉と同じ形で届く */
+const NB_REN = /^(?:急ぎです[。、] ?)?(?:[^\n]{0,80}?(?:席|会話|母艦|セッション)[ (（]*(?:会話 ?)?[0-9a-f]{8}(?![0-9a-f])(?: ?(?:[)）]|[(（][^)）\n]{0,40}[)）])? ?から(?:$|[)）】\]。、・:：]|です|送っています|追補|の続き|[^。\s]{1,12}の(?:席へ|相談)|の?(?:連絡|相談|返事|知らせ|頼み|引き渡し|受け渡し)(?=$|[。・:：、\s]|です))| の問いの画面(?:への自由記入|で[^。\n]{1,24}(?:選んだ|答えた)))|[^\n。]{0,40}?(?:席|母艦|セッション|」のタブ)(?: ?[(（][^)）\n]{0,40}[)）])? ?から(?:$|[\s。、・:：]|\d* ?件|です|の?(?:連絡|相談|知らせ|お知らせ|自動の知らせ|引き継ぎ|引き渡し|受け渡し|取り次ぎ|頼み|依頼|返事|伝言)(?=$|[。・:：、\s]|です))|[^\n]{0,90}?本人の(?:指示|依頼|答え|発言|言葉)(?:で|です|を足|では|の取り次ぎ| ?[(（「])|[^\n]{0,30}からの自動の知らせ|母艦です。)/;
+/* 時刻はサーバーの秒。送信中は送信時刻と文を組にして、同じ文の記録が遅れても順を保つ。 */
+const NBS = new Map(), NBW = new Map(), NBK = new WeakMap(), NBYAME = new Set();
+let NBT = new Map(), NBL = [], nbYoyaku = null;
+// 名前だけの skill も、新しく頼んだ会話の最初の言葉なら記録に残る。
+const nbTaisho = (w, saisho = false) => !NB_REN.test((w || '').trim()) &&
+  !/^\s*[/／](?:compact|model|effort)(?:\s|$)/i.test(w || '') && (saisho || !/^\s*[/／][a-z][\w:-]*\s*$/i.test(w || ''));
+const nbBun = (o, w) => o.waza ? ('/' + o.waza + ' ' + (o.w ?? w)).trim() : o.w ?? w;
+function nbKiroku(s){
+  if (!s) return null;
+  const m = NBK.get(s);
+  const ns = s.say?.length || 0, nk = s.kota?.length || 0;
+  if (m && m.say === s.say && m.kota === s.kota && m.ns === ns && m.nk === nk && m.base === BASE) return m;
+  const a = {say:s.say, kota:s.kota, ns, nk, base:BASE, t:0};
+  // 遅れて追加された記録が末尾にあるとは限らない。
+  s.say?.forEach(([t, w], i) => {
+    const at = BASE + t * 60;
+    if (at >= a.t && nbTaisho(w, i === 0)) { a.t = at; a.w = w; }
+  });
+  s.kota?.forEach(([t]) => {
+    const at = BASE + t * 60;
+    if (at >= a.t) { a.t = at; a.w = null; }
+  });
+  NBK.set(s, a);
+  return a;
+}
+// mitodoke.py の tsumeru・onaji と同じく、空白と記号の全角・半角をそろえる。
+// 短い文は行単位で比べる。長い文は一緒に記録された別の文や、末尾の切れた記録にも対応する。
+const nbTsume = w => w.replace(/[\s\x1c-\x1f\x85]+/g, '').replace(/！/g, '!').replace(/？/g, '?').replace(/／/g, '/');
+const nbGyou = w => w.replace(/^\s*([/／][a-z][\p{L}\p{N}_:-]*)[ \u3000]+/u, '$1\n')
+  .split(/[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]/).map(nbTsume).filter(Boolean);
+function nbOnaji(w, y){
+  const t = nbTsume(w), u = nbTsume(y);
+  if (!t || t === u) return !!t;
+  const atama = [...t.slice(0, 40)].slice(0, 20);
+  if (atama.length === 20 && u.includes(t)) return true;
+  const a = nbGyou(w), b = nbGyou(y);
+  if (b.some((_, i) => a.every((s, j) => b[i + j] === s))) return true;
+  // 閉じた会話への答えは、画面で選んだ文に質問を添えて記録する。
+  if (/^「[\s\S]*?」の答え[:：]/.test(y) && t === nbTsume(y.replace(/^「[\s\S]*?」の答え[:：]/, ''))) return true;
+  const n = atama.length === 20 && y.length > 550 && [...y].length > 550 ? u.indexOf(atama.join('')) : -1;
+  return n >= 0 && t.startsWith(u.slice(n));
+}
+const nbAtaru = (x, k) => k.w == null ? x.kota : !!x.w && nbOnaji(x.w, k.w);
+// 一つの記録に対応する控えは一つ。記録を時刻順に照合し、同文のうち先に送った分から除く。
+// 記録の丸めは 6 秒。送信前からあった記録と、3 分以上後の同文は照合しない。
+function nbShougou(sent, k){
+  const mada = new Set(sent), rows = [];
+  if (!sent.length || !k) return {mada, t:k?.t || 0};
+  const first = sent[0].t - 6;
+  if (k.t < first) return {mada, t:k.t};
+  const add = (sec, w, i) => { if (sec >= first) rows.push({t:sec, w, i}); };
+  k.say?.forEach(([t, w], i) => { if (BASE + t * 60 >= first && nbTaisho(w, i === 0)) add(BASE + t * 60, w, i); });
+  k.kota?.forEach(([t], i) => add(BASE + t * 60, null, i));
+  if (!k.say && !k.kota) add(k.t, k.w, 0);
+  // 送信時点で既にあった記録は、丸めで時刻が先に見えても後続の発言ではない。
+  const last = sent[sent.length - 1];
+  let t = 0;
+  for (const r of rows.sort((a, b) => a.t - b.t)) {
+    let match;
+    for (const x of mada) {
+      if (r.t < x.t - 6) break;
+      if (r.i < (r.w == null ? x.nk : x.ns) || r.t >= x.t + 180) continue;
+      if (nbAtaru(x, r) || (!x.w && r.w != null)) { match = x; break; }
+    }
+    if (match) mada.delete(match);
+    else if (r.i >= ((r.w == null ? last.nk : last.ns) ?? 0)) t = r.t;
+  }
+  return {mada, t};
+}
+function nbOkuri(a){
+  const l = [];
+  for (let x = a; x; x = x.mae) if (!x.dame) l.push(x);
+  return l.reverse();
+}
+function nbToki(a, k, sent){
+  if (!a) return k?.t || 0;
+  if (!k || k.t <= a.t) return a.t;
+  if (k.t >= a.t + 180) return k.t;
+  return Math.max(a.t, nbShougou(sent || nbOkuri(a), k).t);
+}
+function nbOkutta(id, w, t, kota = false, hajime = false){
+  const mae = NBW.get(id), k = nbKiroku(SK[id]);
+  // 取り消し用に直前の送信は残す。既に照合が終わった分や古い控えは連結から外す。
+  if (mae) mae.deta = !nbShougou(nbOkuri(mae), k).mada.size;
+  if (mae && (mae.deta || t >= mae.t + 180)) {
+    delete mae.mae;
+    delete mae.oku;
+  }
+  const x = {w, t, kota, mae, ns:hajime ? 0 : k?.ns || 0, nk:hajime ? 0 : k?.nk || 0};
+  NBS.set(id, t); NBW.set(id, x);
+  return x;
+}
+// 送る前の記録を残す。後から送った文があれば、その文の時刻は取り消さない。
+function nbModosu(id, x, ban, keys){
+  if (ban) {
+    // 停止より先に取得を始めた控えが遅れて届いても、元に戻した順を保つ。取得の上限は 20 秒。
+    NBYAME.add(ban);
+    // 一覧に残る番号は miIre で消滅を確認するまで除く。
+    setTimeout(() => { if (!MITO.some(x => x.ban === ban)) NBYAME.delete(ban); }, 30000);
+  }
+  let a = x?.mae;
+  if (x) {
+    x.dame = true;
+    if (NBW.get(id) !== x) return false;
+    while (a?.dame) a = a.mae;
+    if (a) { NBW.set(id, a); NBS.set(id, a.t); }
+    else { NBW.delete(id); NBS.delete(id); }
+  }
+  const ob = OKUBUN.get(id);
+  if (ban && ob && ob.ban !== ban) return false;
+  if (nbYoyaku?.id === id) nbYoyaku = null;
+  OKUBUN.delete(id);
+  (keys || ob?.keys || ['s-' + id]).forEach(k => OKURI.delete(k));
+  // 先の送信がまだ動き出す前なら、その送信待ちの行も戻す。
+  if (a?.oku) {
+    const {bun, stamp} = a.oku;
+    delete a.oku;
+    if ((imaS() - stamp[0] < 60 || OKUTTERU.has(bun.ban)) && (SK[id]?.say?.length || 0) <= bun.n) {
+      OKUBUN.set(id, bun);
+      bun.keys.forEach(k => OKURI.set(k, stamp));
+    }
+  }
+  return true;
+}
+const nbMada = x => x.s && x.st !== 'dame' && !NBYAME.has(x.ban) && nbTaisho(x.w);
+// 会話の記録より新しい頼みだけを返す。同じ送信の控えが端末とサーバーにあれば端末の文を使う。
+function nbSouShin(id){
+  const l = nbOkuri(NBW.get(id));
+  const bans = new Set(l.map(x => x.ban).filter(Boolean));
+  for (const x of MITO) if (x.s === id && !bans.has(x.ban) && nbMada(x)) l.push(x);
+  return l.sort((a, b) => a.t - b.t);
+}
+function nbIrai(id){
+  const {mada, t} = nbShougou(nbSouShin(id), nbKiroku(SK[id]));
+  return [...mada].reverse().filter(x => x.t >= t && !x.deta).map(x => x.iri ?? x.w).filter(Boolean);
+}
+const nbG = (g, id) => {
+  const h = HAJIMETA.get(id);
+  if (g && h) h.gMita = true;
+  const a = g || (!h?.gMita && h?.g) || '', x = SAKI[a] || a;
+  return NARABI[x] && GN[x] && !GN[x].log ? x : '';
+};
+const nbKazu = l => l.filter(z => !shizuka(z) && z.st !== 'tome').length;
+const nbId = (a, b) => a === b ? 0 : a < b ? -1 : 1;
+const nbKey = y => y.z ? y.z.id : 'kari-' + y.x.t;
+const nbJun = () => JSON.stringify(NBL.map(x => [x.g, x.l.map(y => [nbKey(y), !!y.oya])]));
+/* ゴールの時刻には閉じた会話も含める。記録の時刻は丸めてあるので、同時刻は端末や更新履歴に依存しない ID 順。 */
+function nbNarabe(l = SE.slice()){
+  const mae = nbJun(), oku = new Map(), toki = new Map(), gt = new Map(), groups = new Map();
+  // 送信の応答のあとで、配達の失敗が控えに出ることもある。
+  let dame = false;
+  for (const x of MITO) {
+    if (!x.s || !x.ban || x.st !== 'dame') continue;
+    let a = NBW.get(x.s);
+    while (a && a.ban !== x.ban) a = a.mae;
+    if (!a || a.dame || OKUTTERU.has(x.ban)) continue;
+    if (nbModosu(x.s, a, x.ban)) l = l.filter(z => z.id !== x.s || ugoki(z) || okuri(z.id));
+    dame = true;
+  }
+  NBS.forEach((t, id) => oku.set(id, NBW.get(id)?.t === t ? NBW.get(id) : {t}));
+  for (const x of MITO) {
+    if (!nbMada(x) || (oku.get(x.s)?.t || 0) >= x.t) continue;
+    let a = NBW.get(x.s);
+    while (a && (!x.ban || a.ban !== x.ban)) a = a.mae;
+    if (!a) oku.set(x.s, x);
+  }
+  const time = id => {
+    if (!toki.has(id)) toki.set(id, nbToki(oku.get(id), nbKiroku(SK[id]), oku.has(id) && MITO.length ? nbSouShin(id) : null));
+    return toki.get(id);
+  };
+  const ue = (g, t) => gt.set(g, Math.max(gt.get(g) || 0, t));
+  const tasu = (g, y) => {
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(y); ue(g, y.t);
+  };
+  // 親子関係が循環していても、必ず 1 本は表示する。
+  const rows = new Map(l.map(z => [z.id, z])), oya = new Map(), kumi = new Map();
+  rows.forEach(z => z.ag?.forEach(a => {
+    if (a.se && rows.has(a.se) && a.se !== z.id && (!oya.has(a.se) || z.id < oya.get(a.se))) oya.set(a.se, z.id);
+  }));
+  rows.forEach(z => {
+    let root = z.id;
+    const path = [];
+    while (oya.has(root)) {
+      const at = path.indexOf(root);
+      if (at !== -1) { root = path.slice(at).sort()[0]; break; }
+      path.push(root); root = oya.get(root);
+    }
+    if (!kumi.has(root)) kumi.set(root, []);
+    if (z.id !== root) kumi.get(root).push(z);
+  });
+  // 子の最初の言葉は親が渡した指示。別のゴールに付いた子や、親の一覧に残る終了済みの子も除く。
+  const koId = new Set(oya.keys());
+  SK_.forEach(z => z.ag?.forEach(a => {
+    if (a.se && a.se !== z.id && !rows.has(a.se)) koId.add(a.se);
+  }));
+  SEKI.forEach(s => {
+    if (!koId.has(s.id)) ue(nbG(SK_.get(s.id)?.g ?? s.g, s.id), time(s.id));
+  });
+  kumi.forEach((ko, id) => {
+    const z = rows.get(id), t = time(id);
+    ko.sort((a, b) => time(b.id) - time(a.id) || nbId(a.id, b.id));
+    tasu(nbG(z.g, id), {z, ko, t});
+  });
+  KARI.forEach(x => tasu(nbG(x.g), {x, t:x.at ?? x.t + ZURE}));
+  NBT = toki;
+  // 「話しかけた順」では、見出しの無い 1 つのまとまり (g が null) にする。
+  NBL = (nbEra('narabi') === 'hira' && groups.size ? [[null, [...groups.values()].flat()]] : [...groups]).map(([g, a]) => {
+    // 見出しの順は変えず、同じゴール内だけで最後にピンを付けた会話を先頭にする。
+    a.sort((x, y) => hnPinJun(y.z?.id) - hnPinJun(x.z?.id) || y.t - x.t || nbId(nbKey(x), nbKey(y)));
+    return {g, t:gt.get(g), l:a.flatMap(y => y.x ? [y] : [y, ...y.ko.map(z => ({z, oya:y.z.id, t:time(z.id)}))])};
+  }).sort((a, b) => b.t - a.t || nbId(a.g, b.g));
+  SE.length = 0;
+  for (const x of NBL) for (const y of x.l) if (y.z) SE.push(y.z);
+  return dame || mae !== nbJun();
+}
+
+/* 自分のゴール、着手済み、タスク番号の順に選ぶ。統合前のゴール名に含まれる数字は除く。 */
+const nbTB = id => String(id).split('.').at(-1);
+// 対象が残るかを調べる。未知の語があれば、以前の仕事に戻さず、今の頼みを表示する。
+const NB_HENJI = 'わかった オーケー おっけー おけ 了解 りょうかい 承知 了承 承認 許可 いいね よい 良い いい ええ 大丈夫 よさそう よくなり ありがとう ありがと お任せ おまかせ あってる 思い なるほど 理解 そう やっほー おん 微妙 むり いや じゃない だめ 十分 ええよ ごめん なし いえ おお 間違い 違和感 わかり 分かり 合っ ちがう';
+const NB_AISATSU = 'よろしく 宜しく すみません よろ お願い おねがい 引き続き ひきつづき';
+const NB_SHIJI = 'これ それ あれ ここ そこ そっち そちら こちら じゃあ えっと 同じよう 同じ おなじ くらい 少し もっと やっぱり すぐ この その あの そのまま さっき 今 いま もう もう一度 もう一回 もっかい 一回 いちど 先に 一度 一旦 いったん 続き つづき 提案 推し 推奨 次の版 最新 きりいいところ 区切りのいいところ 前 あと おすすめ 通り とおり どおり 全部 すべて 全て ぜんぶ 両方 適宜 やり方 順番 順 感じ かんじ 方針 方向 形 一括 詳しく 詳細 短く 最速 正しく 良きよう ほか 君 きみ あなた とりあえず もうちょい やっぱ ちょっと どれ どっち どの どんな ほう また 次 どれくらい なんか なんとか 一緒 一つずつ これ以外 以外 本当 なんで やつ 真ん中 ところ こっち そういう そんなん 先 念のため はず 一番下 隣 最後 逆 半分 結局 ついで';
+// 同じ活用の語幹をまとめる。漢字の直後に別の漢字が来る「入試」「直近」などには一致しない。
+const NB_DOUSHI = [
+  ['進め すすめ 直せ なおせ 変え かえ 見 み 見せ みせ 調べ しらべ 確かめ たしかめ 教え おしえ まとめ 触れ 入れ いれ 替え かえ 差し替え さしかえ 置き換え 上げ あげ 閉じ とじ 考え かんがえ 立て 付け つけ 載せ のせ 始め はじめ 止め とめ 続け つづけ やめ 片付け 任せ まかせ 出 壊れ でき 出来 いけ 行け 済ませ 聞かせ 忘れ 含め やれ 外せ', 'る て た よう ろ れば ず ない られ れ'],
+  ['直 なお 消 け 出 だ 外 はず 足 た 通 とお 戻 もど 試 ため 流 なが 回 まわ 渡 わた 話 はな 探 さが 残 のこ', 'す し せ さ そう'],
+  ['作 つく 送 おく 終わ おわ 止ま とま や 取 と かえ な かか 変わ かわ 触 助か 知 入 あ あが', 'る り れ ら っ ろう'],
+  ['進 すす 頼 たの 読 よ 済', 'む み め ま ん もう'],
+  ['書 か 置 お 開 ひら 動 うご 行 い 聞 き', 'く き い け か こう'],
+  ['急 いそ', 'ぐ ぎ い げ が ごう'],
+];
+const NB_TANOMU = 'やっちゃ しなおし いれかえ 入れ替え 開きなおし そしたら どこ くだし だっ こと なっ なら いこう かくにん した する すれ すれば しよっ しよう ちゃっ ちゃい きて みて おけてる 入替 サシカエ 徹底 復活 させ せ もらえ もらっ もらい くれ くれる いただい いただけ 頂い 頂け いただき 頂き ください 下さい くださっ 下さっ し いたし 致し しと とい とっ とく とこ ておい でおい ていっ 言っ 思っ てたの てたっけ てたより いこっ';
+const NB_SAGYOU = '修正 作成 さくせい 追加 変更 入力 確認 点検 調査 整理 更新 削除 作業 対応 実行 解決 採用 送信 送付 チェック 検討 用意 登録 予約 格納 投稿 公開 配信 展開 再開 続行 反映 はんえい 上書き 同梱 図解 片付け 書き込み 再起動 起動しなおし 起動し直して 記録 テスト通ったら';
+const NB_SHINCHOKU = '進捗 リライト あげれてる つないだ かえってきた でてこん どうなっている 進み具合 完了 まだ いつ ごろ はいった いけとる あがっ なおっ なおり 待っ お待ち おまち まっ どう どういう意味 なぜ どない';
+const NB_GOBI = 'ほしい 願い できます 欲しい 必要 ません ませ です でしょう ます まし ましょう いる て た ず たい しまう おります いらん いらない 要らなすぎる 不要 ない 違う 早く はよ かった ら ろ いって いく いて います いまし る ぽい っぽい じゃ なく くなる がち だけど っけ あり や けば くて';
+const NB_JOSHI = 'を の に は と から ので まで が も へ か よ ね な で だ について かな かね って なら うえ 上 ん だけ では とも けど より';
+const NB_OKIBA = 'キャビネット きゃびねっと 棚 本番 github box dropbox slack スラック line 下書き したがき 下空き dm';
+const NB_NUKU = [NB_HENJI, NB_AISATSU, NB_SHIJI, NB_TANOMU, NB_SAGYOU, NB_SHINCHOKU, NB_GOBI, NB_JOSHI,
+  '本番go pcを再起動 pc再起動 アプリを再起動 アプリ再起動'].join(' ').split(' ');
+const nbKana = w => w.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+const NB_GOSAKI = new Map();
+function nbGoi(w){
+  if (!NB_GOSAKI.has(w[0])) NB_GOSAKI.set(w[0], []);
+  NB_GOSAKI.get(w[0]).push(w);
+}
+NB_NUKU.forEach(nbGoi);
+for (const [stems, ends] of NB_DOUSHI) for (const stem of stems.split(' ')) {
+  // 一段動詞は連用形にもなる。「入れ直して」「見せて」など。
+  if (ends.startsWith('る て')) nbGoi(stem);
+  for (const end of ends.split(' ')) nbGoi(stem + end);
+}
+const NB_SAKI = NB_OKIBA.split(' ');
+// 置き場だけでは除かない。「下書き見せて」は下書き自体が対象。
+function nbKaruI(w, tsuzuki = false){
+  if (!w || !nbTaisho(w) || /^「[\s\S]*」の答え[:：]/.test(w)) return true;
+  const text = w.normalize('NFKC').toLowerCase().trim();
+  const raw = text.replace(/[\p{P}\p{S}\s]/gu, '');
+  const s = /^[ァ-ヶー]+$/.test(raw) && !NB_NUKU.includes(raw) ? nbKana(raw) : raw;
+  if (tsuzuki && /^(?:\d+|[ぁ-ん]|っけ|すわ|てい[ぁ-ん]|るの)$/.test(s)) return true;
+  // 対象を示す助詞が続く名詞や短い語は、返事や動詞に分割しない。
+  if (/(?:順番|形|記録|予約|配信|送信|前|上)を./u.test(s) || /^(?:え|go|ok|おk|した|わたし)[をの]/.test(s)) return false;
+  if (/(?:^|\s)試し(?:$|は|を|の)/.test(text) || /(?:(?:配信|予約|送信|記録)の|ではなく)/.test(s)) return false;
+  if (/下書き[はを](?:サシカエ|差し替|やり直|見|消|直)/.test(s)) return false;
+  const okiba = /(?:[上あ]げ|[入い]れ|[置お]い|[送お]く?っ|[出だ]し|格納|投稿|公開|配信|反映|展開|[作つ]く?っ|書いて|書き込み|用意|お願い|頼|たの|下書きし|とれる|おけ|[にへ]$)/.test(s);
+  // 同じ位置を二度調べない。「してください」のように複数の区切り方があっても処理量は文字数に比例する。
+  const pos = new Set([0]);
+  const an = /^(?:案[a-z0-9]|[a-z0-9ア-エ]案?で|[a-z0-9](?=おk|ok|$))/.exec(s);
+  if (an) pos.add(an[0].length);
+  const modifier = /^(?:(?:昨日|今日|明日|明後日|本日|今週|来週)中?(?=に|まで|で|の|じゃ)|[一二三四五六七八九]つ目?|(?:多|少な|細か|やわらか|柔らか)(?:い|く|かった))/;
+  const reply = /^(?:え|go|ok|おk|はい|りょ|うん)(?=$|[\s\p{P}\p{S}]|はい|ok|おk|了解|承知|です)/u.exec(text);
+  if (reply) pos.add(reply[0].length);
+  if (tsuzuki && s.startsWith('しい')) pos.add(2);
+  // 返事に続けて書いた承認・指示は、助詞で対象を示す場合と区別する。
+  if (/^(?:はい|おk|ok)(?:理解|承認)/.test(s)) pos.add(2);
+  if (/^(?:はい|おk|ok)/.test(s)) for (const verb of NB_GOSAKI.get(s[2]) || []) {
+    if (s.startsWith(verb + 'て', 2) || s.startsWith(verb + 'まし', 2)) pos.add(2 + verb.length);
+  }
+  if (/^(?:あ|んー|じゃ)[、,]/.test(text)) pos.add(text.search(/[、,]/));
+  for (const i of pos) {
+    if (i === s.length) return true;
+    // 「進めてOK」「公開OK」は文末の許可。短い返事として途中の文字を除かない。
+    if (i > 0 && /^(?:ok|おk)(?:です|だ|進め|$)/.test(s.slice(i, i + 5))) pos.add(i + 2);
+    const m = modifier.exec(s.slice(i, i + 10));
+    if (m) pos.add(i + m[0].length);
+    if (i && i === s.length - 1 && 'わえあ'.includes(s[i])) return true;
+    for (const w of NB_GOSAKI.get(s[i]) || []) {
+      if (!s.startsWith(w, i)) continue;
+      if (w === 'た' && !/[いしっんけれえせげめきみじ]/.test(s[i-1] || '') && !s.startsWith('てたら', i - 1)) continue;
+      if (/^(?:出|上)$/.test(w) && /\p{Script=Han}/u.test(s[i+1] || '')) continue;
+      pos.add(i + w.length);
+    }
+    if (okiba && s.startsWith('メール', i) && /^メールの?下書き/.test(s.slice(i, i + 8))) pos.add(i + 'メール'.length);
+    if (okiba) for (const w of NB_SAKI) {
+      if (!s.startsWith(w, i)) continue;
+      const j = i + w.length;
+      // 条件と対象の環境を明記した依頼では環境名を残す。
+      if (w === '本番' && s.endsWith('たら', i)) continue;
+      pos.add(j);
+      if (s.startsWith('からとれるように', j)) pos.add(j + 'からとれるように'.length);
+    }
+  }
+  return false;
+}
+function nbKen(z){
+  const own = nbG(z.g, z.id), tasks = [];
+  for (const g of TB_K()) for (const t of haG(g)) {
+    if (!t.ka.includes(z.id)) continue;
+    const st = tj(t);
+    if (st !== 'done' && t.n) tasks.push({g, t, mada:Number(st === 'mada' || st === 'aite')});
+  }
+  tasks.sort((a, b) => Number(b.g === own) - Number(a.g === own) || a.mada - b.mada ||
+    nbTB(b.t.id).localeCompare(nbTB(a.t.id), 'en', {numeric:true}) || nbId(a.g, b.g));
+  const task = tasks[0]?.t.n, title = (z.t || '').replace(/…$/, '').trim();
+  if (task && task !== z.t && task !== title) return [task, 0];
+  const usable = w => nbTaisho(w) && !nbKaruI(kotobaMi(w));
+  let y = nbIrai(z.id).find(usable);
+  if (!y) {
+    let at = -Infinity;
+    const say = SK[z.id]?.say || [];
+    for (let i = say.length - 1; i >= 0; i--) {
+      const [t, w] = say[i];
+      if (t > at && usable(w)) { at = t; y = w; }
+    }
+  }
+  const w = kotobaMi(y || z.tano || '');
+  if (!y && nbKaruI(w)) return ['', 0];
+  const b = title && w.startsWith(title) ? w.slice(title.length).replace(/^[\s。、．,]+/, '') : w;
+  if (!b || (b !== w && nbKaruI(b, true))) return ['', 0];
+  return [marume(b === w ? b : '…' + b, 160), y ? 1 : 0];
 }

@@ -9,7 +9,7 @@ from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
 
-from . import bot_heya, bot_kao, bot_kouho, bot_settei, bot_suru, bot_toki, bot_tokoro
+from . import bot_heya, bot_kao, bot_kouho, bot_settei, bot_storage, bot_suru, bot_toki, bot_tokoro
 from .bot_ai import Ai
 from .bot_dai import Dai, JST, Obj, TE, bango, bangou_ka, bun, jidai, sagasu
 from .bot_kotae import moji
@@ -19,6 +19,7 @@ from .bot_ugokasu import Ugokasu, oboeru
 from .bot_zai import saigo_wa_bot
 
 RAN = {
+    "storage": "b action",
     "an": "w moto", "tsukuru": "d ireru moto", "kaeru": "b s to", "on": "b s on",
     "ugokasu": "b s", "tanomu": "b w oya", "kotae": "b n v", "yaru": "b n l", "yaranai": "b n",
     "tame": "b s d", "tomeru": "b tame an oya", "oboe": "b w n", "hazusu": "b s",
@@ -98,6 +99,7 @@ class Api:
                  *, bokan: Path = bot_kouho.BOKAN):
         self.lock = threading.RLock()
         self.ts = tsunagi
+        self.storage = bot_storage.Storage(data)
         self.ai = ai or Ai(data, tsunagi)
         self.dai = Dai(data)
         if ai is None:
@@ -193,6 +195,8 @@ class Api:
         return {"log": [self._miseru(x) for x in rows], "saki": saki}
 
     def yomu(self, path: str, query: Obj | None = None) -> Obj:
+        if path == "/api/bot/storage":
+            return self.storage.view()
         if path == "/api/bot/v":
             # 進捗は辞書ごと交換する。設定の書き込みや送信の完了を待たない。
             return deepcopy(self._v())
@@ -211,6 +215,7 @@ class Api:
         with self.lock:
             aru = set(self.dai.ushi) | {s.get("moto") for b in self.dai.bots for s in b["shigoto"]}
             result = {**deepcopy(self._v()), "jidou": bot_toki.JIDOU,
+                      "storage": self.storage.available,
                       "bots": [self._bot(b) for b in self.dai.bots if not b.get("archive")],
                       "shimau": [self._bot(b) for b in self.dai.bots if b.get("archive")],
                       "heya": [{**deepcopy(x), **self._tokoro(x["id"])} for x in self.dai.heya if not x.get("archive")],
@@ -257,6 +262,11 @@ class Api:
         d, u = self.dai, self.u
         if u.owari:
             raise ValueError("終了しているところなので、始めていない")
+        if k == "storage":
+            action = o.get("action")
+            if jidou or b != "storage" or action not in ("pause", "resume", "run"):
+                raise ValueError("容量整理の操作を選び直してほしい")
+            return {"ok": True, "storage": self.storage.control(action)}
         if k == "tomeru":
             return u.tomeru(o)
         if k == "on" and not bot_toki.JIDOU:

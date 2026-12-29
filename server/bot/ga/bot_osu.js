@@ -55,6 +55,7 @@
     if (BZ.teOsu(el) || BZ.osuT(el)) return;
     const {a,i,n,v,k,j,kind} = el.dataset, b = tokoro();
     switch (a) {
+      case 'storage': BZ.storageAction(v); return;
       case 'retry':
         for (const [key,item] of S.mono) if (item === false) S.mono.delete(key);
         el.disabled = true; el.textContent = 'つないでいる';

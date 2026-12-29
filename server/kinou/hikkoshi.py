@@ -5,7 +5,7 @@
 控えは、押したときに全部の分を書いておく。途中で mycmux が終わっても、残りの会話は一覧から消えない。GoalDesk のサーバーを起動し直しても、続きから移す。
 
 控えの ma    1 = タブはまだ mycmux にある。やめると、控えを消す
-             2 = 閉じるように頼んだ。mycmux は、返事が時間切れになってから閉じることがあるので、結果が分かるまで控えを消さない
+             2 = 閉じるように頼んだ。mycmux は、返事が時間切れになってから閉じることがあるので、結果が分かるまで控えを消さない。本人のターミナルの物も、終わるのに何分もかかることがある (pro = そのプロセス)
              3 = 閉じるように頼んだが、移す物ではない (移すのをやめた・文を送るために閉じた)。閉じていれば GoalDesk の物にし、残っていれば mycmux の物に戻す
 data/nokotta_tabu.json   GoalDesk の物になった会話のうち、mycmux にタブが残っているかもしれない物 {会話の番号: {t: 時刻}}。タブがあれば閉じる。yame = 移すのをやめた。閉じずに、隠すのだけをやめる。
                          mycmux を起動し直すと、見えているタブは自動で続きから動く。残しておくと、同じ会話が 2 つのプロセスで動いて、記録が混ざる
@@ -22,6 +22,7 @@ from typing import Any
 
 import agento as AG
 import ai_shurui as AS
+import hikitsugi as HT
 import hikkoshi_hoka as HH
 import jimae as JM
 import kako
@@ -29,6 +30,7 @@ import nemuri as NE
 import okuri as OK
 import psutil
 import soto as SO
+import soto_shita as SS
 import todokeru as TO
 import ugoku_seki as US
 import yomu as Y
@@ -40,12 +42,14 @@ TABU = Hikae(lambda: TABU_P, str, lambda: JM.YOMUDAKE)
 MA = 5                                           # まだ移せない物を見直す間隔 (秒)
 OCHITSUKU = 10                                   # 番が終わってから、移してよいとみなすまでの秒
 SABU = 600                                       # サブエージェントの記録が、最後に書かれてからこの秒までは、まだ動いているとみなす
-KIERU = 60                                       # タブが一覧に無くなってから、本人が mycmux で閉じたとみなすまでの秒。mycmux は、起動した直後には全部のタブを答えないことがある
+KIERU = 60                                       # 一覧に無くなってから、本人が閉じたとみなすまでの秒。mycmux は、起動した直後には全部のタブを答えないことがある
 AKIRAME = 300                                    # 閉じるように頼んだタブが、この秒を過ぎても残っていれば、もう閉じないとみなす
 FURUI = 10                                       # 閉じてからこの秒のあとに取った一覧にも、閉じたタブがあれば、戻ってきた物とみなす
 SAGYOU, KAKUNIN, NAI = "作業中", "確認を待っている", "プロセスが見つからない"
 TOJINAI, KOTAENAI = "mycmux がタブを閉じなかった", "mycmux が応えない"
+HOKA_ARU, HOKA_FUMEI = "そのターミナルで、別の会話を開いている", "ほかの会話を開いていないかを、まだ確かめられない"      # Codex だけ
 KOTOWARI = re.compile("busy|last tab|unsaved|needs_confirmation")      # 閉じていないと分かる断り。ほかの失敗は、あとから閉じることがある
+ANTHROPIC = re.compile("ANTHROPIC_(?:API_KEY|AUTH_TOKEN|BASE_URL)$|CLAUDE_CODE_USE_")
 
 
 def pid_of(s: US.Seki) -> int:
@@ -89,9 +93,21 @@ def okure(k: Y.Kaiwa, pid: int) -> bool:
     return o.get("status") in ("idle", "shell") and k.ugoki > float(o.get("statusUpdatedAt") or 0) / 1000 + 3
 
 
-def betsu(pid: int) -> bool:
-    """mycmux で、そのタブだけ別のアカウントを選んで起動した物か。移すと、何も言わずに PC 全体のアカウントに替わってしまう"""
-    return not {"CLAUDE_CODE_OAUTH_TOKEN", "CODEX_HOME", "GROK_HOME"}.isdisjoint(psutil.Process(pid).environ())
+def betsu(s: US.Seki, pid: int) -> bool:
+    """そのセッションだけ別のアカウントか API キーを選んで起動した物か。移すと、何も言わずに PC 全体のアカウントに替わってしまう。claude-codex は、宛先とキーを環境変数で受け取るのがふつうなので、ANTHROPIC の環境変数は見ない"""
+    e = psutil.Process(pid).environ()
+    return not {"CLAUDE_CODE_OAUTH_TOKEN", "CODEX_HOME", "GROK_HOME"}.isdisjoint(e) or s.ai == "Claude" and any(e.get(k) != os.environ.get(k) for k in {*e, *os.environ} if ANTHROPIC.match(k))
+
+
+def kotaekake(t: OK.Seki) -> str:
+    """質問を開いているターミナル t で、本人が答えかけているか。止めると、その答えが消える。分からないときも、止めない"""
+    try:
+        q = SO.kotae_kata().scan_ask_question([w for x in t.gamen() if (w := str(x.w).strip())])
+    except OSError:
+        q = None
+    if not q or q.get("layout"):
+        return "質問に答えかけているか、質問の画面を読めない"
+    return "質問に答えかけている" if q["kind"] == "review" or any(y["answered"] for y in q["tabs"]) or any(o.get("checked") or "draft" in o for o in q["options"]) else ""
 
 
 def moderu(s: US.Seki) -> dict[str, Any]:
@@ -104,9 +120,9 @@ def hikitsugu(s: US.Seki, pid: int) -> dict[str, Any]:
     p, ai = psutil.Process(pid), s.ai.lower()
     c = p.cmdline()
     ken = JM.kengen(ai, c)
-    if "--append-system-prompt" in c[:-1]:       # 編成で起動したセッションに、mycmux が足した説明
-        n = c.index("--append-system-prompt")
-        ken += c[n:n + 2]
+    for n, x in enumerate(c[:c.index("--")] if "--" in c else c):
+        if x.partition("=")[0] == "--append-system-prompt":      # 編成で起動したセッションに、mycmux が足した説明
+            ken += c[n:n + 1 + ("=" not in x)]
     return {"ai": ai, "na": s.g.get("na"), "cwd": (s.k.cwd if s.k else "") or s.g.get("cwd"), "ken": ken, "env": {k: v for k, v in p.environ().items() if JM.TSURERU.match(k)}, **moderu(s)}
 
 
@@ -125,14 +141,17 @@ class Hikkoshi:
     def __init__(self, hon: TO.Todokeru, soto: SO.Soto) -> None:
         self.hon, self.soto = hon, soto
         self.nokori: dict[str, str] = {}         # 移す会話のうち、まだの物 → まだ移せない理由
+        self.tanonda: dict[str, HH.Tanomi] = {}      # 本人のターミナルで、終わるように頼んだ会話 → そのプロセス
         self.zenbu, self.sunda = 0, 0.0          # 始めたときの本数と、最後に 1 本済んだ時刻
+        self.kieta_n = 0                         # そのうち、移す前に、本人が閉じた本数
         self.mikaki = False                      # 押したばかりで、控えをまだ書いていない
         self.ima_no = ""                         # いま移している会話
         self.kieta: dict[str, float] = {}        # タブの様子が変わるのを待っている会話 → 待ち始めた時刻
+        self.hoka: dict[int, tuple[float, str]] = {}      # 別の会話を開いていた Codex のプロセス → (見た時刻, 移せない理由)
         self.kiroku: dict[str, float] = {}       # 起動していないタブの会話 → 続きから開けるなら 0。開けなければ、調べた時刻
         self.futa: dict[str, list[dict[str, Any]]] = {}      # GoalDesk でも mycmux でも動いている会話 → mycmux のタブ
         self.yobu = threading.Event()            # 次の見直しを待たずに、すぐ回る
-        soto.gb.b.mae = self.mae
+        soto.gb.b.mae, soto.td.owaraseru = self.mae, self.owaraseru
         JM.D.yominaosu()                         # 本体が初めて一覧を取る前に読む。読まないと、起動した直後だけ、mycmux の方が一覧に出る
         hon.gb.jibun = NE.Nemuri.ugoku
         if not hon.okuranai:
@@ -196,6 +215,7 @@ class Hikkoshi:
         """会話 sid の続きを、GoalDesk が起動する直前。同じ会話のタブが mycmux に残っていれば閉じる。もう動いているか、閉じられなければ、起動させない"""
         if not sid or self.hon.okuranai:
             return
+        HH.owaru_made(self, sid)
         l = self.tabu_ima(sid)
         if l is None and (ma(sid) or sid in TABU or any(x.get("agent_session_id") == sid for x in self.hon.gb.tabu)):
             raise RuntimeError(f"mycmux rejected the request: {KOTAENAI}ので、この会話が mycmux で動いていないかを確かめられない")
@@ -235,7 +255,7 @@ class Hikkoshi:
                     if sid := str((self.hon.gb.z.get(i) or {}).get("sid") or ""):
                         aru[sid] = self.hikae(i, {})
                 elif s := self.hon._seki(i):
-                    if (pid := pid_of(s)) and not betsu(pid) and NE.hirakeru(s.ai.lower(), s.sid):
+                    if (pid := pid_of(s)) and not betsu(s, pid) and NE.hirakeru(s.ai.lower(), s.sid):
                         aru[s.sid] = hikitsugu(s, pid)
                 elif l := self.nete(i):
                     nete[l[0].sid] = self.hikae(i, l[0].g)
@@ -280,7 +300,7 @@ class Hikkoshi:
         return {"ok": True, "w": f"{len(l)} 件を移し始めた"}
 
     def tasu(self, l: list[str]) -> None:
-        self.zenbu = self.zenbu + len(l) if self.nokori else len(l)
+        self.zenbu, self.kieta_n = (self.zenbu + len(l), self.kieta_n) if self.nokori else (len(l), 0)
         self.nokori |= dict.fromkeys(l, "")
 
     def yameru(self) -> dict[str, Any]:
@@ -290,7 +310,7 @@ class Hikkoshi:
         except Exception:                        # noqa: BLE001  分からないときは、控えを残す。消すと、どちらの一覧からも無くなることがある
             iru = False
         with JM.JOU:
-            n = self.zenbu - len(self.nokori)
+            n = self.zenbu - len(self.nokori) - self.kieta_n
             self.nokori, self.zenbu, self.mikaki = {}, 0, False
             for sid in [k for k in NE.N if ma(k)]:
                 if ma(sid) > 1:                  # 閉じるように頼んである。結果は mawaru が見る
@@ -312,6 +332,8 @@ class Hikkoshi:
                 self.oboeru(sid)
                 self.shimeru(x["session_id"])
         with JM.JOU:
+            if any(YH.mijika(k) == i and (k in self.tanonda or x.get("pro")) for k, x in NE.N.items()):      # 本人のターミナルで、終わるように頼んである。ここからは閉じられない (soto.py が断る) ので、控えを消さない。消すと、終わったときに、どの一覧からも消える
+                return
             self.nokori.pop(i, None)
             for sid in [k for k in NE.N if ma(k) and YH.mijika(k) == i]:
                 NE.nuku(sid)
@@ -337,9 +359,9 @@ class Hikkoshi:
         return {"ok": True}
 
     def ima(self) -> dict[str, Any] | None:
-        """画面に出す進み具合。n = まだの数、z = 始めたときの数、l = [[会話, まだ移せない理由], …]。済んだら、しばらくは n = 0 を返して知らせる"""
+        """画面に出す進み具合。n = まだの数、z = 始めたときの数、k = 移す前に本人が閉じた数、l = [[会話, まだ移せない理由], …]。済んだら、しばらくは n = 0 を返して知らせる"""
         l = list(self.nokori.items())
-        return {"n": len(l), "z": self.zenbu, "l": l} if self.zenbu and (l or time.time() - self.sunda < 60) else None
+        return {"n": len(l), "z": self.zenbu, "k": self.kieta_n, "l": l} if self.zenbu and (l or time.time() - self.sunda < 60) else None
 
     def matsu(self, i: str) -> None:
         """会話 i をちょうど移していれば、終わるまで待つ。閉じかけのタブに文を送らないため"""
@@ -360,7 +382,7 @@ class Hikkoshi:
 
     def miru(self) -> dict[str, None]:
         """見る会話。移す物と、閉じるように頼んだ結果がまだ分からない物と、2 つのプロセスで動いている物"""
-        return dict.fromkeys([*self.nokori, *(YH.mijika(k) for k in list(NE.N) if ma(k) == 3), *(YH.mijika(k) for k in self.futa)])
+        return dict.fromkeys([*self.nokori, *(YH.mijika(k) for k in [*(k for k in list(NE.N) if ma(k) == 3), *self.tanonda]), *(YH.mijika(k) for k in self.futa)])
 
     def ikkai(self, nai: int) -> int:
         """全部の会話を 1 歩ずつ進める"""
@@ -383,6 +405,7 @@ class Hikkoshi:
                 w = "移せなかった。もう一度試している"
             with JM.JOU:
                 if not w:
+                    self.kieta_n += i in self.nokori and not any(YH.mijika(k) == i for k in [*(k for k in NE.N if not ma(k)), *NE.Nemuri.ugoku()])
                     self.sumi(i)
                 elif i in self.nokori:
                     self.nokori[i] = w
@@ -433,12 +456,14 @@ class Hikkoshi:
 
     def susumeru(self, i: str, owatta: bool) -> str:
         """会話 i を 1 歩進める。まだなら、その理由。移したか、見なくてよくなれば空。owatta = mycmux が終わっている"""
-        if i in self.nokori and (hoka := HH.aru(self, i)):
-            return HH.susumeru(self, hoka[0])
+        if (w := HH.susumu(self, i)) is not None:
+            return w
         h, now = self.hon.gb, time.time()
         s = None if owatta else self.hon._seki(i)
         l = [] if owatta or s else self.nete(i)
         sid = s.sid if s else l[0].sid if l else next((k for k in [*NE.N, *TABU] if YH.mijika(k) == i), "")
+        if not sid and i in self.nokori and now - self.kieta.setdefault(i, now) < KIERU:      # 本人が閉じたか、一覧を読み損ねた
+            return self.nokori[i] or SAGYOU
         if owatta:
             if ma(sid):
                 if (x := self.hikae(i, {})).get("mo"):      # 待っている間に、モデルを替えたかもしれない
@@ -498,13 +523,29 @@ class Hikkoshi:
             ok = bool(s.g.get("soto")) or any(x["session_id"] == s.g["session_id"] and x.get("ui_state") in ("idle", "done") for x in self.tabu_ima(s.sid) or [])
         if not ok:
             return SAGYOU
-        r = "" if s.g.get("utsu") else (self.soto.td if s.g.get("soto") else self.hon)._te(s).ran()      # Mac では、ほかのターミナルの入力欄を読めない
-        if r or r is None and not toi:
+        t = (self.soto.td if s.g.get("soto") else self.hon)._te(s)
+        r = "" if s.g.get("utsu") else t.ran()   # Mac では、ほかのターミナルの画面を読めない。押したときの知らせに、書きかけは消えると出す (kabe.js)
+        if r and r.strip() not in ("/exit", "/quit") or r is None and not toi:      # 終わらせるコマンドだけなら、書きかけではない
             return "入力欄に書きかけがある" if r else "確認か一覧が開いている"
-        return SAGYOU if NE.ko_iru(pid) else ""
+        return (kotaekake(t) if r is None else "") or (SAGYOU if NE.ko_iru(pid) else "")
+
+    def hoka_no(self, s: US.Seki, pid: int) -> str:
+        """Codex のプロセス pid が、別の会話を開いているか。終わらせると、そちらが消える。調べるのに何秒もかかることがあるので、開いていた物は、30 秒おきに見る"""
+        t, w = self.hoka.get(pid, (0.0, ""))
+        if time.time() - t > 30:
+            r = SS.codex_dake(pid, s.k.path, hajimari(pid)) if s.k else None
+            w = "" if r else HOKA_FUMEI if r is None else HOKA_ARU
+            self.hoka[pid] = (time.time() if w else 0.0, w)
+        return w
 
     def mada(self, s: US.Seki, pid: int) -> str:
         """まだ移せない理由。移してよければ空"""
+        if (w := self._mada(s, pid)) or s.ai != "Codex" or (w := self.hoka_no(s, pid)):
+            return w
+        (self.soto if s.g.get("soto") else self.hon).gb.hitotsu(s)      # 調べている間に、次の番が始まったかもしれない
+        return self._mada(s, pid)
+
+    def _mada(self, s: US.Seki, pid: int) -> str:
         k = s.k
         if s.kazu > 1:
             return "同じ会話のタブが 2 つある"
@@ -515,6 +556,16 @@ class Hikkoshi:
         toi = k.toi_hiraki() and set(k.aki) <= {k.toi["id"]}      # type: ignore[index]  # 質問は、移したあとも画面に残り、そこで答えられる
         if not toi and (s.kaku[0] or AS.claude_gata(s.ai) and JM.claude_ima(pid).get("status") == "waiting"):
             return KAKUNIN
+        if toi and s.ai == "Codex" and not k.owatta:
+            return "質問に答えて、作業が終わると移る"      # Codex は、質問を出したまま作業を続ける
+        if isinstance(k, YH.Codex):              # 起動してすぐに始めた裏のコマンド。hima の数え方では、一緒に始まった MCP サーバーなどと見分けられない
+            t0 = hajimari(pid)
+            if k.ura_mita != pid:                # サーバーを起動し直すと、記録は 3 時間前からしか読まない
+                for x, t in YH.ura_codex(k.path, t0, t0 + 900).items():
+                    k.ura.setdefault(x, t)
+                k.ura_mita = pid
+            if (l := [t - t0 for t in list(k.ura.values()) if t > t0]) and NE.ko_iru(pid, min(l) - 5):
+                return SAGYOU
         if not toi and (not k.owatta or k.aki) or k.hai or s.gata.get("ag") or time.time() - k.saigo < OCHITSUKU:
             return SAGYOU                        # 番が終わったすぐあとは、待たせていた文で、次の番が始まることがある
         return self.hima(s, pid, toi)
@@ -532,13 +583,32 @@ class Hikkoshi:
     @staticmethod
     def dame(s: US.Seki, pid: int) -> str:
         """手が空いていても移せない理由。移してよければ空"""
-        if s.k and AS.claude_gata(s.ai) and time.time() - NE.sabu_saigo(s.k.path) < SABU:
-            return SAGYOU
         if s.k and AS.claude_gata(s.ai) and "loop" in NE.yotei(s.k.path):
             return "決めた時刻に動く予約がある"
-        if betsu(pid):
+        if betsu(s, pid):
             return "別のアカウントで起動している"
-        return "" if NE.hirakeru(s.ai.lower(), s.sid) else "会話の記録が見つからない"
+        if na := HT.tsugenai(s.ai.lower(), psutil.Process(pid).cmdline()):
+            return f"起動のときの指定 ({na}) を、GoalDesk では引き継げない"
+        if not NE.hirakeru(s.ai.lower(), s.sid):
+            return "会話の記録が見つからない"
+        return SAGYOU if s.k and AS.claude_gata(s.ai) and time.time() - NE.sabu_saigo(s.k.path) < SABU else ""
+
+    def owaraseru(self, s: US.Seki, pid: int, b: str, tomeru: bool) -> str:
+        """Mac で、本人が、ターミナル b の会話 s に文を送ったか、止めた (soto.Jibun.utsusu)。すぐに終わらせて、休んでいるセッションにする。できなければ、画面に返す文。tomeru = 作業中でも止める"""
+        n, m = ("止めて", "止める") if tomeru else ("送って", "送る")
+        y = HH.yousu(s, pid)
+        self.soto.gb.hitotsu(s)                  # 記録を、いまの分まで読む
+        if not tomeru and self.soto.td.isogashii(s, pid):
+            return SO.ISOGASHII.format(b)
+        w = self.dame(s, pid) or (self.hoka_no(s, pid) if s.ai == "Codex" else "") or (SAGYOU if NE.ko_iru(pid) else "")      # 記録が大きいと、予約を調べるのに 20 秒近くかかる
+        if w and w != SAGYOU:
+            return f"{w}ので、{n}いない。{b} で{m}"
+        if w and not tomeru:
+            return SO.ISOGASHII.format(b)
+        w = HH.sugu(self, s, pid, y, tomeru)
+        if w == SAGYOU:                          # 調べている間に、番が始まったか、本人が別の会話を開いた。何もしていない
+            return f"{b} では、もう別の会話を開いている。まだ止めていない" if tomeru else SO.ISOGASHII.format(b)
+        return f"{b} のセッションに、終わるように頼んだが、まだ終わらない。終わると GoalDesk に移るので、そのあとで{m}" if w else ""
 
     def _utsusu(self, s: US.Seki, pid: int) -> str:
         """先に GoalDesk の側へ足してから、タブを閉じる。どこで止まっても、会話が一覧から消えないように"""
@@ -666,7 +736,7 @@ class Hikkoshi:
         self.yonda(i)
         self.oboeru(sid)
         with JM.JOU:
-            NE.shirusu(sid, ma=None)
+            NE.shirusu(sid, ma=None, pro=None)
             self.sumi(i)
         print(time.strftime("%m/%d %H:%M:%S"), "移した", i, flush=True)
         if okosu and (t := self.soto.gb.seki.get(sid)):

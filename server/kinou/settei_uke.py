@@ -11,6 +11,7 @@ import ai_yobu as A
 import yaku_bun as Y
 import ai_shurui as AS
 import kirikae as KR
+import jidou_kirikae as JK
 import waku_hyou as WH
 import skill_oku as SK
 import kuchi_sou as KS
@@ -25,6 +26,7 @@ class Uke:
         self.skill = SK.Okiba(okiba, not kn.okuranai and type(kn.kuchi) is KS.Honmono)
         self.hyou = WH.Hyou(kn.kuchi, self.seki, okiba)
         self.kiri = KR.Kirikae(self.hyou, okiba)
+        self.jidou = JK.Jidou(self.kiri, okiba)
         if not kn.okuranai:
             self.hyou.kiroku = self.kiroku
 
@@ -43,6 +45,8 @@ class Uke:
 
     def ima(self, o):
         o["stv"] = f"{self.hyou.ver}.{self.kiri.ver}.{S.ver}.{A.ver}.{self.skill.ver}"
+        if hasattr(self, "jidou"):
+            o["stv"] += f".{self.jidou.ver}"
         if k := self.hyou.credit.keikoku():
             o["keikoku"] = [k["pct"], k["n"]]
             o["stv"] += f".{k['pct']}.{k['n']}"
@@ -53,7 +57,7 @@ class Uke:
             return json.dumps(r, ensure_ascii=False).encode(), "application/json; charset=utf-8", 200, 0
         if p == "/api/settei/skill":
             r = self.skill.ichiran(q.get("tan") == "PC")
-            r["mycmux"] = self.kn.kuchi.iru()
+            r["account_mode"] = r["mycmux"] = self.kn.kuchi.iru()
             return json.dumps(r, ensure_ascii=False).encode(), "application/json; charset=utf-8", 200, 0
         if p == "/api/settei/ai":
             r = S.gamen(q.get("y", ""), q.get("mae", ""))
@@ -63,13 +67,17 @@ class Uke:
             r = self.kiri.kasaneru(self.hyou.ima())
             r["keikoku"] = self.hyou.credit.keikoku(r["l"])
             r["ken_tsukau"] = KEN_TSUKAU
-            r["tsuika"] = [ai for ai, c in LG.MEIREI.items() if JM.doko(c[0])] if r["mycmux"] == KS.BUHIN else []      # アカウントを足せる AI
+            r["jidou"] = self.jidou.hyouji(r) if hasattr(self, "jidou") else {}
+            r["naze"] = "" if r["account_mode"] else self.kn.kuchi.naze()      # アカウントの一覧を出せない理由
+            r["tsuika"] = [ai for ai, c in LG.MEIREI.items() if JM.doko(c[0])] if r["account_mode"] == KS.BUHIN else []      # アカウントを足せる AI
             if not KEN_TSUKAU:
                 r["okurinaoseru"] = {}
             return json.dumps(r, ensure_ascii=False).encode(), "application/json; charset=utf-8", 200, 0
         return None
 
     def ukeru(self, p, o):
+        if p == "/api/settei/jidou":
+            return self.jidou.settei(o)
         if p == "/api/settei/login":
             return self.kiri.login_hiraku(str(o.get("shi") or ""), o.get("tan", "PC"))
         if p == "/api/settei/login_moji":
