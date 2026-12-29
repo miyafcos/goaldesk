@@ -12,6 +12,7 @@ Claude は、開いて 6 秒たっても答えが無いと、同じ確認をも�
 """
 from __future__ import annotations
 
+import contextlib
 import time
 from typing import Any
 
@@ -68,12 +69,14 @@ class Kagi:
             t.uchi(**({"key": k} if k in KEY else {"w": k}), yoi=lambda: onaji(self.shirushi(i, t, t.st)) and not self._mada(i, t))
         except OK.Kotowari as x:
             if not x.wakaranai:
-                x.w = KAWATTA
+                x.w = KAWATTA if x.w in (OK.KAWATTA, OK.KAKENAI) else x.w      # mycmux が動いていないなどの理由は、そのまま出す
                 raise
             self.oshita[i] = (k, t.mitame(None), time.time())
             raise
         self.oshita[i] = (k, t.mitame(None), time.time())      # 押す直前に読んだ画面
-        OK.matsu(lambda: not self._mada(i, t), .9)
+        t.made = 0.0                             # もう押せた。このあとの画面を読めなくても、待たせない
+        with contextlib.suppress(OK.Kotowari, RuntimeError):
+            OK.matsu(lambda: not self._mada(i, t), .9)
 
     def _mada(self, i: str, t: OK.Seki) -> bool:
         """前に押したキーで画面が変わるのを、まだ見ていないか。上下の矢印は、選んでいる行が動いたかで見る"""
@@ -89,12 +92,12 @@ class Kagi:
 
     def _matsu(self, i: str, t: OK.Seki, k: str, onaji: Any) -> None:
         """押してよくなるまで待つ"""
-        t0 = time.time()
+        t0 = OK.tokei()
         while True:
             st = t.yousu()
             x = self.shirushi(i, t, st)
             if self._mada(i, t):
-                if time.time() - t0 > 4:
+                if OK.tokei() - t0 > 4:
                     raise OK.Kotowari(MAE)
                 time.sleep(.2)
                 continue

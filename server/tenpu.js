@@ -17,9 +17,15 @@ document.addEventListener('paste', e => { const l = [...(e.clipboardData?.files 
 ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); document.body.classList.add('otosu'); } }));
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('otosu'); }); addEventListener('drop', e => { document.body.classList.remove('otosu'); const l = [...(e.dataTransfer?.files || [])]; if (l.length) { e.preventDefault(); tenpuTasu(l); } });
 document.addEventListener('change', e => { if (e.target.id === 'tpf') { tenpuTasu([...e.target.files]); e.target.value = ''; } });
-document.addEventListener('click', e => { let b; if (b = e.target.closest('[data-tpx]')) { S.ten.splice(+b.dataset.tpx, 1); drawTenpu(); $('#bun').focus(); } else if (b = e.target.closest('[data-tpm]')) gazouMiru(S.ten[+b.dataset.tpm].u.replace(/\?w=\d+$/, '')); else if (b = e.target.closest('[data-e2]')) { const l = [...b.closest('.es,li,.me').querySelectorAll('[data-e2]')]; gazouMiru(b.dataset.e2, l.map(x => x.dataset.e2)); } });
+document.addEventListener('click', e => { let b; if (b = e.target.closest('[data-tpx]')) { S.ten.splice(+b.dataset.tpx, 1); drawTenpu(); $('#bun').focus(); } else if (b = e.target.closest('[data-tpm]')) gazouMiru(S.ten[+b.dataset.tpm].u.replace(/\?w=\d+$/, ''), S.ten.map(x => x.u.replace(/\?w=\d+$/, ''))); else if (b = e.target.closest('[data-e2]')) { const l = [...b.closest('.es,li,.me').querySelectorAll('[data-e2]')]; gazouMiru(b.dataset.e2, l.map(x => x.dataset.e2)); } });
 /* 送った画像を大きく見る。左右のキーで前後へ */
-function gazouMiru(u, l = [u]){ zm = null; taba = ''; const n = l.indexOf(u); zoomIre(`<header><b>送った画像</b>${l.length > 1 ? `<span>${n + 1} / ${l.length}</span>` : ''}<span class="sp"></span><button class="bt" data-act="zx" aria-label="閉じる">${IC.x}</button></header><div class="zz yomi hitotsu"><p class="oe"><img src="${esc(u)}" alt="送った画像"></p></div>`); }
+function gazouMiru(u, l = [u]){
+  zm = null; taba = ''; const n = l.indexOf(u), name = '送った画像';
+  const ya = i => `<button class="ya" data-gzou="${i}" ${l[i] ? '' : 'disabled'} aria-label="${i < n ? '前' : '次'}の画像">${i < n ? IC.back : IC.next}</button>`;
+  const img = fvTane(u, `<div class="pg"><img src="${esc(u)}" alt="${name}"></div>`, name);
+  zoomIre(`<header><b>${name}</b>${l.length > 1 ? `<span>${n + 1} / ${l.length}</span>` : ''}<span class="sp"></span><button class="bt" data-act="zx" aria-label="閉じる">${IC.x}</button></header>${l.length > 1 ? `<div class="zb">${ya(n - 1)}<div class="zz yomi">${img}</div>${ya(n + 1)}</div>` : `<div class="zz yomi hitotsu">${img}</div>`}`);
+  $$('#zoom [data-gzou]').forEach(b => { b.onclick = () => gazouMiru(l[+b.dataset.gzou], l); });
+}
 
 /* ---------- 会話の中の、送った画像 ---------- */
 const OKE = {};                                                        // 会話 → {t:読んだ時刻, n:言葉の数, l:[[分, URL の頭, 枚数], …]}

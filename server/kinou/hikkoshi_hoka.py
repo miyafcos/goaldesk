@@ -71,7 +71,7 @@ def owaraseru(h: Hikkoshi, s: US.Seki, pid: int) -> bool:
         with contextlib.suppress(Exception):     # 終わると、画面を読めなくなる
             t = h.soto.td._te(s)
             if AS.claude_gata(s.ai):
-                NY.ireru(t.b, t.c, t.p, ai=s.ai)
+                NY.ireru(t)
             t.meirei(c)
     if OK.matsu(lambda: not JM.umare(pid), 12, .3):
         return True

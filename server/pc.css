@@ -248,9 +248,10 @@ a.kt:hover{background:var(--haku2)}
 .ch{width:100%;border:1px solid var(--sen2);border-radius:7px;background:#fff;padding:6px 8px}
 .why{display:block;color:var(--sub);margin-top:4px}
 /* 赤字の番号 */
-:is(#naka,#nara,.zz) [data-pin]{position:relative;border-radius:4px;cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M2 20l1.6-5.6L15 3l4 4L7.6 18.4z' fill='%2317324f' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 2 20,pointer}
-:is(#naka,#nara,.zz) [data-pin]:not(.pg):hover,:is(#naka,#nara,.zz) .has{background:var(--pinbg)}
-:is(#naka,#nara,.zz) .pg:hover img{box-shadow:0 0 0 2px var(--pin)}
+:is(#naka,#nara,.zz) [data-pin]{position:relative;border-radius:4px}
+:is(#naka,#nara,.zz) [data-pin][role=button]{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M2 20l1.6-5.6L15 3l4 4L7.6 18.4z' fill='%2317324f' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") 2 20,pointer}
+:is(#naka,#nara,.zz) [data-pin][role=button]:not(.pg):hover,:is(#naka,#nara,.zz) .has{background:var(--pinbg)}
+:is(#naka,#nara,.zz) .pg[role=button]:hover img{box-shadow:0 0 0 2px var(--pin)}
 :is(#naka,#nara,.zz) td>[data-pin]{display:block;margin:-8px -12px;padding:8px 12px}
 .bd{position:absolute;left:-26px;top:2px;width:20px;height:20px;border-radius:50%;background:var(--pin);color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center}
 td .bd{left:-9px;top:-9px}
@@ -649,7 +650,6 @@ kbd{font:inherit;font-weight:400;font-size:12px;margin-left:8px;padding:0 5px;bo
 .yari{margin-top:18px}
 .yari small{color:var(--sub);margin-right:8px}
 mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
-.pg.ookii{max-width:calc((100vh - 330px)*1.6)}
 /* 触っている行の絵を、下の行より上に出す */
 .tb:hover,.tb:focus-within{z-index:3}
 /* 時間の近い版の束 */
@@ -740,17 +740,13 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 
 /* 実物 */
 .fv0 .cb{max-width:760px;opacity:.55}
-.fv0 .nai,.fv>.nai{margin-top:10px}
+.fv0 .nai,.fv .nai{margin-top:10px}
 .fvt{margin-bottom:10px}
 .fvt [aria-pressed=true]{border-color:var(--pin);color:var(--pin)}
 .naka iframe{display:block;width:100%;height:calc(100vh - 300px - var(--kh,120px));min-height:420px;border:1px solid var(--sen2);border-radius:10px;background:#fff}
 .zz iframe{display:block;width:100%;height:calc(100vh - 250px);border:1px solid var(--sen2);border-radius:10px;background:#fff}
-.zz .fvt,.zz .vp{display:none}
 .pgr{display:grid;gap:18px}
-.pgr.tatepg{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))}
 .pg img{background:var(--haku2)}
-.fv>.pg img{width:auto;max-width:100%;max-height:calc(100vh - 220px);object-fit:contain}
-.fv>.pg{width:fit-content;max-width:100%}
 .kami{border:1px solid var(--sen2);border-radius:10px;padding:26px 34px;overflow-wrap:anywhere;font-size:14.5px;line-height:1.8}
 .kami>p{min-height:1em;margin-bottom:.35em}
 .kami :is(h1,h2,h3){font-size:18px;line-height:1.5;margin:1em 0 .4em}
@@ -762,8 +758,6 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 .kami.kodo>p{margin:0}
 .kami.moji>p{min-height:1.2em}
 .sheet{flex-wrap:wrap;margin-bottom:12px}
-.bashoy{display:flex;align-items:center;gap:12px;margin-top:16px;color:var(--sub);font-size:12px;line-height:1.5;overflow-wrap:anywhere;word-break:normal}
-.bashoy .bt{min-height:30px;padding:3px 10px;font-size:12px}
 .fl{display:inline;color:var(--navy);text-decoration:underline;text-decoration-color:var(--sen2);text-underline-offset:3px;font-weight:500;overflow-wrap:anywhere}
 .fl:hover{text-decoration-color:var(--navy)}
 /* 報告の文 */
@@ -883,7 +877,6 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 #zoom .zz.hitotsu{max-height:calc(100vh - 100px);padding:2px 26px 26px}
 #zoom .zz.yomi>.an{margin:0 auto}
 #zoom .zz .cb{border-radius:8px}
-#zoom [data-ookii]{display:none}
 .zz video{width:100%;max-height:calc(100vh - 280px);background:#000;border-radius:10px;display:block}
 .zz .kami{background:#fff}
 #zoom:focus-visible{outline:0}
@@ -917,7 +910,6 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 a.op{display:block;color:inherit;text-decoration:none}
 /* HTML の成果物。読み終わるまで「開いている」を出し、赤字を入れている間は枠を赤くする */
 .wh{position:relative}.wh>p{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--sen2);border-radius:99px;padding:3px 14px;color:var(--sub);font-size:13px;white-space:nowrap;pointer-events:none}.wh.yonda>p{display:none}
-.fvt .aka1{border-color:var(--pin);color:var(--pin);background:var(--pinbg)}.fvt:has(.aka1)+.wh iframe{border-color:var(--pin);box-shadow:0 0 0 1px var(--pin)}
 .tate td::before{text-wrap:balance}
 .ii .bt{white-space:pre-line}
 :root{--kb-h:#1a2d42;--kb-ob:rgba(10,18,27,.86);--aka-u:rgba(196,33,26,.1);--navy-u:rgba(23,50,79,.42)}
@@ -1072,7 +1064,6 @@ body.narabe{grid-template-columns:minmax(0,1fr);--kiw:0px!important}
 .nara>header{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px}
 .nara h2{font-size:18px;line-height:1.5;font-weight:700;overflow-wrap:anywhere}
 .nara>header .bt{padding:6px 9px}
-.nara .fvt,.nara .vp{display:none}
 /* 動いている席の画面。並べ方は「あなたの番」と同じ */
 body:is([data-v=seki],[data-v=kaiwa]){--kmw:384px}
 body:is([data-v=seki],[data-v=kaiwa]) #men{overflow:hidden;margin-bottom:0}
@@ -1100,7 +1091,6 @@ body:is([data-v=seki],[data-v=kaiwa]) .kara{padding-top:80px}
 .note .uchi{display:block;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .note .uchi small{display:block;margin:0;color:var(--sub);font-size:12px}
 .oft+.nai{margin-bottom:12px}
-.fv>.nai+.kami{margin-top:8px}
 .naol{margin:0 0 14px;padding:10px 14px 11px;border-radius:9px;background:var(--haku);font-size:13px;line-height:1.6}
 .naol p{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline}
 .naol li{margin-top:5px;overflow-wrap:anywhere}
@@ -1112,7 +1102,7 @@ body:is([data-v=seki],[data-v=kaiwa]) .kara{padding-top:80px}
 .dn{position:absolute;border-radius:3px;font-style:normal;margin:-2px -3px;padding:2px 3px;box-sizing:content-box}
 .dn.ato{background:#fff;color:var(--sumi);line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 0 0 1px var(--sen2);z-index:1}
 :is(#naka,#nara,.zz) .pg:has(.dn):hover img{box-shadow:0 0 0 1px var(--sen2)}
-.pgr:not(.nao) .dn:hover{background:var(--pinu)}
+.saiteichu .pgr:not(.nao) .dn:hover{background:var(--pinu)}
 :is(#naka,#nara,.zz) .nao [data-pin]{cursor:default}
 :is(#naka,#nara,.zz) .nao [data-pin]:hover{background:none}
 :is(#naka,#nara,.zz) .nao .pg:hover img{box-shadow:0 0 0 1px var(--sen2)}

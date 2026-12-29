@@ -112,7 +112,7 @@ def junban(port: int) -> IO[str]:
             KS.hitorijime(f)
             return f
         except OSError:
-            if time.time() - t > 480:
+            if time.time() - t > 660:
                 sys.exit("別の起動が終わらないので、やめた")
             time.sleep(.3)
 
@@ -157,7 +157,7 @@ def main() -> int:
         if (o := p.parent()) and "--mawasu" in o.cmdline():      # 番をしているプロセスを先に止める。止めないと、起動し直してしまう
             o.terminate()
         f.touch()
-        while p.is_running() and time.time() - t < (3 if f.exists() else 360):      # 受け取ると、印が消える
+        while p.is_running() and time.time() - t < (3 if f.exists() else 600):      # 受け取ると、印が消える
             time.sleep(.2)
         if p.is_running():
             p.terminate()

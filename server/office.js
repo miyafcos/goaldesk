@@ -19,10 +19,14 @@ const naoUl = (l, n = 3) => `<ul>${l.slice(-n).reverse().map(naoLi).join('')}</u
 /* 直したのに、いまのファイルに無い所。見て閉じたら、同じ物は出さない */
 const kieAru = m => { const l = m.kie || []; if (!l.length) return false; try { return +localStorage.getItem('kie:' + m.k) !== l.at(-1)[0]; } catch { return true; } };
 const naoLi = ([, b, a, c]) => { const [x, y] = chigai(a, c); return `<li>${b ? `<small>${esc(b)}</small>` : ''}<del>${esc(x) || '空'}</del><ins>${esc(y) || '消した'}</ins></li>`; };
-/* 上の並び: 見せ方・ここで直す・ソフトで開く。その下に、ここで直した所 */
+/* 上の並び: 見せ方・ここで直す (ソフトで開くボタンは、fv.js の「開く」)。その下に、ここで直した所 */
 function ofUe(m){
-  const o = ofv(m.k), v = ofMise(m), h = m.s === 'hyou', csv = /\.(csv|tsv)$/i.test(m.n), l = m.nao || [];
-  return `<div class="fvt oft">${m.s === 'kami' || csv ? '' : `<div class="sg" role="group" aria-label="見方">${(h ? [['ji', '表'], ['kami', '紙面']] : [['kami', '紙面'], ['ji', '文字']]).map(([i, n]) => `<button data-ofv="${m.k}:${i}" aria-pressed="${v === i}">${n}</button>`).join('')}</div>`}${naoseru(m) ? `<button class="bt" data-nao="${m.k}" aria-pressed="${o.n}">${o.n ? `${IC.ok}直すのを終える` : `${IC.naosu}ここで直す`}</button>` : ''}${IP || document.body.dataset.hoka || csv ? '' : `<button class="bt" data-sofuto="${m.k}">${ofNa(m)} で開く</button>`}<span class="nst" role="status">${o.w}</span></div>${m.ko ? '<p class="nai">会社の共有の場所にある物なので、手元のコピーを出している。直すのもこのコピーで、共有の方は変わらない</p>' : ''}${m.moto ? `<p class="nai">共有の場所にある元のファイルは、このコピーを作ったあとに書き換わっている${Object.values(OFU).includes(m.k) ? `<button class="lk" data-ofmoto="${m.k}">いまの元のファイルを見る</button>` : ''}</p>` : ''}${m.mae ? `<p class="nai">前の版を直した手元のコピーがある (${dt(mi(m.mae[1]))})<button class="lk" data-ofmae="${m.k}">直したコピーを見る</button></p>` : ''}${kieAru(m) ? `<div class="naol kieta"><p><b>ここで直した ${m.kie.length} か所が、いまのファイルには無い</b><button class="lk" data-naotsu="${m.k}" data-kie>直した所をセッションに送る</button><button class="lk" data-naokie="${m.k}">閉じる</button></p>${naoUl(m.kie, 1e9)}</div>` : ''}${l.length ? `<div class="naol"><p><b>ここで直した ${l.length} か所</b><button class="lk" data-naomo="${m.k}">1 つ戻す</button><button class="lk" data-naotsu="${m.k}">直した所をセッションに送る</button></p>${naoUl(l)}</div>` : ''}`;
+  const o = ofv(m.k), v = ofMise(m), h = m.s === 'hyou', csv = /\.(csv|tsv)$/i.test(m.n);
+  return `<div class="fvt oft">${m.s === 'kami' || csv ? '' : `<div class="sg" role="group" aria-label="見方">${(h ? [['ji', '表'], ['kami', '紙面']] : [['kami', '紙面'], ['ji', '文字']]).map(([i, n]) => `<button data-ofv="${m.k}:${i}" aria-pressed="${v === i}">${n}</button>`).join('')}</div>`}${naoseru(m) ? `<button class="bt" data-nao="${m.k}" aria-pressed="${o.n}">${o.n ? `${IC.ok}直すのを終える` : `${IC.naosu}ここで直す`}</button>` : ''}<span class="nst" role="status">${esc(o.w)}</span></div>`;
+}
+function ofShirase(m){
+  const l = m.nao || [];
+  return `${m.ko ? '<p class="nai">会社の共有の場所にある物なので、手元のコピーを出している。直すのもこのコピーで、共有の方は変わらない</p>' : ''}${m.moto ? `<p class="nai">共有の場所にある元のファイルは、このコピーを作ったあとに書き換わっている${Object.values(OFU).includes(m.k) ? `<button class="lk" data-ofmoto="${m.k}">いまの元のファイルを見る</button>` : ''}</p>` : ''}${m.mae ? `<p class="nai">前の版を直した手元のコピーがある (${dt(mi(m.mae[1]))})<button class="lk" data-ofmae="${m.k}">直したコピーを見る</button></p>` : ''}${kieAru(m) ? `<div class="naol kieta"><p><b>ここで直した ${m.kie.length} か所が、いまのファイルには無い</b><button class="lk" data-naotsu="${m.k}" data-kie>直した所をセッションに送る</button><button class="lk" data-naokie="${m.k}">閉じる</button></p>${naoUl(m.kie, 1e9)}</div>` : ''}${l.length ? `<div class="naol"><p><b>ここで直した ${l.length} か所</b><button class="lk" data-naomo="${m.k}">1 つ戻す</button><button class="lk" data-naotsu="${m.k}">直した所をセッションに送る</button></p>${naoUl(l)}</div>` : ''}`;
 }
 /* 紙面の上に、段落の場所を重ねる。ふだんは赤字の宛先、直すときは押せる欄になる。ページをまたぐ段落の 2 つ目からの囲み (j) は、直した字を重ねて出さない */
 const dnHtml = (m, [i, t, z], [n, a, b, c, d], j) => { const w = ofv(m.k).m[i], p = x => (x * 100).toFixed(2), h = (z / m.pg[n][0]).toFixed(5); return `<i class="dn${w === undefined ? '' : ' ato'}" data-d="${i}"${ofv(m.k).n ? ` role="button" tabindex="0" aria-label="${esc((w ?? t).slice(0, 40))}"` : ''} data-fz="${h}" style="left:${p(a)}%;top:${p(b)}%;${w === undefined || j ? `width:${p(c - a)}%;height:${p(d - b)}%` : `min-width:${p(c - a)}%;max-width:${p(1 - a)}%;min-height:${p(d - b)}%;font-size:calc(${h}*100cqw)`}">${w === undefined || j ? '' : esc(w)}</i>`; };
@@ -30,14 +34,16 @@ const ofDan = (m, n) => (m.dan || []).map(d => d[3].map((r, j) => r[0] === n ? d
 function ofHtml(m){
   const o = ofv(m.k), v = ofMise(m), i = Math.min(m.i || 0, (m.h || []).length - 1), c = o.n ? ' nao' : '';
   const machi = m.ts && ofHoshii(m) ? `<p class="nai">${ofNa(m)} が使用中なので、紙面はあとで出る。先に文字だけを出している</p>` : m.dame ? `<p class="nai">${ofNa(m)} で開けなかったので、文字だけを出している</p>` : o.v === 'kami' && !m.pg ? '<p class="nai">紙面を作っている</p>' : '';
-  if (v === 'kami' && m.pg) return `${ofUe(m)}<div class="pgr of${c}">${m.pg.slice(0, m.zen ? 1e9 : NJ).map((_, n) => pageHtml(m, n)).join('')}</div>${m.pg.length > NJ && !m.zen ? `<i class="tsugi" data-pgm="${m.k}" aria-hidden="true"></i>` : ''}`;
-  return `${ofUe(m)}${machi}${(m.h || []).length > 1 ? `<div class="sg sheet">${m.h.map(([n], j) => `<button data-sheet="${m.k}:${j}" aria-pressed="${j === i}">${esc(n)}</button>`).join('')}</div>` : ''}${m.h ? `<div class="kami ${m.s}${c}"${m.s === 'hyou' ? ` data-s="${esc(m.h[i]?.[0] || '')}"` : ''}>${osHtml(m.h[i]?.[1] || '<p>中身が無い</p>')}</div>` : ''}`;
+  if (v === 'kami' && m.pg) return `${ofShirase(m)}<div class="pgr of${c}">${m.pg.slice(0, m.zen ? 1e9 : NJ).map((_, n) => pageHtml(m, n)).join('')}</div>${m.pg.length > NJ && !m.zen ? `<i class="tsugi" data-pgm="${m.k}" aria-hidden="true"></i>` : ''}`;
+  return `${ofShirase(m)}${machi}${(m.h || []).length > 1 ? `<div class="sg sheet">${m.h.map(([n], j) => `<button data-sheet="${m.k}:${j}" aria-pressed="${j === i}">${esc(n)}</button>`).join('')}</div>` : ''}${m.h ? `<div class="kami ${m.s}${c}"${m.s === 'hyou' ? ` data-s="${esc(m.h[i]?.[0] || '')}"` : ''}>${osHtml(m.h[i]?.[1] || '<p>中身が無い</p>')}</div>` : ''}`;
 }
 
 /* ---------- 読み直し ---------- */
 const ofE = k => $$(`.fv[data-fv="${k}"]`), brJi = t => esc(t).replace(/\n/g, '<br>');
 /* 中身を枠に入れる。直している間は、キーボードでも欄に届くようにする */
-function fvIreru(e, m){ e.innerHTML = fvHtml(m); chijimeru(e); if (!OFK.has(m.s)) return; naoKasane(m.k); if (ofv(m.k).n) { const l = e.querySelectorAll('.kami.nao [data-d]'), c = e.querySelector('.kami.nao td[data-c]'); l.forEach(x => { x.tabIndex = 0; }); if (c) c.tabIndex = 0; } }
+function fvIreru(e, m){
+  fvKioku(e.querySelector('.fvmen'));
+  e.innerHTML = fvHtml(m, e.closest('#zoom')); fvHajime(e.querySelector('.fvmen'), m); if (!OFK.has(m.s)) return; naoKasane(m.k); if (ofv(m.k).n) { const l = e.querySelectorAll('.kami.nao [data-d]'), c = e.querySelector('.kami.nao td[data-c]'); l.forEach(x => { x.tabIndex = 0; }); if (c) c.tabIndex = 0; } }
 /* 直したばかりの字を、読み直すまで実物の上に出しておく */
 function naoKasane(k){
   const m = FM[k], l = Object.entries(ofv(k).m); if (l.length) ofE(k).forEach(e => { const s = hyouNa(e); l.forEach(([i, w]) => {
@@ -52,7 +58,7 @@ function naoMoto(k, i){
 }
 /* 中身を入れ替える。出ている枠の全部を描き直し、見ている位置と、キーボードで選んでいる所は変えない。shin = 別のシートに替えた */
 function ofKaku(k, shin){
-  const m = FM[k]; ofE(k).forEach(e => { const s = e.closest('.mono,.nara,.zz,main'), t = s?.scrollTop, x = shin ? 0 : e.querySelector('.kami')?.scrollLeft, a = document.activeElement, f = e.contains(a) && ['d', 'c', 'sheet', 'ofv', 'nao', 'sofuto', 'naomo', 'naotsu'].find(i => a.dataset[i] !== undefined), q = f && `[data-${f}="${CSS.escape(a.dataset[f])}"]`; e.style.minHeight = e.offsetHeight + 'px'; fvIreru(e, m); if (s) s.scrollTop = t; const y = e.querySelector('.kami'); if (y && x) y.scrollLeft = x; e.style.minHeight = ''; if (f === 'd' || f === 'c') naoErabu(e.querySelector(q)); else if (q) e.querySelector(q)?.focus({preventScroll:true}); });
+  const m = FM[k]; ofE(k).forEach(e => { const s = e.closest('.mono,.nara,.zz,main'), t = s?.scrollTop, a = document.activeElement, f = e.contains(a) && ['d', 'c', 'sheet', 'ofv', 'nao', 'sofuto', 'naomo', 'naotsu'].find(i => a.dataset[i] !== undefined), q = f && `[data-${f}="${CSS.escape(a.dataset[f])}"]`; e.style.minHeight = e.offsetHeight + 'px'; fvIreru(e, m); if (s) s.scrollTop = t; if (shin) e.querySelector('.fvmen').scrollLeft = 0; e.style.minHeight = ''; if (f === 'd' || f === 'c') naoErabu(e.querySelector(q)); else if (q) e.querySelector(q)?.focus({preventScroll:true}); });
   setPins();
 }
 /* 新しい紙面の絵を先に読んでから入れ替えるので、白くならない */
@@ -108,7 +114,7 @@ function naoAkeru(k, e){
   const f = document.createElement('div'); f.className = 'nao1' + (c ? ' c' : ''); f.innerHTML = `<textarea rows="1" aria-label="${c ? `セル ${e.dataset.c}` : 'この文'}を直す"></textarea>${c && !IP ? '' : `<p><button class="bt" data-naoi>${c ? 'この字に直す' : 'この文に直す'}</button><button class="bt" data-naoy>やめる</button><small>${IP ? '' : 'Ctrl+Enter でも直せる'}</small></p>`}`;
   const a = f.firstChild; a.value = t; NAO = {k, e, i, t, f, b:naoMidashi(m, e), at:ofv(k).atm || m.t};
   if (g) { const p = e.closest('.pgi'), w = p.clientWidth, l = [...p.querySelectorAll(`[data-d="${CSS.escape(e.dataset.d)}"]`)].map(x => [x.offsetLeft, x.offsetTop, x.offsetLeft + x.offsetWidth]), x0 = Math.min(...l.map(x => x[0])), y0 = Math.min(...l.map(x => x[1])), h = Math.max(IP ? 280 : 340, Math.max(...l.map(x => x[2])) - x0 + 18); f.style.cssText = `left:${Math.max(4, Math.min(x0 - 9, w - h - 4))}px;top:${y0 - 7}px;width:${Math.min(h, w - 8)}px`; a.style.fontSize = Math.max(IP ? 16 : 13, e.dataset.fz * w) + 'px'; p.append(f); }
-  else if (c) { const s = e.closest('.kami').getBoundingClientRect(), r = e.getBoundingClientRect(), z = r.width / e.offsetWidth || 1, w = Math.min(Math.max(e.offsetWidth, IP ? 260 : 90), s.width / z - 8); f.style.minWidth = w + 'px'; f.style.maxWidth = s.width / z - 8 + 'px'; f.style.left = Math.max((s.left - r.left) / z + 4, Math.min(-1, (s.right - r.left) / z - w - 6)) + 'px'; e.append(f); e.classList.add('na'); } else { e.after(f); e.hidden = true; }
+  else if (c) { const s = e.closest('.fvmen').getBoundingClientRect(), r = e.getBoundingClientRect(), z = r.width / e.offsetWidth || 1, w = Math.min(Math.max(e.offsetWidth, IP ? 260 : 90), s.width / z - 8); f.style.minWidth = w + 'px'; f.style.maxWidth = s.width / z - 8 + 'px'; f.style.left = Math.max((s.left - r.left) / z + 4, Math.min(-1, (s.right - r.left) / z - w - 6)) + 'px'; e.append(f); e.classList.add('na'); } else { e.after(f); e.hidden = true; }
   naoTakasa(a); a.focus(); a.setSelectionRange(a.value.length, a.value.length); if (c) a.select();
   if (g) f.scrollIntoView({block:'nearest'});
 }

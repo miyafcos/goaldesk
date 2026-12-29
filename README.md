@@ -27,6 +27,14 @@ Python は入れなくてよい (アプリに入れてある)。`claude`・`code
 
 PC の通知は Windows だけに出る。
 
+### ふつうのターミナルのセッション
+
+| ターミナル | GoalDesk からできること |
+|---|---|
+| Windows Terminal・VS Code・Alacritty など | 返事を書く、質問に答える、GoalDesk に移す |
+| Windows の昔からのコンソール (`conhost.exe` のウィンドウ) | 短い返事を書く、GoalDesk に移す。長い文と質問の答えは送らずに断ることがあるので、先に移す |
+| Mac のターミナル | GoalDesk に移す。返事を書くと、会話ごと GoalDesk に移る |
+
 ### あれば使う物
 
 無くても GoalDesk は動く。その表示だけが出ない。
@@ -94,12 +102,13 @@ cd accounts && cargo test                                      # アカウント
 
 ## 検査
 
-偽のホームフォルダを一時フォルダに作り、偽の Claude を動かす。本物の CLI・会話の記録・ログイン・動いている GoalDesk は使わない。引数と、先に済ませておくビルドは、各ファイルの先頭にある。
+偽のホームフォルダを一時フォルダに作り、偽の Claude を動かす。本物の会話の記録・ログイン・動いている GoalDesk は使わない。引数と、先に済ませておくビルドは、各ファイルの先頭にある。
 
 ```
 python -X utf8 kensa/kensa_massara.py      # CLI も記録も無い PC で起動して、画面を開く
 python -X utf8 kensa/kensa_ai.py           # セッションを始める。その中の AI が、別のセッションを始めて結果を待つ
 python -X utf8 kensa/kensa_hoka.py         # ふつうのターミナルのセッションを移す
+python -X utf8 kensa/kensa_honmono.py      # 本物の Claude Code (一時フォルダへのコピー) を、偽の API につないで動かす。Windows だけ
 python -X utf8 kensa/kensa_app_win.py      # Windows のインストーラーで、入れる・開く・新しくする・外す
 python -X utf8 kensa/kensa_app_mac.py      # GoalDesk.app を、開く・新しくする・止める
 ```
@@ -115,3 +124,4 @@ python -X utf8 scripts/konnyuu.py <開発フォルダ> origin/master..master
 - `accounts/` は mycmux から取り込んだコードを含むので GPL-3.0 (`accounts/LICENSE`)
 - アプリに入れる Python のパッケージのうち、PyMuPDF は AGPL-3.0
 - ほかのコードのライセンスは決めていない。このリポジトリやアプリを社外に配る前に決める
+- できたアプリの中には、ビルドした PC のユーザー名がフォルダの場所として残る。社外に配る物は、GitHub Actions など別の環境でビルドする

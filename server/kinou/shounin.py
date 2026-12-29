@@ -19,6 +19,7 @@ from pathlib import Path
 import ai_shurui as AS
 from typing import Any
 
+from okuri_kotoba import SUUJI
 
 GROK_K = Path.home() / ".grok" / "sessions"
 
@@ -58,6 +59,7 @@ SHU: list[tuple[re.Pattern[str], str, str]] = [
 HAYAI, NAMI, OSOI = 2.4, 8.0, 20.0               # 答えを待っていそうなセッション・作業中の Claude・ほかのセッションを読み直す間隔 (秒)
 SHIZUKA = 3                                      # 記録がこれだけ増えなければ、ターミナルを見る (秒)
 MATSU1 = .3                                      # 押したあと、閉じたかを見直す間 (秒)
+MATSU2 = 360                                     # ターミナルを読めない間、読み直す秒 (todokeru.MATSU と同じ)
 # 消す操作が入っているかもしれないコマンドの承認に付く案内。残りの時間が 1 秒ごとに減り、0 になると Claude Code が自分で断る。幅の狭いターミナルでは、何行にも折れる
 KIGEN = re.compile(r"⚠\s*Claude Code will automatically block this request in (?:\d{1,2}:\d\d|\d+s|\d+m(?: \d+s)?), to avoid holding up an unattended session\.?$")
 MATSU = 20                                       # 問いの文の無い一覧は、人が自分で開いて選んでいる途中のことがある。これだけ開いたままなら出す (秒)
@@ -414,6 +416,7 @@ class Miharu:
         self.d: dict[str, dict[str, Any]] = {}       # 会話 → 開いている物 (yomu の答え + t 初めて見た時刻・b 確認の番号)
         self.ran: set[str] = set()                   # 選択肢が無く、入力欄が出ている会話。本物のサーバーが「確認」のままでも、もう待っていない
         self.yonda: dict[str, float] = {}            # 会話 → 最後に読んだ時刻
+        self.yaji: set[str] = set()                  # 数字と y・n のキーを断られた AI。mycmux 0.91.5 は、番号の付かない確認 (Codex の承認) に、字を送らせない
         self.kari: dict[str, tuple[str, float]] = {}      # 会話 → まだ出していない一覧の (印, 初めて見た時刻)
         threading.Thread(target=self.mawaru, daemon=True).start()
 
@@ -475,20 +478,27 @@ class Miharu:
             self.d[i] = {**y, "b": b or mae["b"]}
         return True
 
-    def yomu1(self, i: str) -> tuple[dict[str, Any] | None, dict[str, Any]] | None:
-        """会話 i のターミナルを読む。(開いている物, 画面)"""
-        try:
-            g = self.hoka[1](i) or self.toru("gamen?s=" + i)
-        except (OSError, ValueError, RuntimeError):      # RuntimeError = mycmux の外のターミナルを読めなかった
-            return None
+    def yomu1(self, i: str, made: float = 0) -> tuple[dict[str, Any] | None, dict[str, Any]] | None:
+        """会話 i のターミナルを読む。(開いている物, 画面)。一時的に読めないだけなら、時刻 made まで読み直す"""
+        aida = MATSU1
+        while True:
+            try:
+                g = self.hoka[1](i) or self.toru("gamen?s=" + i)
+                break
+            except (OSError, ValueError, RuntimeError) as e:      # RuntimeError = mycmux の外のターミナルを読めなかった。404 = もう開いていない
+                if getattr(e, "code", 0) == 404 or time.time() > made:
+                    return None
+            time.sleep(aida)
+            aida = min(2, aida * 1.5)
         return self.ireru(i, g), g
 
     def erabu(self, i: str, mi: str, b: str, n: int, ci: str = "") -> dict[str, Any]:
         """n 番目の選択肢を選ぶ。mi・b・ci = 本人が見ていた物の、中身の印と確認の番号と全文の印。いま開いている物と違えば、押さない"""
         oshita, dame, matta, moto = "", 0, 0, None
         b0, c0, ugoita = "", "", False               # 初めに押したときの、確認の番号と全文の印 / 番号を押したすぐあとに、同じ確認の中で選ぶ所が動いたか
+        made, ai = time.time() + MATSU2, str(self.seki.get(i, {}).get("ai"))
         for _ in range(60):
-            y = self.yomu1(i)
+            y = self.yomu1(i, made)
             if not y:
                 return {"ok": False, "w": "ターミナルを読めなかった", **({"wakaranai": 1} if oshita else {})}
             x, g = y
@@ -524,7 +534,7 @@ class Miharu:
                 matta += 1
                 time.sleep(MATSU1)
                 continue
-            if x["o"][n][1] and not oshita:
+            if x["o"][n][1] and not oshita and ai not in self.yaji:
                 k = x["o"][n][1]
             elif e is None:
                 return {"ok": False, "w": "選んでいる行が分からない。ターミナルを見て、キーで選ぶ"}
@@ -532,6 +542,9 @@ class Miharu:
                 k = "enter" if e == n else "down" if e < n else "up"
             r = self.osu(i, k, g["mi"], g["mo"], str(g.get("tsu") or ""))
             if not r.get("ok"):
+                if str(r.get("w")).startswith(SUUJI) and ai not in self.yaji:      # 何も書かれていない。矢印で選んで Enter に替える
+                    self.yaji.add(ai)
+                    continue
                 dame += 1
                 if r.get("wakaranai") or dame > 3:
                     return r

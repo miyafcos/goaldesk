@@ -28,6 +28,7 @@ pub struct Hikisuu {
     pub ura: bool,
     pub matsu: bool,
     pub tomeru: bool,
+    pub damaru: bool,
     pub kaiwa: u32, // 開く会話の番号。0 なら、いつもの画面
     moto: Option<PathBuf>, // アプリに入れてあるサーバーのコード。kidou や url の指定があれば使わない
 }
@@ -38,7 +39,7 @@ impl Hikisuu {
         let (mut m, mut l, mut kaiwa, mut a) = (std::collections::HashMap::new(), Vec::new(), 0, env::args().skip(1));
         while let Some(k) = a.next() {
             match k.as_str() {
-                "--ura" | "--matsu" | "--tomeru" => l.push(k),
+                "--ura" | "--matsu" | "--tomeru" | "--damaru" => l.push(k),
                 "--port" | "--kidou" | "--python" | "--deta" | "--url" => {
                     m.insert(k[2..].to_string(), a.next().unwrap_or_default());
                 }
@@ -70,6 +71,7 @@ impl Hikisuu {
             ura: aru("--ura"),
             matsu: aru("--matsu"),
             tomeru: aru("--tomeru"),
+            damaru: aru("--damaru"),
             kaiwa,
             moto,
         }
@@ -172,20 +174,30 @@ pub fn okosu(h: &Hikisuu) -> Result<(), String> {
     }
 }
 
-/// ウィンドウを閉じ、アプリに入れてあるサーバーが動いていれば止める。インストーラーが、上書きと削除の前に呼ぶ。AI のセッションは止めない
+/// ウィンドウを閉じ、アプリに入れてあるサーバーが動いていれば止める。インストーラーが、上書きと削除の前に呼ぶ。AI のセッションは止めない。
+/// 止められなければ、先に止めた bot を戻して、理由を kidou.log にも書く
 pub fn tomeru(h: &Hikisuu, kurasu: &str) -> Result<(), String> {
     let _ = fs::write(kiroku(h), "");
     let naka = h.moto.is_some() && h.kidou.is_file(); // 指定した場所のサーバーは、アプリを入れ替えても変わらないので、止めない
     if naka && hitotsu(h, &h.bot(), &["--tomeru", "--koko"])? != 0 {
         return Err("bot が仕事をしている。終わってから、もう一度する".into());
     }
-    if !os::tojisaseru(kurasu) {
-        return Err("GoalDesk のウィンドウが閉じない".into()); // 閉じるときに、書きかけをサーバーに渡す。サーバーより先に閉じる
+    let r = (|| {
+        if !os::tojisaseru(kurasu) {
+            return Err("GoalDesk のウィンドウが閉じない".into()); // 閉じるときに、書きかけをサーバーに渡す。サーバーより先に閉じる
+        }
+        if naka && matches!(h.miru(), Yousu::Iru | Yousu::Omoi) && hitotsu(h, &h.kidou, &["--tomeru", "--koko", "--port", &h.port.to_string()])? != 0 {
+            return Err(format!("サーバーが止まらない。記録は {}", kiroku(h).display()));
+        }
+        Ok(())
+    })();
+    if let (true, Err(e)) = (naka, &r) {
+        let _ = hitotsu(h, &h.bot(), &[]);
+        if let Ok(mut f) = fs::OpenOptions::new().append(true).open(kiroku(h)) {
+            let _ = writeln!(f, "{e}");
+        }
     }
-    if naka && matches!(h.miru(), Yousu::Iru | Yousu::Omoi) && hitotsu(h, &h.kidou, &["--tomeru", "--koko", "--port", &h.port.to_string()])? != 0 {
-        return Err(format!("サーバーが止まらない。記録は {}", kiroku(h).display()));
-    }
-    Ok(())
+    r
 }
 
 /// アプリに入れてあるサーバーのコードを、書き込める場所に広げる。一覧は最後に書く。途中で止まっても、次に開いたときに初めからやり直す

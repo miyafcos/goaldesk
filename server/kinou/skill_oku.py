@@ -180,7 +180,7 @@ class Okiba:
                     return a
                 hoka = [gyou(n) for n in sorted(c.keys() - x.keys() - MEI.keys()) if not DO.YAMETA.search(_bun(c[n])[:1500])]
                 z = [gyou(n) for n in sorted(oki) if _na(n) and n not in MEI and n in x]
-                return dict(ok=True, l=[gyou(n) for n in MEI], hoka=hoka, oita=z)
+                return dict(ok=True, l=[gyou(n) for n in MEI if n != "mycmux-bridge" or n in c or n in x], hoka=hoka, oita=z)      # mycmux の無い PC では、その行を出さない
             except (OSError, ValueError, RuntimeError):
                 return _dame(YOMENAI)
 

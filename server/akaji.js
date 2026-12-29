@@ -1,21 +1,41 @@
-/* ---------- 赤字。資料・成果物・会話の、どこを押しても番号が付き、下の欄に書いた文と一緒に送る。
+/* ---------- 赤字。裁定中に資料・成果物・会話を押すと番号が付き、下の欄に書いた文と一緒に送る。
    番号 1 つ = {o:どの物か, k:その中の場所, …}
      o = {f:ファイルの番号, n:名前, p:場所} か {s:会話, t:報告か言葉の時刻, kao:'me' か 'an'}
      場所 = x・y (点。%)・w・h (四角で囲んだ範囲。%)・v・v2 (動画と音声の秒)・c (表のセル)・t (そこの文)・sel (文を選んだ)・g (動画のその場面を写した画像)
    同じ文の中に、いくつの資料の赤字が混ざってもよい ---------- */
 const AKASU = 20, AKABA = '#naka,#nara,#zoom .zz';
+const KAIWA_AKA = false;       // true なら、会話だけは「裁定」を押す前から番号を付けられる
+const akaOn = e => !!(e?.isConnected && e.closest?.(AKABA) && !e.closest('.nao,[inert]') && (S.shusei || (KAIWA_AKA && e.closest('.kwn') && !e.closest('.fv'))));
+/* 場所を表す data-k は、見るときも番号を描くために残す。「ここで直す」の入力用の属性には触らない */
+function akaRole(e, n){
+  if (e.closest('.nao')) return;
+  if (!akaOn(e)) {
+    if (e._akaRole) { for (const [a, v] of e._akaRole) v === null ? e.removeAttribute(a) : e.setAttribute(a, v); delete e._akaRole; }
+    return;
+  }
+  e._akaRole ??= ['role', 'tabindex', 'aria-label'].map(a => [a, e.getAttribute(a)]);
+  e.tabIndex = n ? -1 : 0; e.setAttribute('role', 'button'); if (karaRan(e)) e.setAttribute('aria-label', ranNa(e));
+}
 const akaMoto = e => { const v = e.closest('.fv[data-fv]'); if (v) { const m = FM[ofK(v.dataset.fv)] || {}; return {f:v.dataset.fv, n:m.n || '', p:m.p || ''}; } const h = e.closest('[data-hk]'), w = e.closest('.kwn'); if (h && w) return {s:w.dataset.id, t:+h.dataset.hk.slice(1).split('-')[0], kao:h.dataset.hk[0] === 'y' ? 'me' : 'an'}; const g = e.closest('[data-img]'); return g ? {g:g.dataset.img.slice(1)} : {b:1}; };
 const akaMae = e => { const v = e.closest('.fv[data-fv]'); return v ? v.dataset.fv + '|' : e.closest('.kwn') ? e.closest('.kwn').dataset.id + '|' : ''; };
 /* 押せる所に、場所の番号を付ける。ファイルの番号と会話の番号が頭に付くので、大きく見る画面に移っても、同じ所に出る */
 function setPins(){
+  if (KAKO && !akaOn(KAKO.e || KAKO.c)) kakoOwari({type:'pointercancel'});
+  if (OBI && !akaOn(OBI.o)) obiYame();
+  if (!akaOn(erabuB._p?.[0])) { erabuB.hidden = true; erabuB._p = null; }
+  if (!S.shusei) $$('.obi2').forEach(o => { delete o._kara; });
   $$(AKABA).forEach(r => { const c = new Map(); r.querySelectorAll('[data-pin]').forEach(e => {
-    if (karaRan(e) && !e.closest('tr')) { e.removeAttribute('data-pin'); return; } if (e.closest('.kwn')) return;
-    const m = akaMae(e), n = c.get(m) || 0; c.set(m, n + 1); e.dataset.k = m + (e.dataset.img || (e.dataset.c ? `${hyouNa(e)}!${e.dataset.c}` : 'p' + n)); if (e.closest('.nao')) return; e.tabIndex = n ? -1 : 0; e.setAttribute('role', 'button'); if (karaRan(e)) e.setAttribute('aria-label', ranNa(e)); }); });
-  paintPins();
+    if (karaRan(e) && !e.closest('tr')) { e.removeAttribute('data-pin'); return; }
+    const m = akaMae(e), n = c.get(m) || 0; c.set(m, n + 1);
+    if (!e.closest('.kwn')) e.dataset.k = m + (e.dataset.img || (e.dataset.c ? `${hyouNa(e)}!${e.dataset.c}` : 'p' + n));
+    akaRole(e, n);
+  }); });
+  $$('.vp').forEach(e => { e.inert = !S.shusei; });
+  paintPins(); saiteiKaku();
 }
 const akaBasho = p => $$(`:is(${AKABA}) [data-k="${CSS.escape(p.k)}"]`);
 function paintPins(){
-  $$('.bd,.kako').forEach(b => b.remove()); $$('.has').forEach(e => e.classList.remove('has'));
+  $$('.bd,.kako:not(.ima)').forEach(b => b.remove()); $$('.has').forEach(e => e.classList.remove('has'));
   S.pins.forEach((p, n) => { if (p.i !== undefined) return; if (p.v !== undefined) return obiEgaku(p, n);
     akaBasho(p).forEach(e => { const b = document.createElement('span'), g = e.querySelector('.pgi') || e; b.className = 'bd'; b.textContent = n + 1; b.dataset.ban = n; b.title = '押すと、この赤字を消す';
       if (p.x === undefined) { e.classList.add('has'); e.prepend(b); return; } b.classList.add('p'); b.style.left = p.x + '%'; b.style.top = p.y + '%'; if (p.w) { const k = document.createElement('i'); k.className = 'kako'; k.style.cssText = `left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%`; g.append(k); } g.append(b); }); });
@@ -23,6 +43,7 @@ function paintPins(){
 }
 /* 番号を 1 つ足し、下の欄に ① を置いて、すぐ書けるようにする */
 function pinTasu(p, e){
+  if (!akaOn(e)) return null;
   const b = $('#bun'); if (S.pins.length >= AKASU) { S.note = {w:`赤字は 1 回に ${AKASU} 個まで。送ってから、続きを入れる`}; drawNote(); b.focus(); return null; }
   p = {...p, o:p.o || akaMoto(e)}; S.pins.push(p); b.value = (b.value.trim() ? b.value.trimEnd() + '\n' : '') + MARU(S.pins.length - 1) + ' '; b.focus({preventScroll:true}); b.setSelectionRange(b.value.length, b.value.length); paintPins(); drawKaku(); return p;
 }
@@ -35,6 +56,7 @@ const naibun = (e, a) => { const l = [...e.querySelectorAll('.dn')], g = e.query
 /* 番地の無い表 (CSV・文書・報告の中の表) は、行の番号と先頭の字、列の見出しで言う */
 const cellNa = c => { if (c.dataset.c) return c.dataset.ad || naoMidashi(FM[ofK(c.closest('.fv').dataset.fv)], c); const t = c.closest('table'), q = c.parentElement, h = marume(t.rows[0]?.cells[c.cellIndex]?.textContent, 24), a = marume(q.cells[0]?.textContent, 24); return q.rowIndex ? `${q.rowIndex} 行目${a && c.cellIndex ? ` (${a})` : ''}の「${h || `左から ${c.cellIndex + 1} 番目`}」の欄` : '列の見出し'; };
 function pinSuru(e, ev, kako){
+  if (!akaOn(e)) return;
   const p = {k:e.dataset.k};
   if (e.dataset.img) { Object.assign(p, kako || (ev?.clientX ? eBasho(e, ev.clientX, ev.clientY) : {}), {u:e.dataset.t || ''}); const w = p.x !== undefined && naibun(e, p); if (w) p.t = w; }
   else if (!karaRan(e) && e.closest('td') && (e.matches('td') || e.dataset.c)) { p.c = cellNa(e); if (kako?.c2) p.c2 = kako.c2; p.t = marume(e.textContent, 60); }
@@ -50,31 +72,43 @@ function pinKesu(n){ const b = $('#bun'), v = b.value, i = v.indexOf(MARU(n)); i
 /* ---------- 四角で囲む。画像・ページ・動画の上を、押したまま動かす。表は、押したまま動かすとセルの範囲になる ---------- */
 let KAKO = null;
 document.addEventListener('pointerdown', e => {
-  if (e.button || e.pointerType === 'touch' || !e.target.closest(AKABA)) return; const g = e.target.closest('[data-pin][data-img],.vwaku'), c = e.target.closest('td[data-pin]');
-  if (g && !g.closest('.nao') && !e.target.closest('.bd,.obi2,button,a')) KAKO = {e:g, x:e.clientX, y:e.clientY}; else if (c && !c.closest('.nao')) KAKO = {c, x:e.clientX, y:e.clientY, l:[]}; else return; if (g) e.preventDefault();
+  if (e.button || !e.isPrimary || !akaOn(e.target) || e.target.closest('.bd,.obi2,button,a,input,select,textarea')) return;
+  const g = e.target.closest('[data-pin][data-img],.vwaku'), c = e.target.closest('td[data-pin]');
+  if (!g && !c) return;
+  if (g?.matches('.vwaku') && e.clientY > g.querySelector('video').getBoundingClientRect().bottom - (IP ? 64 : 48)) return;
+  KAKO = {id:e.pointerId, e:g, c:g ? null : c, x:e.clientX, y:e.clientY, l:[]};
+  if (g) e.preventDefault();
 });
 const cellAida = (a, b) => { const t = a.closest('table'), i = [a.parentElement.rowIndex, b.parentElement.rowIndex].sort((x, y) => x - y), h = e => { const r = e.getBoundingClientRect(); return [r.left + 2, r.right - 2]; }, [x1, x2] = [h(a), h(b)], l = Math.min(x1[0], x2[0]), r = Math.max(x1[1], x2[1]); return [...t.rows].slice(i[0], i[1] + 1).flatMap(q => [...q.cells]).filter(c => { const [p, q] = h(c); return q > l && p < r && c.dataset.pin !== undefined; }); };
 document.addEventListener('pointermove', e => {
-  if (!KAKO || Math.hypot(e.clientX - KAKO.x, e.clientY - KAKO.y) < 7 && !KAKO.ima) return;
+  if (!KAKO || e.pointerId !== KAKO.id || Math.hypot(e.clientX - KAKO.x, e.clientY - KAKO.y) < 7 && !KAKO.ima) return;
   if (KAKO.c) { const c = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('td[data-pin]'); if (!c || c.closest('table') !== KAKO.c.closest('table') || (c === KAKO.c && !KAKO.l.length)) return; getSelection().removeAllRanges(); KAKO.ima = 1; KAKO.l.forEach(x => x.classList.remove('era2')); KAKO.l = cellAida(KAKO.c, c); KAKO.saki = c; KAKO.l.forEach(x => x.classList.add('era2')); return; }
-  const g = KAKO.e.querySelector('img,video').getBoundingClientRect(); if (!KAKO.ima) { KAKO.ima = document.createElement('i'); KAKO.ima.className = 'kako ima'; document.body.append(KAKO.ima); }
+  const g = KAKO.e.querySelector('img,video').getBoundingClientRect(); if (!KAKO.ima) { KAKO.ima = document.createElement('i'); KAKO.ima.className = 'kako ima'; (KAKO.e.closest('dialog') || document.body).append(KAKO.ima); }
   const X = Math.min(g.right, Math.max(g.left, e.clientX)), Y = Math.min(g.bottom, Math.max(g.top, e.clientY)); KAKO.x2 = X; KAKO.y2 = Y; KAKO.ima.style.cssText = `left:${Math.min(X, KAKO.x)}px;top:${Math.min(Y, KAKO.y)}px;width:${Math.abs(X - KAKO.x)}px;height:${Math.abs(Y - KAKO.y)}px`;
 });
 let KAKOT = 0;
-const kakoOwari = e => { const k = KAKO; KAKO = null; if (!k?.ima) return; KAKOT = Date.now(); if (k.c) { k.l.forEach(x => x.classList.remove('era2')); if (e.type === 'pointerup' && k.l.length > 1) { const l = k.l; pinSuru(l[0], null, {c2:cellNa(l.at(-1))}); } return; }
+const kakoOwari = e => { const k = KAKO; if (e.pointerId !== undefined && e.pointerId !== k?.id) return; KAKO = null;
+  /* タッチでは動画の再生コントロールが click を受け取ることがある。点は指を離したときに確定する */
+  if (!k?.ima) {
+    if (IP && e.type === 'pointerup' && e.pointerType === 'touch' && k?.e?.matches('.vwaku') && Math.hypot(e.clientX - k.x, e.clientY - k.y) <= 5) {
+      KAKOT = Date.now(); dougaAka(k.e, k.x, k.y);
+    }
+    return;
+  }
+  KAKOT = Date.now(); if (k.c) { k.l.forEach(x => x.classList.remove('era2')); if (e.type === 'pointerup' && k.l.length > 1) { const l = k.l; pinSuru(l[0], null, {c2:cellNa(l.at(-1))}); } return; }
   k.ima.remove(); if (e.type !== 'pointerup' || Math.abs(k.x2 - k.x) < 6 || Math.abs(k.y2 - k.y) < 6) return; if (k.e.matches('.vwaku')) dougaAka(k.e, k.x, k.y, k.x2, k.y2); else pinSuru(k.e, null, eBasho(k.e, k.x, k.y, k.x2, k.y2)); };
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, kakoOwari));
-document.addEventListener('dragstart', e => { if (e.target.closest?.(AKABA) && e.target.tagName === 'IMG') e.preventDefault(); });
+document.addEventListener('dragstart', e => { if (e.target.tagName === 'IMG' && (akaOn(e.target) || e.target.closest('.pg[data-pin]'))) e.preventDefault(); });
 
 /* ---------- 選んだ文に赤字。長い段落の、直したい所だけを指せる ---------- */
 const erabuB = (() => { const b = document.createElement('button'); b.id = 'erabub'; b.type = 'button'; b.hidden = true; b.innerHTML = `${IC.akaji}選んだ所に赤字`; return b; })();
 function erabuMiru(){
   const s = getSelection(), r = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null, w = r ? marume(String(s), 400) : '', a = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement), e = a?.closest(':is(' + AKABA + ') [data-pin]');
-  if (!e || !w || e.closest('.nao') || e.dataset.img) { erabuB.hidden = true; return; } const q = r.getClientRects()[0]; if (!q) return; const h = e.closest('dialog') || document.body; if (erabuB.parentElement !== h) h.append(erabuB);
+  if (!w || !akaOn(e) || e.dataset.img) { erabuB.hidden = true; erabuB._p = null; return; } const q = r.getClientRects()[0]; if (!q) return; const h = e.closest('dialog') || document.body; if (erabuB.parentElement !== h) h.append(erabuB);
   erabuB.hidden = false; erabuB.style.left = Math.max(8, Math.min(innerWidth - 170, q.left)) + 'px'; erabuB.style.top = (q.top > 110 ? q.top - 44 : r.getBoundingClientRect().bottom + 8) + 'px'; erabuB._p = [e, w];
 }
 document.addEventListener('selectionchange', () => { clearTimeout(erabuB._t); erabuB._t = setTimeout(erabuMiru, 160); }); erabuB.addEventListener('pointerdown', e => e.preventDefault());
-erabuB.addEventListener('click', e => { e.stopPropagation(); const [el, w] = erabuB._p; getSelection().removeAllRanges(); erabuB.hidden = true; pinTasu({k:el.dataset.k, t:w, sel:1}, el); });
+erabuB.addEventListener('click', e => { e.stopPropagation(); if (!akaOn(erabuB._p?.[0])) return; const [el, w] = erabuB._p; erabuB._p = null; getSelection().removeAllRanges(); erabuB.hidden = true; pinTasu({k:el.dataset.k, t:w, sel:1}, el); });
 document.addEventListener('scroll', () => { if (!erabuB.hidden) erabuMiru(); }, {capture:true, passive:true});
 
 /* ---------- 動画と音声。画面を押すと止まり、その時刻のその場所に赤字が付く。下の帯を動かすと、始めから終わりまでの区間になる ---------- */
@@ -88,6 +122,7 @@ async function bamenUtsusu(v, p){
   const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .88)); if (b) { const r = await gazouOkuru(b); if (r.ok) p.g = {na:r.na, p:r.p}; }
 }
 function dougaAka(w, x, y, x2, y2){
+  if (!akaOn(w)) return;
   const v = w.querySelector('video'), r = v.getBoundingClientRect(), s = v.videoWidth ? Math.min(r.width / v.videoWidth, r.height / v.videoHeight) : 0, W = s * v.videoWidth || r.width, H = s * v.videoHeight || r.height, L = r.left + (r.width - W) / 2, T = r.top + (r.height - H) / 2, a = {x:pct(Math.min(x, x2 ?? x) - L, W), y:pct(Math.min(y, y2 ?? y) - T, H)}; if (x2 !== undefined) { a.w = Math.round((pct(Math.max(x, x2) - L, W) - a.x) * 10) / 10; a.h = Math.round((pct(Math.max(y, y2) - T, H) - a.y) * 10) / 10; }
   v.pause(); const p = pinTasu({k:`${akaMae(w)}v${S.pins.length}_${Date.now() % 1e6}`, v:v.currentTime, ...a}, w); if (p) bamenUtsusu(v, p).catch(() => { /* 写せなくても、時刻と場所は送れる */ });
 }
@@ -102,11 +137,13 @@ function obiEgaku(p, n){
 const obiNaoshi = () => $$('.obi2').forEach(o => { const v = vOf(o); if (!v) return; const t = v.currentTime; o.querySelector('.ima2').style.left = t / (v.duration || 1) * 100 + '%'; const f = o.closest('.fv'); f.querySelectorAll('.vwaku [data-v]').forEach(x => { x.hidden = Math.abs(x.dataset.v - t) > .6; }); const w = f.querySelector('.vt'), k = f.querySelector('.vk'); if (w) w.textContent = `${jikoku(t)} に赤字`; if (k) k.textContent = o._kara === undefined ? 'ここから' : `${jikoku(o._kara)} からここまでに赤字`; });
 ['timeupdate', 'seeked', 'loadedmetadata'].forEach(t => document.addEventListener(t, e => { if (!e.target.closest?.(AKABA)) return; if (t === 'loadedmetadata') paintPins(); else obiNaoshi(); }, true));
 let OBI = null;
-document.addEventListener('pointerdown', e => { const o = e.target.closest('.obi2'); if (!o || e.target.closest('.bd')) return; e.preventDefault(); const v = vOf(o), r = o.getBoundingClientRect(), t = x => Math.min(1, Math.max(0, (x - r.left) / r.width)) * (v.duration || 0); o.setPointerCapture(e.pointerId); OBI = {o, v, t, a:t(e.clientX), b:t(e.clientX), x:e.clientX}; v.pause(); v.currentTime = OBI.a; });
-document.addEventListener('pointermove', e => { if (!OBI || Math.abs(e.clientX - OBI.x) < 6 && !OBI.k) return; const {o, v, t} = OBI; if (!OBI.k) { OBI.k = document.createElement('i'); OBI.k.className = 'kako o ima'; o.append(OBI.k); } OBI.b = t(e.clientX); v.currentTime = OBI.b; const [a, b] = [OBI.a, OBI.b].sort((x, y) => x - y), D = v.duration || 1; OBI.k.style.left = a / D * 100 + '%'; OBI.k.style.width = (b - a) / D * 100 + '%'; OBI.k.dataset.w = `${jikoku(a)}〜${jikoku(b)}`; });
-document.addEventListener('pointerup', () => { const x = OBI; OBI = null; if (!x?.k) return; x.k.remove(); const [a, b] = [x.a, x.b].sort((p, q) => p - q); if (b - a < .3) return; kukanAka(x.o, a, b); });
+const obiYame = () => { OBI?.k?.remove(); OBI = null; };
+document.addEventListener('pointercancel', e => { if (OBI?.id === e.pointerId) obiYame(); });
+document.addEventListener('pointerdown', e => { const o = e.target.closest('.obi2'); if (!o || e.button || !e.isPrimary || !akaOn(o) || e.target.closest('.bd')) return; e.preventDefault(); const v = vOf(o), r = o.getBoundingClientRect(), t = x => Math.min(1, Math.max(0, (x - r.left) / r.width)) * (v.duration || 0); o.setPointerCapture(e.pointerId); OBI = {id:e.pointerId, o, v, t, a:t(e.clientX), b:t(e.clientX), x:e.clientX}; v.pause(); v.currentTime = OBI.a; });
+document.addEventListener('pointermove', e => { if (!OBI || e.pointerId !== OBI.id || Math.abs(e.clientX - OBI.x) < 6 && !OBI.k) return; const {o, v, t} = OBI; if (!OBI.k) { OBI.k = document.createElement('i'); OBI.k.className = 'kako o ima'; o.append(OBI.k); } OBI.b = t(e.clientX); v.currentTime = OBI.b; const [a, b] = [OBI.a, OBI.b].sort((x, y) => x - y), D = v.duration || 1; OBI.k.style.left = a / D * 100 + '%'; OBI.k.style.width = (b - a) / D * 100 + '%'; OBI.k.dataset.w = `${jikoku(a)}〜${jikoku(b)}`; });
+document.addEventListener('pointerup', e => { const x = OBI; if (e.pointerId !== x?.id) return; OBI = null; if (!x?.k) return; x.k.remove(); const [a, b] = [x.a, x.b].sort((p, q) => p - q); if (b - a < .3) return; kukanAka(x.o, a, b); });
 const kukanAka = (o, a, b) => { const v = vOf(o), p = pinTasu({k:`${akaMae(o)}v${S.pins.length}_${Date.now() % 1e6}`, v:a, v2:b}, o); if (p && v.videoWidth) { v.addEventListener('seeked', () => bamenUtsusu(v, p).catch(() => {}), {once:true}); v.currentTime = a; } };
-document.addEventListener('click', e => { const w = e.target.closest('.vwaku'); if (!w || e.target.tagName !== 'VIDEO' || !w.closest(AKABA)) return; const v = e.target, r = v.getBoundingClientRect(); if (e.clientY > r.bottom - (IP ? 64 : 48)) return; e.preventDefault(); if (Date.now() - KAKOT < 300) return; dougaAka(w, e.clientX, e.clientY); }, true);
+document.addEventListener('click', e => { const w = e.target.closest('.vwaku'); if (e.target.tagName !== 'VIDEO' || !akaOn(w)) return; const v = e.target, r = v.getBoundingClientRect(); if (e.clientY > r.bottom - (IP ? 64 : 48)) return; e.preventDefault(); if (IP && e.pointerType === 'touch' || Date.now() - KAKOT < 300) return; dougaAka(w, e.clientX, e.clientY); }, true);
 
 /* ---------- 送る文。AI が場所を読み取れるように、番号ごとに場所を書く ---------- */
 const motoNa = (o, p) => o.f ? `「${o.n}」${p.md ? `の「${p.md}」の章` : ''}` : o.s ? `${dt(o.t)} の${o.kao === 'me' ? '私の指示' : '報告'}` : '';

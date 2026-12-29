@@ -3,7 +3,8 @@
 1 つのプロセスは 1 度に 1 つのコンソールにしかつなげないので、soto.py が別のプロセスとして起動し、頼まれるたびにつないで、すぐ離れる。
 標準入力に JSON を 1 行ずつ受け、JSON を 1 行ずつ返す。
   {"k": "basho", "pid": 番号}                             映しているターミナルのプログラム名と、ウィンドウの名前
-  {"k": "yomu", "pid": 番号}                              画面の字とカーソルの位置と、CLI がまだ受け取っていない打鍵の数
+  {"k": "yomu", "pid": 番号}                              画面の字とカーソルの位置と、CLI がまだ受け取っていない打鍵の数。"font": 1 を付けると、先にフォントを直す
+  {"k": "font", "pid": 番号}                              フォントを直す (hosoku)。jimae.py が起動した、見えないコンソールだけに使う
   {"k": "utsu", "pid": 番号, "w": 文, "key": キーの名前}    字とキーを打つ
   {"k": "ookisa", "pid": 番号, "haba": 列, "takasa": 行}    ターミナルの大きさを変える。jimae.py が起動した、見えないコンソールだけに使う
 どれにも "t" (umare の答え) を付けると、番号が使い回されていないかを確かめる。utsu に "gyou"・"kasoru" (入力欄の行とカーソル) を付けると、そこから変わっていれば打たない
@@ -19,12 +20,17 @@ from collections.abc import Callable
 from ctypes import wintypes as W
 from typing import Any
 
+FONT = "Consolas"                                # どの Windows にも入っている
 KAWATTA = "KAWATTA"                              # 相手が、見ていた物と違うので、何も打っていない
 KEY = {"enter": (0x0D, "\r"), "esc": (0x1B, "\x1b"), "up": (0x26, "\0"), "down": (0x28, "\0"), "left": (0x25, "\0"), "right": (0x27, "\0"), "tab": (0x09, "\t"), "space": (0x20, " "), "backspace": (0x08, "\x7f"), "end": (0x23, "\0")}
 
 
 class Kagi(C.Structure):
     _fields_ = [("osu", W.BOOL), ("n", W.WORD), ("vk", W.WORD), ("sc", W.WORD), ("ji", W.WCHAR), ("st", W.DWORD)]
+
+
+class Font(C.Structure):
+    _fields_ = [("cb", W.ULONG), ("n", W.DWORD), ("ookisa", W._COORD), ("shurui", W.UINT), ("omosa", W.UINT), ("na", W.WCHAR * 32)]
 
 
 class Nyuu(C.Structure):
@@ -106,21 +112,45 @@ def onaji(miru: Callable[[], dict[str, Any]], o: dict[str, Any]) -> bool:
     return False
 
 
+def hosoku(k: C.WinDLL) -> dict[str, object]:
+    """「●」「↑」「…」を 1 桁で描くフォントにする。日本語の Windows のコンソールは、初めのフォント (ＭＳ ゴシック) だと 2 桁を使う。CLI は 1 桁として列を決めて描くので、あとの字が重なって消える。
+    CLI が別画面 (ESC[?1049h) に切り替えると、初めのフォントに戻る。文字コードが Shift_JIS の間は、替えても黙って無視される。だから、起動のすぐあと (soto.py の hosoku) と、画面を読むたびに見る。
+    もう描いた字の幅は変わらない"""
+    h, f = hiraku(k, "CONOUT$"), Font(C.sizeof(Font))
+    if k.GetCurrentConsoleFontEx(h, False, C.byref(f)) and f.na != FONT:
+        k.SetCurrentConsoleFontEx(h, False, C.byref(Font(C.sizeof(Font), 0, W._COORD(0, 16), 54, 400, FONT)))
+    k.CloseHandle(h)
+    return {}
+
+
+def gyou(k: C.WinDLL, h: W.HANDLE, g: Gamen) -> list[str]:
+    """ウィンドウに映っている行。全部を 1 回で読む。1 行ずつ読むと、読んでいる間に CLI が描き直したときに、前の画面と後の画面が混ざる"""
+    haba, takasa = g.ookisa.X, g.mado.Bottom - g.mado.Top + 1
+    b = (C.c_uint32 * (haba * takasa))()         # CHAR_INFO。下の 16 ビットが字、上の 16 ビットが色と印
+    if not k.ReadConsoleOutputW(h, b, W._COORD(haba, takasa), W._COORD(0, 0), C.byref(W.SMALL_RECT(0, g.mado.Top, haba - 1, g.mado.Bottom))):
+        raise OSError(f"ReadConsoleOutputW {C.get_last_error()}")
+    r = []
+    for y in range(takasa):
+        w = "".join(chr(z & 0xFFFF) for z in b[y * haba:(y + 1) * haba] if not z & 0x02000000)      # 全角の字は、右半分のマスにも同じ字が入っている
+        r.append(re.sub("[\ud800-\udfff\ufffd]+", "🔲", w.replace("\0", "")).rstrip())      # 絵文字は、コンソールからは読めない字で返る
+    return r
+
+
 def yomu(k: C.WinDLL) -> dict[str, object]:
-    h, g = hiraku(k, "CONOUT$"), Gamen()
-    if not k.GetConsoleScreenBufferInfo(h, C.byref(g)):
-        raise OSError(f"GetConsoleScreenBufferInfo {C.get_last_error()}")
-    haba, r = g.ookisa.X, []
-    for y in range(g.mado.Top, g.mado.Bottom + 1):
-        b, n = C.create_unicode_buffer(haba + 1), W.DWORD()
-        if not k.ReadConsoleOutputCharacterW(h, b, haba, W._COORD(0, y), C.byref(n)):
-            raise OSError(f"ReadConsoleOutputCharacterW {C.get_last_error()}")
-        r.append(re.sub("[\ud800-\udfff\ufffd]+", "🔲", b[:n.value].replace("\0", "")).rstrip())      # 絵文字は、コンソールからは読めない字で返る
+    h, r, mae = hiraku(k, "CONOUT$"), list[str](), None
+    for _ in range(6):                           # 字を読む前と後で、カーソルの位置が同じになるまで
+        g = Gamen()
+        if not k.GetConsoleScreenBufferInfo(h, C.byref(g)):
+            raise OSError(f"GetConsoleScreenBufferInfo {C.get_last_error()}")
+        ima = (g.ookisa.X, g.mado.Top, g.mado.Bottom, g.kasoru.X, g.kasoru.Y)
+        if ima == mae:
+            break
+        mae, r = ima, gyou(k, h, g)
     k.CloseHandle(h)
     h, n = hiraku(k, "CONIN$"), W.DWORD()
     k.GetNumberOfConsoleInputEvents(h, C.byref(n))
     k.CloseHandle(h)
-    return {"l": r, "retsu": haba, "kasoru": [g.kasoru.Y - g.mado.Top, g.kasoru.X], "nokori": n.value}      # nokori = 打ったのに、まだ CLI が受け取っていない分
+    return {"l": r, "retsu": g.ookisa.X, "kasoru": [g.kasoru.Y - g.mado.Top, g.kasoru.X], "nokori": n.value}      # nokori = 打ったのに、まだ CLI が受け取っていない分
 
 
 def utsu(k: C.WinDLL, o: dict[str, object]) -> dict[str, object]:
@@ -167,7 +197,9 @@ def main() -> int:
             tsunagu(k, int(o["pid"]))
             if o["k"] == "utsu" and "gyou" in o and not onaji(lambda: yomu(k), o):
                 raise ValueError(f"{KAWATTA} 入力欄")
-            r = {"ok": True, **({"utsu": utsu, "ookisa": ookisa}[o["k"]](k, o) if o["k"] in ("utsu", "ookisa") else {"basho": basho, "yomu": yomu}[o["k"]](k))}
+            if o.get("font"):
+                hosoku(k)
+            r = {"ok": True, **({"utsu": utsu, "ookisa": ookisa}[o["k"]](k, o) if o["k"] in ("utsu", "ookisa") else {"basho": basho, "yomu": yomu, "font": hosoku}[o["k"]](k))}
         except (OSError, KeyError, ValueError) as e:
             r = {"ok": False, "w": f"{type(e).__name__} {e}"}
         k.FreeConsole()

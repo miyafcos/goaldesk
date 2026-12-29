@@ -11,17 +11,21 @@
 """
 from __future__ import annotations
 
+import codecs
 import datetime as dt
 import json
 import os
 import queue
 import re
+import select
 import shlex
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import uuid
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -30,13 +34,55 @@ IE, PID = Path.home() / ".claude", int(os.environ["NISE_PID"])
 SEN = "─" * 60
 
 
-def kagi() -> str:
-    """打たれた字を 1 つ"""
-    if WIN:
-        import msvcrt
-        c = msvcrt.getwch()
-        return "" if c in "\x00\xe0" and msvcrt.getwch() else c
-    return sys.stdin.read(1)
+def haba(w: str) -> int:
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in w)
+
+
+def oru(w: str, hiro: int) -> list[str]:
+    """1 行を、画面の幅 hiro で折り返す"""
+    r, n = [""], 0
+    for c in w:
+        k = haba(c)
+        if n + k > hiro:
+            r.append("")
+            n = 0
+        r[-1] += c
+        n += k
+    return r
+
+
+class Kagi:
+    """打たれた字を 1 つずつ読む。長い文の区切りに入る Delete (「\\x1b[3~」) のようなキーの合図は、本物と同じに、字として扱わない"""
+
+    def __init__(self) -> None:
+        self.l, self.d = deque[str](), codecs.getincrementaldecoder("utf-8")()
+
+    def tsugi(self, byou: float | None = None) -> str:
+        """次の 1 字。byou 秒のうちに来なければ空"""
+        if WIN:
+            import msvcrt
+            t = time.time()
+            while byou is not None and not msvcrt.kbhit():
+                if time.time() - t > byou:
+                    return ""
+                time.sleep(.005)
+            return msvcrt.getwch()
+        while not self.l:
+            if byou is not None and not select.select([0], [], [], byou)[0]:
+                return ""
+            self.l.extend(self.d.decode(os.read(0, 65536)))
+        return self.l.popleft()
+
+    def __call__(self) -> str:
+        c = self.tsugi()
+        if WIN and c in "\x00\xe0":              # 矢印などは、2 字で来る
+            self.tsugi()
+            return ""
+        if c != "\x1b" or (c := self.tsugi(.05)) != "[":
+            return c
+        while (c := self.tsugi(.05)) and not "@" <= c <= "~":
+            pass
+        return ""
 
 
 class Claude:
@@ -68,11 +114,18 @@ class Claude:
         with open(self.f, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "\n")
 
+    def hako(self) -> list[str]:
+        """入力欄。本物と同じに、見せるのは画面の行数の半分 − 5 行 (少なくて 3) までで、隠れた行の数を上の線に出す"""
+        retsu, gyou = os.get_terminal_size()
+        l = [y for x in self.ran.split("\n") for y in oru(x, retsu - 3)]
+        k = max(0, len(l) - max(3, gyou // 2 - 5))
+        return [f"─── ↑ {k} more " + SEN if k else SEN, *(("  " if n or k else "❯ ") + x for n, x in enumerate(l[k:])), SEN, "  ? for shortcuts"]
+
     def egaku(self) -> None:
         with self.jou:
-            w = "\n".join(self.l[-1].split("\n")[:12])
-            hako = ["どちらにする？", "❯ 1. 甲", "  2. 乙", "Enter to select · Esc to cancel"] if self.toi else [SEN, "❯ " + self.ran.replace("\n", "\n  "), SEN, "  ? for shortcuts"]
-            sys.stdout.write("\x1b[H\x1b[2J" + "\r\n".join(["✻ 偽の Claude", "", *w.split("\n"), "", *"\n".join(hako).split("\n")]))
+            hako = ["どちらにする？", "❯ 1. 甲", "  2. 乙", "Enter to select · Esc to cancel"] if self.toi else self.hako()
+            kasoru = "" if self.toi else f"\x1b[2A\x1b[{haba(hako[-3]) + 1}G"      # 本物と同じに、カーソルを入力欄の中に置く
+            sys.stdout.write("\x1b[H\x1b[2J" + "\r\n".join(["✻ 偽の Claude", "", *self.l[-1].split("\n")[:12], "", *hako]) + kasoru)
             sys.stdout.flush()
 
     def ban(self, w: str) -> None:
@@ -131,6 +184,7 @@ class Claude:
             threading.Thread(target=self.oya, daemon=True).start()
         if w:
             self.machi.put(w)
+        kagi = Kagi()
         while True:
             c = kagi()
             with self.jou:

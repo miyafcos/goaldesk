@@ -1,16 +1,16 @@
 """席の入力欄・質問・切り替えの画面を操作する。AI ごとに画面とキーが違う所を、ここにまとめる。共通の土台と、できることの一覧は okuri_moto.py"""
 from __future__ import annotations
 
+import itertools
 import re
 import time
 from collections.abc import Callable
 from typing import Any
 
+from okuri_erabu import HOOK, JIBUN  # noqa: F401
 from okuri_moto import (  # noqa: F401  ほかのファイルは、土台の物も OK.○○ で使う
-    EFNA, ERANDA, FUMEI, HIRAITERU, KAKIKAKE, KIGOU, MATTERU, MORE, NOKORI, OKURE, OSOI, SEMAI, TOCHUU, USUI, WAKARANAI, ZURE, Gyou, Kotowari, Seki, annai_da, fumei, gamen_yomu, hame, hiraite, kakomi, kireta, matsu, nakami, nando,
-    narabi, shita, totonoeru, tsumeru,
-    HAIRANAI,
-    HIRAITA,
+    EFNA, ERANDA, FUMEI, FURUI, FUTASHIKA, HAIRANAI, HIRAITA, HIRAITERU, KAKENAI, KAKIKAKE, KARA, KAWATTA, KIGOU, MATTERU, MORE, NOKORI, NOKOTTA, OKURE, OSOI, SEMAI, SEN, UMARE, USUI, WAKARANAI, Gyou, Kotowari, Seki, annai_da, fumei, gamen_yomu, hame, hiraite, ichiji, kakomi, kireta,
+    MUKOU, TOJIRU, YOBU, kiri, kugiru, matsu, nakami, nando, narabi, sakaime, shita, tanonde_nai, tokei, totonoeru, tsumeru,
 )
 
 
@@ -18,12 +18,17 @@ from okuri_moto import (  # noqa: F401  ほかのファイルは、土台の物�
 class Claude(Seki):
     GYOU = re.compile(r"^\s*(❯)?\s*(?:\d+\.|([▸▾]))\s+(.*?)\s*$")
     EF = re.compile(r"^\s*\S\s*(Low|Medium|High|Extra high|xHigh|X-?High|Max|Ultra)\s+effort", re.I)
-    KEKKA = re.compile(r"Set model to|Kept model as|Set effort")
-    mae: tuple[list[str], bool] = ([], False)    # 「/model」を打つ前の画面にあった、前に替えたときの結果 (_kekka_gyou の答え)
 
     def annai(self, l: list[list[Any]]) -> None:
-        """「/名前 」のあとに出る、続きの書き方の案内 (「[all]」など)。カーソルから右と、その下の行にある、同じ灰色の字"""
+        """「/名前 」のあとに出る、続きの書き方の案内 (「[all]」など)。カーソルから右と、その下の行にある、同じ灰色の字。
+        フォーカスのあるタブでは、欄の薄い案内 (「Press up to edit queued messages」など) の 1 字目に、薄い印が付かない。カーソルとして、反転で出る。右隣が薄い字なら、それも案内。
+        2 桁のペインでは「…」の 1 字だけになり、打った字の頭にカーソルがあるときと同じに見える。自分が欄を空にしたあとか、席が開いてから、だれも打っていないときだけ、案内とみなす"""
         i, j = self.kasoru
+        g = l[i] if 0 <= i < len(l) else []
+        for a, b in zip(g, [*g[1:], None]):
+            if a[0] == j and len(a) > 5 and a[5] & 16 and len(a[2]) == 1 and (b[5] & USUI and b[0] == j + a[1] if b else a[2] == "…" and (KARA.get(self.p) == self.ima or self.ima[1] == 0)):
+                a[5] |= USUI
+                self.nama["aimai"] = b is None   # 送るキーが捨てられて残った文でも、こう見える
         if not 0 <= i < len(l) or not re.fullmatch(r"\s*❯\s*/[\w:-]+\s*", "".join(y[2] for y in l[i] if y[0] < j)):
             return
         iro = next((y[3] for y in l[i] if y[0] >= j and y[2].strip()), None)
@@ -35,14 +40,32 @@ class Claude(Seki):
                     y[5] |= USUI
 
     def _hako(self, g: list[Gyou]) -> str | None:
+        """作業中に /model などを開くと、一覧は、入力欄を残したまま、その上に出る。キーは一覧に入るので、カーソルが欄の中に無ければ、欄は開いていない。
+        4 桁までのペインでは、行の多い文を打つと、カーソルが欄の下の線より下に来る"""
         n = kakomi(g, "❯") or kakomi(g, "!")
-        return nakami(g, n, "❯") if n else None
+        if not n or not (n[0] < self.kasoru[0] and (self.kasoru[0] < n[1] or self.nama["mienai"]) if self.kasoru[0] >= 0 else not TOJIRU.search(next((x.w for x in reversed(g[:n[0]]) if x.w.strip()), ""))):      # 字だけの読み取りでは、欄のすぐ上の、一覧の案内で見分ける
+            return None
+        self.nama["ue"] = "↑" in g[n[0]].w       # 欄が長くて、頭の行が隠れている
+        return nakami(g, n, "❯") or (f"↑ {ue[1]} more lines" if (ue := re.search(r"↑ ?(\d+)", g[n[0]].w)) else "")      # 見えている行が全部空でも、欄は空ではない。Codex の欄と同じ書き方で返す (MORE)
 
-    def utsu(self, w: str, mae: str = "") -> None:
-        """短く区切って打つ。一度に入れると、会話に「貼り付けた物」の印が付いて渡り、本人の言葉として扱われない"""
+    def hani(self, l: list[str]) -> tuple[int, int]:
+        """一覧が入力欄の上に重なっていれば、一覧の所 (その上の線から、欄の上の線まで) だけ。その上では、作業の行が動き続ける"""
+        n, y = [i for i, x in enumerate(l) if SEN.match(x)], self.nama["cursor"]["row"]
+        if len(n) < 2 or y < 0 or n[-2] < y < n[-1] or not l[n[-2] + 1].lstrip().startswith(("❯", "!")):
+            return 0, len(l)
+        return n[-3] if len(n) > 2 else 0, n[-2]
+
+    def hitome(self, w: str) -> bool:
+        return self.mieru(w)
+
+    def utsu(self, w: str) -> None:
+        """打った字として入れる。貼ると、会話に「貼り付けた物」の印が付いて渡り、本人の言葉として扱われない"""
+        n, ji = kiri(w, 0, 100, 2), kugiru
         if len(w) > 6000:                        # ここまで長い文は、資料を貼った物とみなす
-            return super().utsu(w, mae, str)
-        self.kizamu(w, mae, str)
+            ji = lambda x: x[:n] + (self.hari(x[n:]) if x[n:] else "")      # noqa: E731
+        if len(w) > 700 and not YOBU.match(w) and (self.yousu()["view"].get("attention") or {}).get("kind") == "rate_limited":      # 枠の上限で止まった席では、mycmux (0.91.5 から) が、書いた字と欄の字が同じかを見てから Enter を通す。途中にキーを挟むと断られる
+            ji = self.hari
+        self.ichido(w, ji, self.nama["mienai"] or self.hitome(w))
 
     def toi_modosu(self, n: int, *kaki: str) -> None:
         """選択肢が n 個の質問で、言葉で答える行に入ったままになっていれば、打った言葉 (kaki のどれか) を消して選択肢の行へ戻る。ほかの字が書いてあれば触らない"""
@@ -64,17 +87,21 @@ class Claude(Seki):
             self.uchi(key="up", yoi=lambda: kaita() == "")
             matsu(lambda: kaita() is None, 12)
 
+    def _ichi_g(self) -> list[str]:
+        """開いているモデルの一覧の、題から下の行。入力欄が開いていれば、見えているのは会話に引用した一覧なので、空を返す"""
+        g = self.gamen()
+        a = next((i for i in range(len(g) - 1, -1, -1) if g[i].w.strip() == "Select model"), None)
+        return [x.w for x in g[a:]] if a is not None and self._hako(g) is None else []
+
     def _ichiran(self) -> list[tuple[bool, str]]:
         """モデルの一覧の行 (選んでいるか, 字)。ほかのモデルを畳んだ行は ▸、開いた行は ▾ で始まる"""
-        g = [x.w for x in self.gamen()]
-        a = next((i for i in range(len(g) - 1, -1, -1) if g[i].strip() == "Select model"), None)
-        return [(bool(m[1]), (m[2] or "") + m[3]) for x in g[a:] if (m := self.GYOU.match(x))] if a is not None else []
+        return [(bool(m[1]), (m[2] or "") + m[3]) for x in self._ichi_g() if (m := self.GYOU.match(x))]
 
     def _erabu(self, na: str) -> None:
         """一覧で na の行まで動く。畳んである行は開いて探す"""
         kore = self._kono(na)
         for _ in range(40):
-            l = self._ichiran()
+            l = matsu(lambda: (x := self._ichiran()) and any(y[0] for y in x) and x, 2) or []
             i = next((i for i, y in enumerate(l) if y[0]), -1)
             s = next((i for i, y in enumerate(l) if kore.match(y[1])), -1)
             if i < 0:
@@ -96,56 +123,101 @@ class Claude(Seki):
         return re.compile(rf"^(?!Default)(?:.*\s)?{re.escape(na)}(?=\s|$)")
 
     def _ef(self) -> str:
-        m = next((m for x in reversed(self.gamen()) if (m := self.EF.match(x.w))), None)
-        w = m[1].lower().replace("-", "") if m else ""
+        """一覧で選んでいる effort。effort の無いモデルなら "-"。描き直している途中で、一覧の終わりの案内が見えなければ空"""
+        g = self._ichi_g()
+        m = next((m for x in reversed(g) if (m := self.EF.match(x))), None)
+        w = m[1].lower().replace("-", "") if m else "-" if "esctocancel" in tsumeru("".join(g)).lower() else ""
         return "xhigh" if w in ("extra high", "xhigh") else w
 
     def kaeru(self, mo: str, na: str, ef: str) -> str:
-        self.mae = self._kekka_gyou()
+        t = time.time()
+        try:
+            return self._kaeru(na, ef)
+        finally:
+            JIBUN[self.p] = (t, time.time())     # この間に開いた「替えてよいか」の確認に、閉じたあとで番号が付くことがある
+
+    def _kaeru(self, na: str, ef: str) -> str:
+        mae = self._kekka()                      # 前に替えたときの結果の文が、まだ出ていることがある
+        if (h := self.nama["cols"]) < 21:        # 一覧の行が折り返して読めない (21 桁では読める・12 桁では読めない)。開くと、閉じたかも分からず、そのあとの文を送れなくなる
+            raise Kotowari(f"mycmux でのペインの幅が {h} 桁と狭く、モデルの一覧を読み取れないので、替えなかった。ペインを広げると替えられる")
+        kekka = lambda: (x := self._kekka()) and (x != mae or tsumeru(na) in x) and x or self.kaeta(na) and not self._ichiran() and na      # noqa: E731
         self._meirei("/model")
+        self.deteru = lambda: self._ichiran() or self._kekka() == "toi"
         try:
             if not matsu(lambda: len(x := self._ichiran()) > 2 and (time.sleep(.2) or self._ichiran() == x), 20):      # 描き終わるまで待つ
                 raise Kotowari("セッションで、モデルの一覧が開かなかった")
             self._erabu(na)
             mita: list[str] = []
-            while ef and (e := self._ef()) and e != ef:      # effort は左右で動く。ひと回りしても無ければ、選べない
+            while ef and (e := matsu(self._ef, 2)) not in ("-", ef):      # effort は左右で動く。ひと回りしても無ければ、選べない
+                if not e:
+                    raise Kotowari("ターミナルの一覧を読み取れなかった")
                 if len(mita) > 12:
                     raise Kotowari(f"{na} では、effort の {ef} を選べない")
                 mita.append(e)
                 j = list(EFNA)
                 if not self.susumu("right" if e in j and ef in j and j.index(ef) > j.index(e) else "left", self._ef):
                     raise Kotowari(f"{na} では、effort の {ef} を選べない")
-            self._uchi1("s", lambda: any(y[0] and self._kono(na).match(y[1]) for y in self._ichiran()) and (not ef or self._ef() in ("", ef)))      # この席だけ。Enter は、新しい会話の既定まで変わる
-            r = matsu(self._kekka, 20)
+            erande = lambda: any(y[0] and self._kono(na).match(y[1]) for y in self._ichiran()) and (not ef or self._ef() in ("-", ef))      # noqa: E731
+            try:
+                self._uchi1("s", erande)         # この席だけ。Enter は、新しい会話の既定まで変わる
+            except Kotowari as e:
+                if e.aya != "pending_prompt":
+                    raise
+                self._uchi1("", erande, "tab")   # mycmux (0.91.5 から) は、一覧が開いている間の字のキーを断る。~/.claude/keybindings.json で、tab を s と同じ働きにしてある
+                if not matsu(kekka, 6):
+                    raise Kotowari("このセッションのモデルは、ここからは替えられない。ターミナルで /model を開いて選び、s を押すと替わる", e.aya) from e
+            r = matsu(kekka, 20)
+            self.hikae_kesu(lambda: self._kekka() == "toi" or self.ran() == "")      # s は字なので
             if r == "toi":                       # 会話が長いと「読み直すので遅くなる」と聞かれる。1 行目が「はい」
-                self._uchi1("", lambda: self._kekka() == "toi", "enter")
-                r = matsu(lambda: (x := self._kekka()) and x != "toi" and x, 20)
+                self.jibun_no(lambda: self._kekka() == "toi", "enter")
+                r = matsu(lambda: (x := kekka()) and x != "toi" and x, 20)
             if not r:
                 raise Kotowari("切り替わったかを確かめられなかった", "", True)
             return str(r)
         except (Kotowari, RuntimeError):
-            self.tojiru(lambda: self._ichiran() or self._kekka() == "toi")
+            self.tojiru(self.deteru)
             raise
-
-    def _kekka_gyou(self) -> tuple[list[str], bool]:
-        """替えた結果の文の全部と、いちばん下の物が入力欄のすぐ上にあるか"""
-        g = self.gamen()
-        n = kakomi(g, "❯")
-        return [x.w.strip(" ⎿") for x in g if self.KEKKA.search(x.w)], bool(n and self.KEKKA.search(next((x.w for x in reversed(g[:n[0]]) if x.w.strip()), "")))
+        finally:
+            self.deteru = None
 
     def _kekka(self) -> str:
-        """今回の結果の文。確認を聞かれていれば "toi"。前に替えたときの結果は、画面に残っていても数えない。確認は、一覧が閉じてから少し遅れて開くことがある"""
-        # 本文の引用に答えないよう、選択肢の下にはキーの案内だけが続くことを確かめる。
-        g = [x.w.strip() for x in shita(self.gamen(), 12)]
-        for i, w in enumerate(g):
-            if w == "2. No, go back" and any(x.startswith("❯ 1. Yes, switch") for x in g[:i]):
-                ato = tsumeru("".join(g[i + 1:])).lower()  # 狭い席では案内が折り返す
-                if not ato or ato == tsumeru("enter to confirm · esc to cancel"):
+        """一覧で決めたあとの、結果の文 (空白を詰めた物)。まだ出ていなければ空。替えてよいかを聞かれていれば "toi"。
+        結果は、入力欄の下か、すぐ上に出る。作業中は右寄せの 1 行が 8 秒ほど出て消え、手が空いていれば、会話の終わりに残る。狭いペインでは折り返す。
+        もっと上に残っている、前に替えたときの結果は見ない"""
+        g = self.gamen()
+        w = [tsumeru(x.w) for x in g]
+        if self._hako(g) is None:
+            # 作業中は入力欄の上に確認が重なる。本文の引用と区別するため、選択行にカーソルがある時だけ欄の上を見る。
+            n = kakomi(g, "❯") or kakomi(g, "!")
+            y = self.kasoru[0]
+            kasane = n and "Switchmodel?" in w[:n[0]] and "Switchmodel?" not in w[n[0]:]
+            if kasane:
+                if not 0 <= y < n[0] or not w[y].startswith("❯1."):
+                    return ""
+                g = g[:n[0]]
+            # 狭い席ではモデル名も案内も折れる。末尾の選択肢の後にはキー案内だけを許す。
+            tail = shita(g, 12)
+            for i, line in enumerate(tail):
+                if not tsumeru(line.w).startswith("❯1.") or "Switchmodel?" not in w:
+                    continue
+                if kasane and g[y] is not line:
+                    continue
+                sentaku, no, ato = "".join(tsumeru(t.w) for t in tail[i:]).partition("2.No,goback")
+                if not no or not re.fullmatch(r"❯1\.Yes,switch(?:to[\w./()+:–-]+)?", sentaku):
+                    continue
+                if not ato or re.fullmatch(r"(?i)(?:[↑↓/←→]+(?:to)?(?:select|navigate)[·•|]?)?"
+                                           r"(?:(?:enter|return|↵|⏎)(?:to)?(?:confirm|accept|proceed|select|switch|continue|yes)[·•|/]?)?"
+                                           r"(?:esc(?:ape)?(?:to)?(?:cancel|back|goback|return|exit|no))?", ato):
                     return "toi"
-        if self.ran() is None:
             return ""
-        l, sugu = self._kekka_gyou()
-        return l[-1] if l and (l != self.mae[0][-len(l):] or sugu and not self.mae[1]) else ""
+        n = [i for i, x in enumerate(g) if SEN.match(x.w)]
+        ue: list[str] = []                       # 入力欄のすぐ上の、空行で区切られた 2 つのまとまり。いちばん下は「● high · /effort」のような知らせのことがある
+        for _, x in itertools.groupby(reversed(w[:n[-2]]), bool):
+            y = "".join(reversed(list(x)))
+            ue += [y] if y else []
+            if len(ue) > 1:
+                break
+        return next((m[0] for x in (*w[n[-1]:], *ue) if (m := re.search(r"(?:Setmodelto|Keptmodelas|Seteffort).*", x))), "")
 
 
 # ---------- Codex ----------
@@ -159,8 +231,8 @@ class Codex(Seki):
         n = kakomi(g, "›")
         return "\n".join(x.koi for x in g[n[0] + 1:n[1]]).lstrip()[1:].strip() if n else None
 
-    def utsu(self, w: str, mae: str = "") -> None:
-        super().utsu(" " + w if w[:1] == "/" and not mae else w, mae)      # 「/」で始まる文は、コマンドの候補が開いて字が変わる。頭に空白があれば文として渡り、空白は送るときに落ちる
+    def utsu(self, w: str) -> None:
+        super().utsu(" " + w if w[:1] == "/" and not YOBU.match(w) else w)      # 「/」で始まる文は、コマンドの候補が開いて字が変わる。頭に空白があれば文として渡り、空白は送るときに落ちる
 
     def _erabi(self, ashi: str) -> tuple[str, list[tuple[bool, str]]]:
         """ashi の行で終わる一覧の、上の字と、[選んでいるか, 行の字]"""
@@ -216,12 +288,12 @@ class Codex(Seki):
 
     def _hiraku(self, x: dict[str, Any]) -> bool:
         self._uchi1(self.HIRAKU)
-        t = k = time.time()
-        while time.time() - t < OSOI and time.time() - k < 5:      # 作業中なら開く。番が終わっていれば開かない
+        t = k = tokei()
+        while tokei() - t < OSOI and tokei() - k < 5:      # 作業中なら開く。番が終わっていれば開かない
             if self._kore(x):
                 return True
             if self.ugoiteru():
-                k = time.time()
+                k = tokei()
             time.sleep(.15)
         return False
 
@@ -243,7 +315,7 @@ class Codex(Seki):
                     raise Kotowari(f"{na} では、effort の {ef} を選べない")
             self._erabu("", e or "(current)")
             r = matsu(lambda: next((x.w.strip(" •") for x in reversed(self.gamen()) if "Model changed to" in x.w or "Model set to" in x.w), ""), 20)
-            if self.ran() is None or not r:
+            if self.yomeru() is None or not r:
                 raise Kotowari("切り替わったかを確かめられなかった", "", True)
             return str(r)
         except (Kotowari, RuntimeError):
@@ -262,7 +334,7 @@ class Codex(Seki):
     def _erabu(self, dai: str, na: str) -> None:
         """一覧で na の行へ動いて Enter。長い一覧は下へ送りながら探す"""
         for _ in range(30):
-            l = self._dai(dai)
+            l = matsu(lambda: self._dai(dai), 2)
             s = next((i for i, y in enumerate(l) if self._na(y[1]) == na or na == "(current)" and "(current)" in y[1]), -1)
             i = next((i for i, y in enumerate(l) if y[0]), -1)
             if s >= 0 and s == i:
@@ -413,9 +485,9 @@ class Agy(Seki):
     def annaika(self, r: str) -> bool:
         return bool(self.AN.match(r)) or self.kasoru == (self.hako, 2)
 
-    def utsu(self, w: str, mae: str = "") -> None:
+    def utsu(self, w: str) -> None:
         """長い文を一度に貼り付けると、混んでいるときに、文の続きが頭より前に入ることがある。欄には終わりの数行しか見えず、送る前には気付けない"""
-        self.kizamu(w, mae, self.hari)
+        self.kizamu(w)
 
     def _toi(self) -> tuple[str, list[tuple[bool, str, str]]]:
         g = [x.w for x in self.gamen()]
@@ -492,7 +564,7 @@ class Agy(Seki):
                 raise Kotowari("セッションで、モデルの一覧が開かなかった")
             n, _, plan = na.partition(" (")
             for _ in range(24):
-                l = self._ichiran()[0]
+                l = matsu(lambda: self._ichiran()[0], 2)
                 i = next((i for i, y in enumerate(l) if y[0]), -1)
                 s = next((i for i, y in enumerate(l) if y[1] == n), -1)
                 if i < 0:
@@ -514,13 +586,13 @@ class Agy(Seki):
                     raise Kotowari(f"ターミナルの一覧に {na} が無い")
             else:
                 for _ in range(8):
-                    e = self._efu()
-                    if not ef or not e or e == ef:
+                    e = matsu(self._efu, 2) if ef else ""
+                    if not e or e == ef:
                         break
                     j = list(EFNA)
                     if not self.susumu("right" if j.index(ef) > j.index(e) else "left", self._efu):
                         break
-                if ef and self._efu() != ef:
+                if ef and not matsu(lambda: self._efu() == ef, 1):
                     raise Kotowari(f"{na} では、effort の {ef} を選べない")
             self._uchi1("", lambda: any(y[0] and y[1] == n for y in self._ichiran()[0]) and (n == "Orchestrator" or not ef or self._efu() == ef), "enter")
             if not matsu(lambda: self.ran() is not None, 20):

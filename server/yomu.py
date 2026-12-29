@@ -459,6 +459,9 @@ class Kaiwa:
             if m := KAETA.search(w):
                 self.model, self.effort = NAMAE.get(m[1] or "", self.model), m[2] or m[3] or self.effort
             return
+        if self.toi and kind == "human" and (self.toi_hiraki() or not ((c := YOBI.search(w)) and c[1] in SOUSA)):      # 質問が開いている間は、本人の言葉は行にならない。行になったのは、会話が開き直されて、質問が画面から消えたあと。途中で切れた質問 (kire) は、/model などの操作では消さない
+            self.owatta, self.tometa, self.toi = True, True, None
+            self.aki.clear()
         if self.owatta and not w.startswith("[Request interrupted"):
             self.mae = (self.hajime, True, self.tometa) if w.lstrip().startswith("<command-") else None
             self.owatta, self.tometa, self.hajime = False, False, t

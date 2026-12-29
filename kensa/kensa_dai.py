@@ -82,9 +82,9 @@ ERAA = re.compile(r"Traceback|Error|失敗|できない|読めない|読み損�
 
 
 # ---------- 偽の PC ----------
-def ichiji() -> Path:
-    """一時フォルダ。Mac のソケットのパスは 104 字までなので、短い場所に作る"""
-    return Path(os.path.realpath(tempfile.mkdtemp(prefix=ATAMA, dir=None if WIN else "/private/tmp")))
+def ichiji(oya: Path | None = None) -> Path:
+    """一時フォルダ。oya が無ければ、OS の一時フォルダの中。Mac のソケットのパスは 104 字までなので、短い場所に作る"""
+    return Path(os.path.realpath(tempfile.mkdtemp(prefix=ATAMA, dir=oya if WIN else "/private/tmp")))
 
 
 def kankyou(ne: Path) -> dict[str, str]:
@@ -103,8 +103,8 @@ def kankyou(ne: Path) -> dict[str, str]:
 
 
 def kakikaeru(saki: Path) -> None:
-    """コピーしたサーバーの、ポートの番号と通知の名前を、検査用に書き換える。この PC で動いている mycmux も見せない。アカウントの部品は、検査用ビルドだけが受け取る --home (偽のホーム) を付けて呼ばせる。ふつうのビルドなら、それで止まる"""
-    for f, l in {"kishu.py": [("(8987, 8988) if MAC else (8997, 8998)", f"({PORT}, {PORT + 1})")], "haishin.py": [("else 8975 if", f"else {BOT} if")], "bot/bot_kidou.py": [("default=8975", f"default={BOT}")],
+    """コピーしたサーバーの、ポートの番号と通知の名前を、検査用に書き換える。この PC で動いている mycmux と、Homebrew で入れた本物の CLI も見せない。アカウントの部品は、検査用ビルドだけが受け取る --home (偽のホーム) を付けて呼ばせる。ふつうのビルドなら、それで止まる"""
+    for f, l in {"kishu.py": [("(8987, 8988) if MAC else (8997, 8998)", f"({PORT}, {PORT + 1})"), ('"/opt/homebrew/bin", "/usr/local/bin", ', "")], "haishin.py": [("else 8975 if", f"else {BOT} if")], "bot/bot_kidou.py": [("default=8975", f"default={BOT}")],
                  "bot/bot_sv.py": [("default=8975", f"default={BOT}"), ("x.port != 8975", f"x.port != {BOT}")], "tsuchi.py": [('AUMID = "GoalDesk.Tsuchi"', 'AUMID = "GoalDesk.Kensa"')],
                  "kinou/soto.py": [('    return any(_na(x[1]) == "mycmux" for x in _hitotoori().values())\n', '    return (HOME / "mycmux_ga_ugoiteiru").exists()\n')],
                  "kinou/akaunto_buhin.py": [('"--shared", str(shared)]', '"--shared", str(shared), "--home", str(Path.home())]')]}.items():
@@ -212,10 +212,10 @@ class Dai:
 
 
 @contextlib.contextmanager
-def dai() -> Iterator[Dai]:
-    """偽の Claude を入れた PC で、サーバーを動かす。--nokosu を付けると、一時フォルダを残す"""
+def dai(honmono: Path | None = None, junbi: Callable[[Dai], object] = str) -> Iterator[Dai]:
+    """偽の Claude (honmono を渡せば、その実行ファイルのコピー) を入れた PC で、サーバーを動かす。junbi = 起動の前にすること。--nokosu を付けると、一時フォルダを残す"""
     sys.stdout.reconfigure(encoding="utf-8")     # type: ignore[union-attr]
-    claude, ne = nise("nise_claude"), ichiji()
+    claude, ne = honmono or nise("nise_claude"), ichiji()
     d = Dai(ne, ne / "Users/taro", ne / "GoalDesk/server", ne / "kotae", kankyou(ne))
     try:
         for f in (d.ie / ".local/bin", d.ie / ".claude/projects", d.ie / "shigoto", d.kotae):
@@ -223,6 +223,7 @@ def dai() -> Iterator[Dai]:
         shutil.copy2(claude, d.ie / ".local/bin" / ("claude.exe" if WIN else "claude"))
         d.env |= {"NISE_PY": sys.executable, "NISE_CLAUDE": str(HERE / "nise_claude.py"), "NISE_DE": str(d.kotae)}
         utsusu(d.saki)
+        junbi(d)
         d.hajimeru()
         yield d
         w = d.log()
@@ -237,7 +238,7 @@ def dai() -> Iterator[Dai]:
 
 def nokori() -> None:
     """途中で止めた検査の残りを片付ける"""
-    for d in Path(os.path.realpath(tempfile.gettempdir()) if WIN else "/private/tmp").glob(ATAMA + "*"):
+    for d in [d for o in (os.path.realpath(tempfile.gettempdir()) if WIN else "/private/tmp", R / "dekita") for d in Path(o).glob(ATAMA + "*")]:
         katazuke(d)
         print("片付けた" if not d.exists() else "残った", d)
 

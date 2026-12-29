@@ -2,10 +2,10 @@
 //!
 //! サーバーと Python は、アプリに入れてある。動いていなければ起動し、止まっていたら起動し直す。ウィンドウを閉じても、サーバーと AI のセッションは動き続ける (iPhone からも使えるように)。
 //!
-//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--tomeru] [--url アドレス] [goaldesk:会話の番号]
+//! GoalDesk.exe [--port 8997] [--kidou kidou.py の場所] [--python python の場所] [--deta 設定の置き場] [--ura] [--tomeru [--damaru]] [--url アドレス] [goaldesk:会話の番号]
 //!   --kidou アプリに入れてある物の代わりに、このサーバーを動かす (開発用)。設定の置き場の settei.json に書いてもよい
 //!   --ura   サーバーが動いているかだけを確かめ、動いていなければ起動して終わる。ウィンドウは出さない (PC を起動したとき用)
-//!   --tomeru   ウィンドウを閉じ、アプリに入れてあるサーバーを止めて終わる。止められなければ、終了コードが 1 になる (インストーラー用)
+//!   --tomeru   ウィンドウを閉じ、アプリに入れてあるサーバーを止めて終わる。止められなければ、終了コードが 1 になる (インストーラー用)。--damaru を付けると、理由の知らせを画面に出さない
 //!   --url   ほかの PC で動いている GoalDesk を映す。サーバーは起動しない (MacBook から、事務所の PC の GoalDesk を使うとき用)
 //!   goaldesk:1a2b3c4d   「要確認」のその会話を開く。Windows の通知 (tsuchi.py) を押したときに、この引数で呼ばれる。もう開いていれば、そのウィンドウで開く
 #![windows_subsystem = "windows"]
@@ -71,7 +71,11 @@ fn main() {
     }
     let kurasu = format!("GoalDesk-{}", if h.hoka { h.url.clone() } else { h.port.to_string() });
     if h.tomeru {
-        std::process::exit(saba::tomeru(&h, &kurasu).map_err(|r| os::shiraseru(&r)).is_err() as i32);
+        let r = saba::tomeru(&h, &kurasu);
+        if let (Err(e), false) = (&r, h.damaru) {
+            os::shiraseru(e);
+        }
+        std::process::exit(r.is_err() as i32);
     }
     if os::mou_hiraiteru(&kurasu, h.matsu, h.kaiwa) {
         return;

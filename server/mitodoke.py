@@ -22,6 +22,7 @@ from typing import Any, NamedTuple
 
 import kotoba as KO
 import kura as KU
+import mycmux_yomu as MY
 import okuri_moto as OM
 import yomu as Y
 
@@ -30,6 +31,7 @@ MAE = "前に送った文が届くのを待っている"
 MOU = "この文は、もう送り直したか、消してある"
 TODOITA = "セッションに届いた"
 TOJITA = "読まれたのを確かめる前に、セッションが閉じた"
+HIRAKI = "読まれる前に、セッションが開き直された"
 DENAI = "10 分たっても、会話の記録に出てこない"
 TOMETA = "読まれる前に、セッションを止めた"
 HAJIMARANAI = "セッションは開いたが、10 分たっても会話が始まらない"
@@ -43,7 +45,7 @@ KAZU = 200                                       # 届かなかった文と、�
 
 # 控え 1 通。s = 会話 (新しく始める頼みは空)。p・o = 送り方と中身。w = 画面に出す文。n = 新しい会話の名前。t = 送った時刻。t2 = いまの st になった時刻。kazu = 見比べ終えた、本人の言葉の数。mae = 送る前の 30 分にあった、同じ文の時刻。
 # in = 文の全部の印 (w は 600 字までで切ってあり、終わりの違いが分からない)。mi = 本人の言葉として出る文か (0 = /compact などの操作、1 = 出る、2 = 画面の言葉には出ないので、kura.py の HOKA と見比べる物)。nai = 一覧から抜けた時刻。mita = 前に見比べたときの、言葉の数。tome = 止めた時刻。pty = 新しく開いたセッションの番号
-KARA: dict[str, Any] = {"ban": "", "s": "", "p": "", "o": {}, "w": "", "n": "", "t": 0.0, "st": "iku", "wa": "", "waka": 0, "kazu": 0, "mae": [], "in": "", "mi": 1, "t2": 0.0, "nai": 0.0, "mita": -1, "tome": 0.0, "pty": ""}
+KARA: dict[str, Any] = {"ban": "", "s": "", "p": "", "o": {}, "w": "", "n": "", "t": 0.0, "st": "iku", "wa": "", "waka": 0, "kazu": 0, "mae": [], "in": "", "mi": 1, "t2": 0.0, "nai": 0.0, "mita": -1, "tome": 0.0, "pty": "", "retsu": 0}
 
 Kekka = dict[str, Any]
 
@@ -57,6 +59,8 @@ class Kaiwa(NamedTuple):
     saigo: float = 0.0                           # 記録の、いちばん新しい時刻
     rep: float = -1e18                           # AI が最後に返事を終えた時刻 (KU.BASE からの分)
     hoka: Sequence[list[Any]] = ()               # 画面に本人の言葉として出さない頼み (kura.py の HOKA)。並びは say と同じ
+    retsu: Callable[[str], int] = lambda w: 0    # AI が作業中に受けて、まだ読んでいない、文 w と同じ文の数
+    hiraita: float = 0.0                         # いまのターミナルを開いた時刻 (秒)。分からなければ 0
 
 
 def tsumeru(w: str) -> str:
@@ -67,13 +71,13 @@ def tsumeru(w: str) -> str:
 SKILL = re.compile(r"^\s*([/／][a-z][\w:-]*)[ \u3000]+")      # skill の名前。会話の記録では、名前と文が別の行になる
 
 
-def onaji(w: str, y: str) -> bool:
-    """本人の言葉 y に、送った文 w があるか。AI は、続けて送った文を 1 つの言葉にまとめることがある。短い文 (「続き」など) は、ほかの文の一部と取り違えるので、行ごと同じときだけ数える"""
+def onaji(w: str, y: str, gyou: bool = True) -> bool:
+    """本人の言葉 y に、送った文 w があるか。AI は、続けて送った文を 1 つの言葉にまとめることがある。短い文 (「続き」など) は、ほかの文の一部と取り違えるので、行ごと同じときだけ数える (gyou が偽なら、それも数えない)"""
     t, u = tsumeru(w), tsumeru(y)
     if not t or t == u or len(t) >= 20 and t in u:
         return bool(t)
     a, b = ([x for x in map(tsumeru, SKILL.sub(r"\1\n", s).splitlines()) if x] for s in (w, y))
-    if any(b[n:n + len(a)] == a for n in range(len(b) - len(a) + 1)):
+    if gyou and any(b[n:n + len(a)] == a for n in range(len(b) - len(a) + 1)):
         return True
     n = u.find(t[:20]) if len(y) > 550 and len(t) >= 20 else -1      # 長い言葉は 600 字までで切ってある (kotoba.py の hanasu)
     return n >= 0 and t.startswith(u[n:])
@@ -164,6 +168,7 @@ class Hikae:
             self.ima()                               # そのあとで届いていたと分かった物は、ここで済む
         x["mi"], z = mieru(bun), self._ima(i)
         x["kazu"], x["mae"] = len(z.say), [y[0] for y in kotoba(z, x["mi"]) if y[0] >= KU.mi(x["t"]) - 30 and self._ataru(x, y, [x])]
+        retsu = z.retsu(bun) if z.ugoku else 0
         with self.kawari:
             if mata and not self.toru(mata, ban):
                 return {"ok": False, "w": MOU, "yame": 1}
@@ -171,11 +176,13 @@ class Hikae:
                 self._sumi(x)
                 return {"ok": True, "w": TODOITA}
             self._kaeru(x, mae)
+            x["retsu"] = max(0, retsu - sum((y["s"], y["in"], y["st"]) == (i, x["in"], "todoita") for y in self.l.values()))      # 本人がターミナルで打った分
             self.l[ban], self.yame[ban] = x, threading.Event()
         r: Kekka | None = {"ok": False, "wakaranai": 1, "w": "サーバーの処理が途中で止まった"}
         try:
             self.nokosu()
             r = self._tsuzukeru(x, mae, f, tomaru)
+            x["retsu"] += int((r or {}).get("retsu") or 0)
         except Exception:                            # noqa: BLE001  文を渡したあとで止まったのかもしれない。会話の記録で確かめてから答える
             traceback.print_exc()
         finally:
@@ -203,7 +210,7 @@ class Hikae:
         return r
 
     def _tsuzukeru(self, x: dict[str, Any], mae: list[str], f: Callable[[], Kekka | None], tomaru: threading.Event) -> Kekka | None:
-        yame, t, aida = self.yame[x["ban"]], time.time(), AIDA[0]
+        yame, t, aida, made = self.yame[x["ban"]], time.time(), AIDA[0], 0.0
         while self._mae(x, mae) and not yame.is_set() and not tomaru.is_set():
             x["wa"] = MAE
             with self.kawari:
@@ -216,8 +223,16 @@ class Hikae:
         while True:
             if yame.is_set():
                 return {"ok": False, "w": YAMETA, "yame": 1}
-            r = f()
-            if not r or r.get("ok") or r.get("wakaranai") or not r.get("mata") or time.time() - t > float(r["mata"]) or tomaru.is_set():
+            MY.TOMARI.yame, MY.TOMARI.dasu, MY.TOMARI.wa = yame, lambda w: x.update(wa=w), ""      # 送る手順の中の頼み直しも、「止める」でやめ、待っている理由を画面に出す
+            try:
+                r = f()
+            finally:
+                MY.TOMARI.yame = MY.TOMARI.dasu = None
+            if yame.is_set() and r and not r.get("ok") and not r.get("wakaranai"):
+                return {"ok": False, "w": YAMETA, "yame": 1}
+            mata = float(r.get("mata") or 0) if r else 0.0
+            made = max(made, mata)               # mycmux が開き直されたあとは、入力欄が出るまで、ほかの理由でも断られる。いちばん長い方まで待つ
+            if not r or r.get("ok") or r.get("wakaranai") or not mata or time.time() - t > made or tomaru.is_set():
                 return r
             x["wa"] = str(r.get("matsu") or "")
             yame.wait(aida)
@@ -338,7 +353,7 @@ class Hikae:
             if any(z["in"] != x["in"] for z in l):
                 return False
         a = tsumeru(y[1])
-        return onaji(x["w"], y[1]) or hari and len(t) > 5000 and len(a) >= 20 and t.startswith(a)      # とても長い文は貼り付けとして渡すので (okuri.py)、言葉には頭だけが残る。全文は、サーバーが起動し直すと無くなる
+        return onaji(x["w"], y[1], x["st"] != "dame" or bool(x["waka"])) or hari and len(t) > 5000 and len(a) >= 20 and t.startswith(a)      # とても長い文は貼り付けとして渡すので (okuri.py)、言葉には頭だけが残る。全文は、サーバーが起動し直すと無くなる
 
     def _ate(self, x: dict[str, Any], z: Kaiwa) -> float | None:
         """文 x が、会話 z の記録に出た分。無ければ None。同じ文を何通か送っていれば、送った順に 1 つずつ割り当てる (届かなかったと分かっている物は、いちばん後)"""
@@ -352,9 +367,10 @@ class Hikae:
         say, sumi = [s for s in kotoba(z, x["mi"]) if s[0] >= kara], list(mou)
         for y in l:
             aru = [t for t in nozoku([s[0] for s in say if self._ataru(y, s, l)], [*sumi, *nozoku(y["mae"], mou)]) if t >= KU.mi(y["t"]) - .1]      # mae = 送る前からあった、同じ文
+            n = 0 if y["st"] == "todoita" else y["retsu"]      # 送る前から列にあった同じ文が、先に読まれる
             if y is x:
-                return float(aru[0]) if aru else None
-            sumi += aru[:1]
+                return float(aru[n]) if len(aru) > n else None
+            sumi += aru[n:n + 1]
         return None
 
     @staticmethod
@@ -385,6 +401,8 @@ class Hikae:
             wa = TOJITA
         elif z.ugoku is False and (x["tome"] or z.tometa and z.saigo > x["t2"]) and hima > TOMARI:
             wa = TOMETA
+        elif z.ugoku is False and x["t2"] < z.hiraita and hima > TOMARI:      # 作業中に受けた文は、AI のプロセスの中にしか無いので、開き直されると消える
+            wa = HIRAKI
         elif z.ugoku is False and hima > OSOI:
             wa = DENAI
         else:

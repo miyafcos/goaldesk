@@ -1,23 +1,76 @@
 """soto.py の部品。画面にも一覧にも触らない物だけを置く。
 
+oya          プロセスの親の名前
 Te           外のターミナルを読み書きするプロセス (soto_te.py) とのやりとり
+soroeru      画面の行を、ほかのターミナルと同じ書き方にそろえる
+hosoku       この画面から起動したセッションのフォントを直す
 kotae_kata   質問に答える手順 (mycmux-bridge) を読む
 tsukamu      どのファイルを、どのプロセスが開いたままにしているか。Codex の会話を、プロセスと結びつけるため
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
 import jimae as JM
 import kishu as KS
+import mycmux_yomu as MY
+from jimae import claude_ima
 
 WIN = sys.platform == "win32"
+KOMOJI = re.compile(r"^(\s*)>(?=\s|$)")
+SUKIMA = re.compile(r"^(─+) ?([↑↓]) ?(\d+) ?(more(?: lines?)?) ?(─+)$")
+
+
+def _na(w: str) -> str:
+    return w.lower().removesuffix(".exe")
+
+
+def oya(P: dict[int, tuple[int, str]], pid: int) -> list[str]:
+    """親の名前を、近い順に"""
+    r: list[str] = []
+    while pid in P and len(r) < 20:
+        pid = P[pid][0]
+        if pid in P:
+            r.append(_na(P[pid][1]))
+    return r
+
+
+def cc_ima(pid: int) -> dict[str, Any]:
+    """起動した claude-codex の中で動いている、対話用の Claude の様子"""
+    return claude_ima(JM.hontai(pid))
+
+
+def kakunin_no(st: str, toki: Any, mae: dict[str, Any]) -> dict[str, Any]:
+    """開いている確認。開いた時刻を番号にして、見えている字が同じ次の確認と区別する。mae = 前に見たときの物"""
+    if st != "waiting":
+        return {}
+    if not isinstance(toki, (int, float)) or toki <= 0:      # 時刻を書かない版の Claude。毎回いまにすると、押してよくなるまでの 2.5 秒がいつまでも過ぎない
+        return mae or {"kind": "approval", "attention_id": "soto", "state_since": time.time() * 1000}
+    return {"kind": "approval", "attention_id": f"soto{int(toki)}", "state_since": toki}
+
+
+def soroeru(w: str) -> str:
+    """Claude Code の画面の 1 行を、ほかのターミナルと同じ書き方にそろえる。TERM も WT_SESSION も無い Windows のコンソールでは、「❯」を「>」で描く。日本語のフォントでは「↑」が 2 桁になり、
+    長い文の入った欄の上の線「─── ↑ 20 more ───」の、空白のどれかが消える"""
+    return SUKIMA.sub(r"\1 \2 \3 \4 \5", KOMOJI.sub(r"\1❯", w))
+
+
+def hosoku(te: Any, pid: int, umareta: int) -> None:
+    """起動した CLI が画面を描き始める前に、フォントを直す。別画面に切り替えるまでの時間は、PC の混み方で 0.5〜5 秒と変わるので、20 秒の間は見続ける"""
+    t = time.time()
+    while umareta and time.time() - t < 20:
+        with contextlib.suppress(RuntimeError):
+            te("font", pid, t=umareta)
+        time.sleep(.1)
 
 
 class Te:
@@ -60,6 +113,7 @@ def kotae_kata() -> Any:
         assert sp and sp.loader
         m = importlib.util.module_from_spec(sp)
         sp.loader.exec_module(m)
+        MY.semai_toi(m)
         sys.modules["mycmux_bridge"] = m
     return sys.modules["mycmux_bridge"]
 

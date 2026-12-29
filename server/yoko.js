@@ -36,7 +36,7 @@ function zenteiHtml(k){
 }
 
 /* ---------- 前提を、中身の横に並べる。幅が足りない画面と iPhone では、大きく見る面で開く ---------- */
-function naraberu(i, n){ if (IP || innerWidth <= 1240 || !$('#men .nara')) { taba = ''; fairuMiru(i, n); return; } S.nara = S.nara?.i === i ? null : {i, n}; draw(1); }
+function naraberu(i, n){ if (!IP && innerWidth <= 1240 && $('#naka') && tabHiraku(i, n)) return; if (IP || !$('#men .nara')) { taba = ''; fairuMiru(i, n); return; } S.nara = S.nara?.i === i ? null : {i, n}; draw(1); }
 const naraHtml = () => S.nara ? `<header><h2>${esc(naDe(S.nara.n))}</h2><button class="bt" data-act="narayame" aria-label="並べるのをやめる">${IC.x}</button></header><div class="naka" id="nara" data-i="${S.nara.i}">${fvWaku(S.nara.i, S.nara.n)}</div>` : '';
 
 /* ---------- 動いているターミナル。「あなたの番」と同じ並べ方で、中央に触っている物、右に頼んだことと段取り ---------- */
@@ -51,4 +51,3 @@ function imaRan(z){
   ${w ? `<h3>${t || ob ? 'あなたの指示' : 'ほかのセッションからの指示'}</h3>${t ? kotoba(w, z.id, t) : `<span class="kt"><q>${esc(w)}</q></span>`}` : ''}<section id="sdan"></section>${IP && $('.mono #shai') ? '' : '<section id="shai"></section>'}${yokoHtml(k, miruN(k)[0][miruN(k)[1]]?.[0] === 'b', u && !z.yomenai)}`;
 }
 document.addEventListener('click', e => { let b; if (b = e.target.closest('[data-yk]')) { const [k, i] = b.dataset.yk.split(':'); YK[k] = i; draw(1); const c = $('.kimeru'), y = $('.yk'); if (!IP && c && y && c.scrollTop > y.offsetTop - c.offsetTop) c.scrollTop = y.offsetTop - c.offsetTop; } else if (b = e.target.closest('[data-nb]')) naraberu(b.dataset.nb, b.dataset.na); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.nara && !$('dialog[open]') && !DG.on && !/INPUT|TEXTAREA|SELECT|OPTION/.test(e.target.tagName)) ACT.narayame(); });

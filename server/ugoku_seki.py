@@ -25,6 +25,7 @@ import kotoba as KO
 import kura as KU
 import moderu as MO
 import mono_e as ME
+import mycmux_yomu as MY
 import okuri as OK
 import ko_yomu as KD
 import tsunagari as TG
@@ -49,6 +50,7 @@ def tsunagu() -> Any:
     m = importlib.util.module_from_spec(sp)
     sys.modules["mycmux_bridge"] = m
     sp.loader.exec_module(m)
+    MY.semai_toi(m)
     cli = KS.mycmux_cli(m)
     return m.Bridge(cli.send_request), cli
 
@@ -366,6 +368,13 @@ class Genba:
                 x["agent_kind"], x["agent_session_id"] = "agy", agy.get(x["session_id"], "")
         return l
 
+    def ikiteru(self, p: str) -> bool:
+        """タブ p で、まだ AI が動いているか (次の ichiran で載るか)。読めない間は、動いているとみなす"""
+        try:
+            return p not in self.tojita and any(x["session_id"] == p and x.get("lifecycle") == "alive" and x.get("agent_kind") in AI_NA for x in self.narabe())
+        except Exception:                       # noqa: BLE001  mycmux が忙しい
+            return True
+
     def kakunin(self, s: Seki) -> str:
         """席で開いている確認の種類。質問の道具で聞いている物は別 (k.toi_hiraki)。一瞬だけの物は数えない。長く残っている物は、AI からの「片付いた」の知らせが抜けただけのことがあるので、席の画面を 10 秒ごとに見て、入力欄が出ていれば数えない"""
         k = s.g.get("attention") or ""
@@ -375,7 +384,8 @@ class Genba:
         if s.kaku[0] != k:
             s.kaku = (k, time.time())
         tatta = time.time() - s.kaku[1]
-        mou = tatta > OK.OSOI or tatta > OK.OKURE and bool(s.k and s.k.sunda(s.kaku[1] - 3))      # 番号だけが残っているかもしれない。一覧は何秒かおきなので、開いたのは、初めて見たときより少し前
+        j = OK.JIBUN.get(s.g["session_id"], (9e15, 0))
+        mou = tatta > OK.OSOI or tatta > OK.OKURE and (j[0] < s.kaku[1] < j[1] + OK.HOOK + 5 or bool(s.k and s.k.sunda(s.kaku[1] - 3)))      # 番号だけが残っているかもしれない。一覧は何秒かおきなので、開いたのは、初めて見たときより少し前
         if mou and s.ai in OK.TE and time.time() - s.miru[0] > 10:
             try:
                 s.miru = (time.time(), OK.TE[s.ai](self.b, self.cli, s.g["session_id"]).ran() is None)

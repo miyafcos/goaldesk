@@ -15,6 +15,7 @@ import mimetypes
 import os
 import re
 import secrets
+import subprocess
 import sys
 import threading
 import time
@@ -37,13 +38,17 @@ import kura as KU
 import mitodoke as MI
 import moderu as MO
 import mono_e as ME
+import mycmux_yomu as MY
 import noko as NO
 import naosu as NA
 import office as OC
+import tanomi_ban as TB
 import todokeru as TO
 import tsuchi as TS
 import ugoku_seki as US
 import zentei as ZE
+from okuri_kiroku import matteiru
+from okuri_moto import HIRAITA_T
 
 HERE = Path(__file__).resolve().parent
 JS = ["dodai.js", "orime.js", "hon.js", "shounin.js", "gamen.js", "fv.js", "office.js", "roku.js", "ki.js", "ugoki.js", "kabe.js", "yoko.js", "kaiwa.js", "kako.js", "goru.js", "okuru.js", "tenpu.js", "akaji.js", "hensei.js", "dougu.js", "osu.js", "settei.js", "settei_ai.js", "settei_skill.js", "ko.js", "seiri.js", "seirian.js", "task.js", "bokan.js", "gorumen.js", "tsukue.js", "taskosu.js", "gosei.js", "hajime.js"]
@@ -63,10 +68,7 @@ KN: KT.Kinou
 TC: TS.Tsuchi | None = None                       # PC の通知。本番の Windows だけ
 TAME: dict[str, tuple[int, bytes]] = {}
 TAME_R: dict[str, tuple[int, bytes]] = {}
-SUMI: dict[str, tuple[threading.Event, list[Any]]] = {}      # 頼みの番号 → [終わった合図, [結果]]
-SUMI_JOU = threading.Lock()
-TOCHUU: set[int] = set()                         # 動かしている途中の頼み
-OWARI = threading.Event()                        # 止まる前。新しい頼みは断る
+BAN = TB.Uketsuke()                              # 受けた頼みの番号と、その結果
 FUSAGARI = 13                                    # 同じポートのサーバーがもう動いているときの終了コード
 
 
@@ -76,11 +78,8 @@ def honnin() -> str:
 
 
 def jibun(h: str) -> bool:
-    """この PC の Tailscale の名前か"""
-    try:
-        return h.endswith(".ts.net") and h == KS.tailscale()[0]
-    except KS.TORENAI:
-        return False
+    """この PC の Tailscale の名前か。Tailscale に聞けなければ TORENAI のどれかを出す"""
+    return h.endswith(".ts.net") and h == KS.tailscale()[0]
 
 
 def kumikomu(b: bytes) -> bytes:
@@ -101,6 +100,26 @@ def hozon(n: str, w: str, mane: bool = False) -> dict[str, Any]:
         with open(o, "x", encoding="utf-8", newline="") as f:
             f.write(w)
     return {"ok": True, "n": o.name, "p": o.as_posix()}
+
+
+# 「開く」で、いつものソフトに渡してよい種類。開くと動き出す物 (.py・.js・.bat・.lnk など) は入れない。fv.js の HIRAKU と同じ物にする
+HIRAKU = {".html", ".htm", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".md", ".txt", ".log", ".json", ".mp4", ".mov", ".m4v", ".webm", ".mp3", ".wav", ".m4a"}
+
+
+def hiraku(k: str) -> dict[str, Any]:
+    """Office のほかの成果物を、この PC のいつものソフトで開く"""
+    p = Path(KO.FAIRU.get(k, ""))
+    if not p.is_file():
+        return {"ok": False, "w": "このファイルは、もう無い"}
+    if p.suffix.lower() not in HIRAKU:
+        return {"ok": False, "w": "この種類のファイルは、ここからは開けない"}
+    if not TD.okuranai:
+        try:
+            KS.hiraku(p)
+        except (OSError, subprocess.SubprocessError) as e:
+            print("開けない", p.suffix, type(e).__name__, flush=True)
+            return {"ok": False, "w": "開けなかった。この種類を開くソフトが決まっていないかもしれない"}
+    return {"ok": True}
 
 
 def naosu(na: str, k: str, o: dict[str, Any]) -> dict[str, Any] | None:
@@ -192,11 +211,12 @@ def zenbu_rep(k: str = "") -> bytes:
 def kaiwa_ima(i: str) -> MI.Kaiwa:
     """会話 i の、いまの様子"""
     s = TD._seki(i) or KN.soto.kore(i)
-    k = s.k if s else None
+    k, hiraita = s.k if s else None, HIRAITA_T.get(str(s.g.get("session_id") or ""), 0.0) if s else 0.0
     l = [z for z in (GB.z.get(i), getattr(KN.soto.gb, "z", {}).get(i)) if z] or [(s.kari if s else {}) or {}]      # 同じ会話を mycmux と外のターミナルの両方で開いたことがあると、どちらのまとめにも、もう一方で言った言葉が無い
     say = sorted({(y[0], y[1]): y for z in l for y in list(z.get("say") or [])}.values(), key=lambda y: y[0]) if len(l) > 1 else list(l[0].get("say") or [])
     say = [[*y, w] if (w := KU.NAMA.get((str(l[0].get("id") or ""), y[0], y[1]))) else y for y in say]      # 長い物には、全文を付ける
-    return MI.Kaiwa(say, (not k.owatta if k else False) if s else None, bool(GB.b and GB.cli) or not GB.iru(), bool(k and k.tometa), k.saigo if k else 0.0, max((x[0] for z in l for x in list(z.get("rep") or [])[-5:] if len(x) < 3), default=-1e18), KU.HOKA.get(str(l[0].get("id") or ""), ()))
+    return MI.Kaiwa(say, (not k.owatta if k else False) if s else None, bool(GB.b and GB.cli) or not GB.iru(), bool(k and k.tometa), k.saigo if k else 0.0, max((x[0] for z in l for x in list(z.get("rep") or [])[-5:] if len(x) < 3), default=-1e18), hoka=KU.HOKA.get(str(l[0].get("id") or ""), ()),
+                    retsu=lambda w: matteiru(k.path, k.path.stat().st_size, w, hiraita * 1000) if s and k and US.AS.claude_gata(s.ai) else 0, hiraita=hiraita)
 
 
 def hajimatta(pty: str, t: float) -> bool:
@@ -236,6 +256,10 @@ class Sv(ThreadingHTTPServer):
         KS.hitori_port(self.socket)
         super().server_bind()
 
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if not isinstance(sys.exc_info()[1], ConnectionError):      # 画面を閉じると、つないだままの接続が切れる。失敗ではないので、記録に書かない
+            super().handle_error(request, client_address)
+
 
 class Uke(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -270,8 +294,13 @@ class Uke(BaseHTTPRequestHandler):
         if self.command in ("GET", "HEAD") and (self.headers.get("Content-Length", "0") != "0" or self.headers.get("Transfer-Encoding")):
             self.close_connection = True         # 読まない本文を、次の頼みとして読まない
         h, _, po = (self.headers.get("Host") or "").lower().partition(":")
-        if h not in HOST and not jibun(h):
-            self.dame(403, "このアドレスからは開けない")
+        try:
+            if h not in HOST and not jibun(h):
+                self.dame(403, "このアドレスからは開けない")
+                return False
+            hito = honnin() if "X-Forwarded-For" in self.headers or h not in ("127.0.0.1", "localhost") else None      # Tailscale を通って来た物は、持ち主だけ
+        except KS.TORENAI:                       # サーバーを起動したすぐあとで、まだ Tailscale に聞けていない。画面は、503 なら少し待って頼み直す
+            self.dame(503, "Tailscale から返事が無い。少し待って開き直してほしい")
             return False
         m = MADO.get(self.server.server_address[1])      # type: ignore[index]
         if h.endswith(".ts.net") and m and po != str(m):
@@ -280,14 +309,9 @@ class Uke(BaseHTTPRequestHandler):
             else:
                 self.dame(403, "この画面のアドレスが変わった。開き直してほしい")
             return False
-        if "X-Forwarded-For" in self.headers or h not in ("127.0.0.1", "localhost"):    # Tailscale を通って来た物。名前は Tailscale が付ける
-            try:
-                ok = (self.headers.get("Tailscale-User-Login") or "").lower() == honnin()
-            except KS.TORENAI:
-                ok = False
-            if not ok:
-                self.dame(403, "この端末からは開けない")
-                return False
+        if hito is not None and (self.headers.get("Tailscale-User-Login") or "").lower() != hito:      # 名前は Tailscale が付ける
+            self.dame(403, "この端末からは開けない")
+            return False
         if not fairu and self.headers.get("Sec-Fetch-Site") not in (None, "same-origin", "none") and self.headers.get("Sec-Fetch-Mode") != "navigate":
             self.dame(403, "よそのページからは読めない")
             return False
@@ -368,14 +392,11 @@ class Uke(BaseHTTPRequestHandler):
                     if k in KO.FAIRU and not KS.kyouyuu(Path(KO.FAIRU[k])):
                         r["mt"][k] = Path(KO.FAIRU[k]).stat().st_mtime
             self.dasu(js(r))
-        elif p == "/api/kekka":                      # 送った頼みの結果。返事が途中で切れたときに、画面が聞き直す
-            ban = q.get("ban") or ""
-            x = SUMI.get(ban)
-            r = x[1][0] if x and x[1] else None
-            if not (r and r.get("ok")) and (y := HK.kekka(ban)) and (not r or y["ok"] or y.get("keshita")):      # サーバーが起動し直したか、そのあとで、会話の記録に出たか、ほかの端末で送り直した・消した
-                r = y
-            iku = HK.tochuu(ban)
-            self.dasu(js({"boot": BOOT, "aru": int(bool(x) or iku), "r": None if iku else r}))
+        elif p == "/api/kekka":                      # 送った頼みの結果。返事が途中で切れたときに、画面と bot (bot/sv/bot_tsunagi.py) が聞き直す。aru = 聞かれる前に受けていた
+            ban = (q.get("ban") or "")[:64]
+            aru = ban in BAN.d or HK.tochuu(ban)
+            r = self.mitodoketa(ban, BAN.kekka(ban, float(q.get("t") or 0))) if ban else None
+            self.dasu(js({"aru": int(aru), "r": None if HK.tochuu(ban) else r}))      # 送り直した先が、まだ途中のこともある
         elif p == "/api/hajime":
             self.dasu(hajime() if moto else KN.hajime())
         elif p == "/api/nagare":
@@ -405,7 +426,7 @@ class Uke(BaseHTTPRequestHandler):
             b = KY.gazou().get(m[1])
             self.dasu(b, "image/jpeg", tame=86400) if b else self.dame()
         elif m := re.fullmatch(r"/p/([0-9a-f]{10})/(\d+)\.jpg", p):
-            o = ME.peeji(m[1], int(m[2])) if m[1] in KO.FAIRU else None
+            o = ME.peeji(m[1], int(m[2]), haba=2800 if q.get("w") == "2800" else 1400) if m[1] in KO.FAIRU else None
             self.dasu(o.read_bytes(), "image/jpeg", tame=3600) if o else self.dame()
         elif p == "/api/ko":                         # セッションが動かした子の一覧と、子 1 つの会話
             r = KD.hitori(q.get("s") or "", q["i"], int(q.get("n") or 0)) if q.get("i") else KD.kotaeru(q.get("s") or "", q.get("v") or "")
@@ -509,42 +530,40 @@ class Uke(BaseHTTPRequestHandler):
         r = self.ichido(p, o)
         try:
             self.dasu(js(r)) if r else self.dame()
-        except OSError:                          # 返事の途中で切れた。画面は /api/kekka で聞き直す
+        except OSError:                          # 返事の途中で切れた。画面は、同じ番号で頼み直す
             self.close_connection = True
 
     def ichido(self, p: str, o: dict[str, Any]) -> dict[str, Any] | None:
-        """同じ番号 (ban) の頼みは 1 回だけ動かし、2 回目からは 1 回目の結果を返す。ブラウザは、返事が切れると自分でもう一度送ることがある"""
+        """同じ番号 (ban) の頼みは 1 回だけ動かし、2 回目からは 1 回目の結果を返す。画面は、返事が来なければ、同じ番号で頼み直す。
+        uketenai = まだ受けていないか、終わっていない。画面は、少し待って、同じ番号で頼み直す"""
         o = ji(o)
         ban = str(o.get("ban") or "")[:64]
-        with SUMI_JOU:
-            x = SUMI.get(ban) if ban else None
-            if not x and OWARI.is_set():
-                return {"ok": False, "w": "サーバーを入れ直しているところ。少し待ってから、もう一度押す"}
-            y = x or (threading.Event(), [])
-            if not x:
-                TOCHUU.add(id(y))
-            if ban and not x:
-                SUMI[ban] = y
-                while len(SUMI) > 500:
-                    SUMI.pop(next(iter(SUMI)))
-        if x:
-            x[0].wait(600)                           # 混んでいるときは、自動のやり直しを合わせて何分もかかる
-        else:
-            t = time.time()
-            try:
-                y[1].append(self.uketoru(p, o))
-            except Exception:                    # noqa: BLE001  席に渡したあとの失敗もあるので、送れなかったとは言い切らない
-                traceback.print_exc()
-                y[1].append({"ok": False, "wakaranai": 1, "w": "サーバーの処理が途中で止まった"})
-            y[0].set()
-            with SUMI_JOU:
-                TOCHUU.discard(id(y))
-            r = y[1][0]
-            if r and p.startswith("/api/settei/"):
-                print(p, r.get("ok"), r.get("k"), flush=True)
-            elif r and "yonda" not in p and p not in ("/api/seiri", "/api/seirian", "/api/bunkatsu"):      # 届いたかどうかだけを残す。書いた言葉は残さない
-                print(time.strftime("%m/%d %H:%M:%S"), p, o.get("s") or r.get("id") or "", r.get("ok"), "セッションの入力欄に書きかけがある" if r.get("ka") else r.get("w"), r.get("aya") or "", f"{time.time() - t:.1f}秒", flush=True)
-        return y[1][0] if y[1] else {"ok": False, "wakaranai": 1, "w": "まだ終わっていない"}
+        itsu = o.get("itsu")                      # 画面で押した時刻
+        y, hajimete = BAN.ukeru(ban, float(itsu) if isinstance(itsu, (int, float)) else 0.0)
+        if not y:
+            return {"ok": False, "uketenai": 1, "w": "サーバーを入れ直しているところ。少し待ってから、もう一度押す"}
+        if not hajimete:
+            return self.mitodoketa(ban, y.r) if y.sumi.wait(240) else {"ok": False, "wakaranai": 1, "uketenai": 1, "w": "まだ終わっていない"}
+        r: dict[str, Any] | None = {"ok": False, "wakaranai": 1, "w": "サーバーの処理が途中で止まった"}
+        t, keika = time.time(), ""
+        MY.TOMARI.uketa = t
+        try:
+            r = self.uketoru(p, o)
+            keika = str(r.pop("keika", "")) if r else ""
+        except Exception:                        # noqa: BLE001  席に渡したあとの失敗もあるので、送れなかったとは言い切らない
+            traceback.print_exc()
+        BAN.sumu(ban, y, r)
+        if r and p.startswith("/api/settei/"):
+            print(p, r.get("ok"), r.get("k"), flush=True)
+        elif r and "yonda" not in p and p not in ("/api/seiri", "/api/seirian", "/api/bunkatsu"):      # 届いたかどうかだけを残す。書いた言葉は残さない
+            print(time.strftime("%m/%d %H:%M:%S"), p, o.get("s") or r.get("id") or "", r.get("ok"), TB.riyuu(r), r.get("aya") or "", f"({keika or f'{time.time() - t:.1f} 秒'})", flush=True)
+        return r
+
+    @staticmethod
+    def mitodoketa(ban: str, r: dict[str, Any] | None) -> dict[str, Any] | None:
+        """頼み ban の結果 r を、送った文の控えで新しくする。サーバーが途中で止まった物でも、会話の記録に出ていれば届いている。ほかの端末で送り直した・消した物もある"""
+        y = None if r and r.get("ok") else HK.kekka(ban)
+        return y if y and (not r or y["ok"] or y.get("keshita")) else r
 
     def uketoru(self, p: str, o: dict[str, Any]) -> dict[str, Any] | None:
         s = str(o.get("s") or "")
@@ -580,7 +599,7 @@ class Uke(BaseHTTPRequestHandler):
         except Exception as e:                   # noqa: BLE001  まだ何も渡していない。控えに残すために、断られたのと同じに扱う
             traceback.print_exc()
             w = f"編成のファイルを作れなかったので、送らなかった ({type(e).__name__})"
-        return HK.todokeru(p, moto, (lambda: {"ok": False, "w": w}) if w else (lambda: self.suru(p, o)), OWARI, mata)      # 編成で断られた文も、控えに残す
+        return HK.todokeru(p, moto, (lambda: {"ok": False, "w": w}) if w else (lambda: self.suru(p, o)), BAN.owari, mata)      # 編成で断られた文も、控えに残す
 
     def suru(self, p: str, o: dict[str, Any]) -> dict[str, Any] | None:
         if (r := KN.ukeru(p, o)) is not None:
@@ -597,7 +616,7 @@ class Uke(BaseHTTPRequestHandler):
         if p == "/api/kotaeru":
             return TD.kotaeru(s, str(o["toi"]), o["k"])
         if p == "/api/tomeru":
-            return TD.tomeru(s)
+            return TD.tomeru(s, str(o.get("modosuw") or ""))
         if p == "/api/yonda":
             GB.yomi(s, float(o["at"]))
             return {"ok": True}
@@ -614,6 +633,8 @@ class Uke(BaseHTTPRequestHandler):
             return TD.nazukeru(s, str(o["n"]))
         if p == "/api/tojiru":
             return TD.tojiru(s)
+        if p == "/api/hiraku" and Path(KO.FAIRU.get(str(o["k"]), "")).suffix.lower() not in OC.KATA:
+            return hiraku(str(o["k"]))
         if p in ("/api/naosu", "/api/modosu", "/api/hiraku"):
             return naosu(p[5:], str(o["k"]), o)
         if p == "/api/kaeru":
@@ -656,15 +677,15 @@ def mihari(sv: Sv, f: Path) -> None:
     """kidou.py が印 f を置いたら、新しい頼みを断り、席に送っている途中の物と保存の途中の物を終えてから止まる"""
     while not f.exists():
         time.sleep(.3)
-    with SUMI_JOU:
-        OWARI.set()
+    with BAN.jou:
+        BAN.owari.set()
     for _ in range(100):                         # 受け取った返事。印を置いた側がまだ閉じていないと、一瞬は消せない
         with contextlib.suppress(PermissionError):
             f.unlink(missing_ok=True)
             break
         time.sleep(.05)
     t = time.time()
-    while TOCHUU and time.time() - t < 300:     # 混んでいる席への 1 通は、2 分を超えることがある
+    while BAN.tochuu and time.time() - t < 480:     # mycmux が応えない間の 1 通は、7 分近くかかることがある (todokeru.MATSU)
         time.sleep(.1)
     time.sleep(.3)                               # 終わった頼みの返事を返し切る
     sv.shutdown()
@@ -710,6 +731,7 @@ def main() -> None:
                 print("ポートをつかめない", x.port, e, flush=True)
                 sys.exit(FUSAGARI)
             time.sleep(.5)
+    BAN.hiraku((x.okiba or HERE / "data") / f"tanomi_ban_{x.port}.jsonl")
     GB.ichiran()
     GB.mawasu()
     KN.soto.junbi()

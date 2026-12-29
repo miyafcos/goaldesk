@@ -71,8 +71,6 @@ body:not(.ip) .mono:has(.kwn) .ftab{margin-bottom:12px}
 .es button:hover{box-shadow:0 0 0 2px var(--sumi)}
 .es img{display:block;height:150px;max-width:300px;min-width:64px;object-fit:contain}
 .es button:only-child img{height:auto;min-height:48px;max-height:260px;max-width:min(420px,100%)}
-.oe{display:grid;place-items:center;min-height:200px}
-.oe img{max-width:100%;max-height:calc(100vh - 330px);border-radius:8px;box-shadow:0 0 0 1px var(--sen2)}
 /* 自分が入れた赤字 */
 .akal{display:grid;gap:9px}
 .akal li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:9px}
@@ -124,17 +122,223 @@ dialog#oki>#shita>*{width:min(860px,100%);margin-inline:auto}
 #oki h2{font-size:var(--j3,14px);font-weight:700;padding:4px 24px 10px;display:flex;gap:8px;align-items:baseline}
 #oki h2 b{color:var(--ao);font-variant-numeric:tabular-nums}
 
+/* ---------- 実物の面。題とタブは動かさず、実物だけを送る ---------- */
+body:not(.ip) .mono:has(>#naka>.fv),body.narabe .gk .nara{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding-bottom:0}
+body:not(.ip) :is(.mono,.nara)>.naka:has(>.fv){flex:1;min-height:0;max-width:none;min-width:0}
+body.narabe .nara>header{margin-bottom:4px;align-items:center}
+body.narabe .nara>header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.narabe .nara>header .bt{flex:none}
+body:not(.ip) .fvmen:has(.vwaku){display:flex;flex-direction:column}
+body:not(.ip) .fvmen .vwaku{flex:1;min-height:0}
+body:not(.ip) :is(#naka,#nara,#zoom .zz) .vwaku video{height:100%;min-height:0;max-height:none;object-fit:contain}
+body:not(.ip) .fvmen :is(.obi2,.vp){flex:none}
+/* ファイルを開いている間も、上のタブと左の欄、書く欄はそのまま使う */
+body.fileMen #men{grid-area:2/1;visibility:hidden;pointer-events:none}
+body.fileMen #zoom[open]{grid-area:2/1;position:static;inset:auto;width:100%;max-width:none;min-width:0;height:auto;min-height:0;max-height:none;align-self:stretch;border-radius:0;box-shadow:none;margin:0 0 var(--kh,120px);background:#fff;animation:none}
+body.fileMen #zoom>header{padding:6px var(--yoh);gap:12px}
+body.fileMen #zoom>header b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.fileMen #zoom>header :is(.bt,span){flex:none}
+body.fileMen #zoom>header .sp{flex:1}
+body.fileMen #zoom>header [data-act=zx]{color:var(--pin);border-color:#728193}
+body.fileMen #zoom .zz:has(>.fv){overflow:hidden;padding:0;min-height:0}
+body.fileMen #zoom .zz.hitotsu{padding-inline:var(--yoh)}
+body.fileMen #zoom>footer{max-height:26%;overflow:auto}
+body.fileMen #zoom .mae2{background:#fff;pointer-events:none}
+body.fileMen #zoom .mae2 .cb{height:100%;object-fit:contain}
+body.fileMen .tsumami,body.hiroi .tsumami{display:none}
+/* 狭い画面では左の欄をアイコンの幅にする。書く欄は広げる前と同じ幅 */
+body.hiroi #shita{inset-inline:0;width:min(100%,var(--hiro-w));max-width:none;margin-inline:auto}
+body.hiroi:not(.fileMen) .gk,body.hiroi:not(.fileMen) .gk .dai{grid-template-columns:minmax(0,1fr)}
+body.hiroi:not(.fileMen) .gk :is(.ki,.kimeru),body.hiroi:not(.fileMen,.hiroNara) .gk .nara,body.hiroNara .gk .mono{display:none!important}
+body.hiroi:not(.fileMen) .gk :is(.mono,.nara){position:relative;padding:0 14px;margin-bottom:calc(var(--kh,120px) - 5px);border:0}
+body.hiroi:not(.fileMen) :is(.mono>.ue>:not(.ftab,.gyou,[data-act=hirogeru]),.nara>header),body.hiroi.fileMen #zoom>footer{display:none}
+body.hiroi:not(.fileMen) .mono>.naka:has(>.kwn){margin-inline:-14px;padding-inline:14px}
+body.hiroi:not(.fileMen) .kwn{max-width:min(var(--kw-w),var(--kwh))}
+body.fileMen.hiroi #zoom>header{padding-block:2px}
+body.fileMen.hiroi #zoom .zz.hitotsu{padding-inline:6px}
+
+/* ---------- 実物の操作と拡大 ---------- */
+.fvbar{container:fvbar / inline-size;display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;flex:none;min-width:0;padding:0 0 4px}
+.fvbar .bt{flex:none;min-width:36px;justify-content:center;gap:6px;padding:4px 10px;color:var(--sumi);border-color:#728193}
+.fvbar .bt:hover:not(:disabled){border-color:var(--navy);background:var(--haku)}
+.fvbar .bt:disabled{cursor:default;color:var(--sub);background:var(--haku2);border-color:var(--sen2)}
+.fvbai{display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.fvbai .bt{padding-inline:4px}
+.fvbai [data-bai=reset]{min-width:58px}
+.fvbar>.oft{min-width:0;margin:0;gap:6px;flex-wrap:nowrap}
+.fvbar .nst,.fvpath{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);font-size:var(--j2,13px)}
+.fvpath{flex:1 1 0;min-width:0;padding-inline:2px}
+.fvbar .oft .sg{margin:0}
+.fvbar .sg button{padding-inline:10px}
+.fvbar .nst:empty,.fvbar .oft:not(:has(button)):not(:has(.nst:not(:empty))){display:none}
+@container fvbar (max-width:1000px){
+ .fvbar>.oft{order:1;flex-basis:100%}
+}
+@container fvbar (max-width:680px){
+ .fvbar>.bt>span{display:none}
+ .fvbar>.bt{padding-inline:6px}
+}
+@container fvbar (max-width:480px){
+ .fvbar>.oft .bt,.fvbar .sg button{padding-inline:6px}
+ .fvbar>.oft{overflow-x:auto}
+}
+body:not(.ip) .fv,.ip #zoom .fv{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%}
+body:not(.ip) .fvmen,.ip #zoom .fvmen{flex:1;min-height:0;min-width:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:thin}
+body:not(.ip) .fvmen.fvweb,.ip #zoom .fvmen.fvweb{overflow:hidden}
+.fvweb .wh{height:100%}
+body:not(.ip) .fvweb .wh iframe,#zoom .zz .fvweb .wh iframe{display:block;width:100%;height:100%;min-height:0;border:0;border-radius:0}
+.fvmen>.pg{flex:none;margin:auto;max-width:none}
+.fvmen.fve:has(>.pg){display:flex}
+.fvmen>.pgr{display:flex;flex-direction:column;align-items:safe center;gap:12px}
+.fvmen>.pgr.fvret{flex-flow:row wrap;align-items:start;justify-content:safe center}
+.fvmen .pg{flex:none;min-width:0}
+.fvmen.fve .pg img{display:block;width:100%;height:auto;max-width:none;max-height:none;border-radius:0;box-shadow:none;-webkit-user-drag:none;user-select:none}
+.fvmen.fve .pg figcaption{height:23px;line-height:20px;margin-top:3px}
+body:not(.saiteichu) .fvmen.fve .pg:not(.nao *){cursor:zoom-in}
+body:not(.saiteichu) .fvmen.fvooki .pg:not(.nao *){cursor:zoom-out}
+body:not(.saiteichu) .fvmen.fvhiki .pg:not(.nao *){cursor:grabbing}
+.fvmen .kami{margin-inline:auto}
+.fvmen .kami.hyou{overflow:visible}
+.fvmen .kami.hyou table{width:max-content}
+.fvmen .kami .bd{zoom:calc(1 / var(--fvsuu,1))}
+.fvmen .kami tr:first-child td .bd{top:0}
+.fvmen .kami tr td:first-child .bd{left:0}
+.fvmen .nai+.kami,.fvmen .nai+.pgr{margin-top:8px}
+.ip #naka .fvmen:has(>.pg,.wh){margin-inline:-16px}
+.ip #naka .fvmen .pgr .pg{width:calc(100% + 32px);margin-inline:-16px}
+.ip #naka .fvmen>.pg{width:fit-content;max-width:100%}
+.ip #naka .fvmen>.pg img{width:auto;max-width:100%;margin-inline:auto}
+.ip #naka .fvmen .kami.hyou{overflow:auto}
+.ip #naka .fvmen .wh{margin:0}
+.ip #naka .fvmen.fvweb{min-height:0;flex:1}
+.ip #naka .fv>.fvt .bt,.ip #naka .fv>.fvt .sg button{min-height:44px}
+.ip #zoom .zz:has(.fv){padding:0;min-height:0;max-height:none;overflow:hidden}
+.ip #zoom .zz .fvweb .wh{min-height:0}
+.ip #zoom .zz .fvmen .pg{margin-inline:auto;max-width:none}
+.ip #zoom .zz .fvmen .pg figcaption{padding-inline:12px}
+.ip #zoom .zz .fvbar{justify-content:center;gap:4px 8px;padding-block:4px}
+.ip #zoom .fvbar .bt,.ip #zoom .fvbar .sg button{min-width:44px;min-height:44px;font-size:var(--j3)}
+.ip #zoom .fvbar .fvbai [data-bai=reset]{min-width:66px}
+.ip #zoom .fvbar .oft{justify-content:center}
+.ip #zoom .fvmen.fve{touch-action:pan-x pan-y}
+.ip #zoom .fvmen.fve.fvooki{touch-action:none}
+.ip .fvmen .kami:not(.hyou) .bd:not(td *){left:0}
+@media (prefers-reduced-motion:no-preference){
+ :root:not(.tomeu) .fvbar .bt{transition:background-color .2s,border-color .2s,color .2s}
+}
+
+/* ---------- 成果物の行 (PC)。タブ・大きさ・パスコピー・開く・広げる・赤いペンを 1 行に並べる (12/29 4:28) ---------- */
+/* 題 → タブと操作 → Office だけの操作 → 実物。間の箱を無い物として扱い、同じ格子に置く。DOM の並びは変えない */
+body:not(.ip) .mono:has(>#naka>.fv){display:grid;grid-template:repeat(5,auto) minmax(0,1fr)/minmax(0,1fr) auto}
+body:not(.ip) .mono:has(>#naka>.fv)>:is(.ue,#naka),body:not(.ip) .mono>#naka>.fv{display:contents}
+body:not(.ip) .mono:has(>#naka>.fv)>.ue>*{grid-area:3/1/auto/-1;min-width:0}
+body:not(.ip) .mono:has(>#naka>.fv)>.ue>.mzi-kr{grid-row:1}
+body:not(.ip) .mono:has(>#naka>.fv)>.ue>header{grid-row:2}
+body:not(.ip) .mono:has(>#naka>.fv)>.ue>.ftab{grid-area:4/1}
+body:not(.ip) .mono>#naka>.fv>*{grid-area:6/1/auto/-1;min-width:0;min-height:0}
+body:not(.ip) .mono>#naka>.fv>.fvbar{grid-area:4/2}
+body:not(.ip) .mono>#naka>.fv>.oft{grid-row:5}
+/* タブは折り返さず、入らないときは名前を縮め、それでも入らなければ横に送る */
+body:not(.ip) .mono>.ue .ftab{flex-wrap:nowrap;align-items:center;margin:0 0 8px;overflow-x:auto;scrollbar-width:none}
+body:not(.ip) .mono>.ue .ftab button{flex:0 1 auto;min-width:92px;height:32px;padding:0 11px}
+body:not(.ip) .mono>.ue .ftab button:not(:has(i)){min-width:max-content}
+body:not(.ip) .mono>.ue .ftab [aria-selected=true]{flex-shrink:0;max-width:min(250px,100% - 56px)}
+body:not(.ip) .mono>.ue .ftab:has(>:nth-child(3)) [aria-selected=true]{max-width:min(250px,100% - 80px)}
+/* 横に送っても、「会話」は左の端に残す */
+body:not(.ip) .mono>.ue .ftab button:first-child:not(:has(i)){position:sticky;left:0;z-index:1;background:#fff;box-shadow:6px 0 0 #fff}
+.gyou{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+body:not(.ip) .mono>.ue>.gyou>.ftab{flex:1;min-width:0;margin:0}
+.gyou>.bt{flex:none;height:32px;min-height:0;padding-block:0;font-size:13px}
+/* 操作 */
+body:not(.ip) .fvbar{container-type:normal;flex-wrap:nowrap;gap:6px;justify-content:flex-end;padding:0;margin:0 0 8px}
+body:not(.ip) .mono>#naka>.fv>.fvbar{margin-left:14px}
+body:not(.ip) .fvbar .bt{height:32px;min-height:0;min-width:34px;padding:0 10px;font-size:13px}
+body:not(.ip) .fvbar>:is([data-bai],[data-act=hirogeru],.penb){width:34px;padding:0}
+body:not(.ip) .fvbar>:is([data-bai],[data-act=hirogeru])>span{display:none}
+body:not(.ip) .fvbai{gap:0;border:1px solid #728193;border-radius:9px;height:32px;background:#fff}
+body:not(.ip) .fvbai .bt{height:30px;min-width:28px;padding:0;border:0;background:none}
+body:not(.ip) .fvbai .bt:hover:enabled{background:var(--haku2)}
+body:not(.ip) .fvbai [data-bai=reset]{min-width:46px;border-radius:0}
+body:not(.ip) .fv>.oft{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
+body:not(.ip) .fv>.oft .sg{margin:0}
+body:not(.ip) .fv>.oft .bt{height:32px;min-height:0;padding-block:0;font-size:13px}
+body:not(.ip) .fv>.oft .nst{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.ip) .fv>.oft:not(:has(button)):not(:has(.nst:not(:empty))){display:none}
+/* 赤いペン。成果物のタブと見分けられるように、色を替えて離す */
+.penb{flex:none;width:34px;justify-content:center;border-color:var(--aka);color:var(--aka);margin-left:6px}
+body:not(.ip) .penb.bt{padding:0;border-color:var(--aka);color:var(--aka)}
+body:not(.ip) .penb.bt:hover:enabled{border-color:var(--aka);background:var(--akabg)}
+body:not(.ip) .penb.bt[aria-pressed=true]:enabled{background:var(--aka);color:#fff}
+body:not(.ip) .penb.bt:disabled{cursor:default;border-color:var(--sen2);background:var(--haku2);color:var(--sub)}
+.mono>.ue>header p>.penb{margin-left:auto;height:30px;min-height:0}
+/* 横に並べた欄のペンは、隣の欄にもう出ているので出さない。その欄だけを広げたときは出す */
+body:not(.hiroNara) .nara .penb{display:none}
+/* ファイルの面も、戻る・名前・操作を 1 行にする */
+body.fileMen #zoom[open]:has(>.zz.hitotsu>.fv){display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) auto;padding-inline:var(--yoh)}
+body.fileMen #zoom:has(>.zz.hitotsu>.fv)>.zz,body.fileMen #zoom>.zz.hitotsu>.fv{display:contents}
+body.fileMen #zoom:has(>.zz.hitotsu>.fv)>header{padding-inline:0;min-width:0}
+body.fileMen #zoom>.zz.hitotsu>.fv>*{grid-area:3/1/auto/-1;min-width:0;min-height:0}
+body.fileMen #zoom>.zz.hitotsu>.fv>.fvbar{grid-area:1/2;align-self:center;margin:0 0 0 14px}
+body.fileMen #zoom>.zz.hitotsu>.fv>.oft{grid-row:2}
+/* 欄が狭くてタブが 3 個以上のときと、横に並べたときは、「パスコピー」「開く」もアイコンだけにする。広げている間は、戻し方を字でも見せる */
+@media (max-width:1800px){body:not(.ip,.hiroi) .mono:has(.ftab>:nth-child(3)) .fvbar>.bt>span{display:none}body:not(.ip,.hiroi) .mono:has(.ftab>:nth-child(3)) .fvbar>.bt{width:34px;padding:0}}
+body.narabe:not(.hiroi) .fvbar>.bt>span{display:none}
+body.narabe:not(.hiroi) .fvbar>.bt{width:34px;padding:0}
+body.hiroi:not(.ip) .fvbar>[data-act=hirogeru]{width:auto;padding:0 10px}
+body.hiroi:not(.ip) .fvbar>[data-act=hirogeru]>span{display:inline}
+/* 広げている間は、会話と実物を行き来しても、タブと操作の場所が動かないようにする */
+body.hiroi:not(.fileMen) .mono>.ue>.gyou{max-width:none}
+body.hiroi:not(.fileMen) .mono>.ue>:is(.ftab,.gyou),body.hiroi:not(.fileMen) .gk :is(.mono,.nara) .fvbar{margin-top:6px}
+
+/* iPhone は書く欄を閉じてもペンを残す。開いたときは添付ボタンの右 */
+.ip #kaku #saitei{width:44px;height:44px;min-height:44px;padding:0;border-radius:9px;flex:none}
+.ip #saitei span,.ip #kaku:not(.ake) .ashi>:not(#saitei){display:none}
+.ip #kaku:not(.ake) .ashi{display:contents}
+.ip #shita #kaku:not(.ake){grid-template-columns:minmax(0,1fr) 44px auto auto}
+.ip #kaku:not(.ake) #saitei{grid-area:1/2}
+.ip .mono .ftab button{min-height:44px}
+.ip.saiteichu #kaku:not(.ake) #bun:placeholder-shown,.ip.saiteichu #kaku:not(.ake) #bun::placeholder{white-space:normal;font-size:16px;line-height:1.35;text-overflow:clip}
+.ip.saiteichu #kaku:not(.ake) #bun:placeholder-shown{padding-block:0}
+.ip #kaku:not(.ake) #hazu{grid-column:3}
+.ip #shita #kaku:not(.ake) :is(#kimeb,#okuru){grid-column:4;grid-row:1;min-width:44px;min-height:44px}
+.ip #kaku:not(.ake) #kakiba{grid-row:1}
+.ip #kaku:not(.ake) #bun{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip #kaku:not(.ake) #bun::placeholder{white-space:nowrap;text-overflow:ellipsis}
+.ip:not(.kb1) #shita #kaku.ake{grid-template-columns:88px minmax(0,1fr) auto;column-gap:4px}
+.ip:not(.kb1) #kaku.ake #saitei{grid-area:3/1;justify-self:end;align-self:start;margin-right:4px}
+.ip:not(.kb1) #shita #kaku.ake .tpb{height:44px;justify-self:start;margin-left:-6px}
+.ip:not(.kb1) #shita #kaku.ake #kopt{min-width:0;overflow-x:auto;scrollbar-width:none;margin:0}
+.ip:not(.kb1) #kaku.ake .ef{gap:0;font-size:0}
+.ip:not(.kb1) #kaku.ake .ef select{font-size:var(--j3)}
+.ip:not(.kb1) #kaku.ake #kopt .as{padding:0;gap:2px}
+.ip:not(.kb1) #kaku.ake #kopt select{min-width:44px;min-height:44px}
+.ip:not(.kb1) #kaku.ake #hakob{min-height:44px}
+.ip #shita #kaku.ake #okuru{height:44px}
+.ip:not(.kb1) #kaku.ake #kakiba #bun{font-size:var(--jr)}
+
 /* ---------- 赤字 ---------- */
-:is(#naka,#nara,.zz) .pg{cursor:crosshair}
+#saitei{justify-content:center;min-height:36px;height:36px;padding:0 10px;gap:5px;border-color:#728193;color:var(--pin);flex:none}
+#saitei[aria-pressed=true]{background:var(--pinbg);border-color:var(--pin);box-shadow:inset 0 0 0 1px var(--pin)}
+#saitei:hover:enabled{border-color:var(--pin)}
+#saitei:disabled{background:var(--haku);border-color:var(--sen2);color:var(--sub);cursor:default}
+@container kaku (max-width:690px){#saitei{width:36px;padding:0}#saitei span{display:none}}
+.saiteichu :is(.fvmen,#naka:has(>.kwn,>.yomu),.zz:has(>.kwn)){outline:2px solid var(--pin);outline-offset:-2px}
+.saiteichu .fvmen.fvweb>.wh::after{content:"";position:absolute;inset:0;border:2px solid var(--pin);pointer-events:none}
+.saiteichu :is(#naka,#nara,.zz) :is(.pg[role=button],.vwaku){cursor:crosshair}
+.saiteichu :is(.pg[role=button],.vwaku,td[data-pin]):not(.nao *){touch-action:none}
+body:not(.saiteichu) :is(.vp,.obi2){visibility:hidden;pointer-events:none}
+body:not(.saiteichu) .obi2 :is(.bd.o,.kako.o){visibility:visible}
+body:not(.saiteichu) .obi2 .bd.o{pointer-events:auto}
+:root:not(.tomeu) #saitei{transition:background-color .18s,border-color .18s}
 .pgi{position:relative;display:block}
 .bd[data-ban]{cursor:pointer;z-index:4;font-style:normal}
-.bd[data-ban]:hover{background:var(--aos)}
+.bd[data-ban]:hover{background:var(--pin);outline:2px solid var(--pinbg)}
 .kako{position:absolute;display:block;border:2px solid var(--pin);background:var(--pinu);box-shadow:0 0 0 1px #fff;border-radius:3px;pointer-events:none;z-index:3}
 .kako.ima{position:fixed;z-index:9999}
 .era2{background:var(--pinbg)!important;box-shadow:inset 0 0 0 1.5px var(--pin)}
 #erabub{position:fixed;z-index:70;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:17px;background:var(--pin);color:#fff;font-size:var(--j2,13px);font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.26);white-space:nowrap}
 #erabub[hidden]{display:none}
-.vwaku{position:relative;cursor:crosshair;touch-action:manipulation}
+.vwaku{position:relative;touch-action:manipulation}
 .vwaku video{display:block;width:100%}
 .obi2{position:relative;height:34px;margin:10px 0 0;border-radius:8px;background:var(--haku2);cursor:crosshair;touch-action:none}
 .obi2::before{content:"";position:absolute;inset:14px 0;background:var(--sen2);border-radius:3px}
@@ -251,7 +455,14 @@ body:not(.ip) .tew>b+.ri{margin-inline-start:10px}
 .ip .tei select{max-width:150px}
 .ip .naka .fvt{flex-wrap:nowrap}
 .ip .naka .fvt .bt{padding-inline:10px;font-size:var(--j2,13px);white-space:nowrap}
-@media (max-width:1560px){#kaku .ashi{gap:4px}#muki .sg button{padding-inline:9px}}
+@media (max-width:1560px){#muki .sg button{padding-inline:9px}}
+@container kaku (660px < width <= 760px){
+ body:not(.ip) #kaku .ashi{gap:4px 6px}
+ body:not(.ip) #kaku select{padding-inline:2px}
+ body:not(.ip) #muki .sg button{padding-inline:8px}
+ body:not(.ip) #kaku #kopt{gap:0}
+ body:not(.ip) #hakob{padding-inline:6px}
+}
 /* 成果物を会話の横に並べたとき。書く欄は会話の幅に収め、成果物は下の端まで使う */
 body.narabe #shita{right:auto;margin-inline:0;width:min(860px,calc((100% - var(--kmw))/2 - 64px))}
 body.narabe .nara{margin-bottom:0;padding-bottom:40px}
@@ -994,7 +1205,7 @@ body:not(.ip) #kaku{container:kaku/inline-size}
 @container kaku (max-width:660px){
  body:not(.ip) .ef{font-size:0;gap:0;padding:0;margin:0}
  body:not(.ip) #kaku #kopt{gap:0}
- body:not(.ip) #kaku .tpb{padding-inline:6px}
+ body:not(.ip) #kaku .tpb{padding-inline:6px;margin-inline-end:4px}
  body:not(.ip) #hakob span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  body:not(.ip) #hakob{padding-inline:6px}
  body:not(.ip) #kaku .ashi{gap:4px 2px}

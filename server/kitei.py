@@ -2,6 +2,7 @@
 
 元の値は AI ごとに 1 つだけ data/kitei.json に控える。戻し終わる前に次の席を替えても、控えは書き換えない。
 戻すのは、この画面で選んだ値に変わったときだけ。本人が自分で変えた値には触らない。
+替えている間は with で囲む。mycmux が応答するのを待って、MATSU 秒よりあとに替わることがある。
 """
 from __future__ import annotations
 
@@ -70,12 +71,23 @@ def kaku(ai: str, kawari: dict[str, str | None], mae: dict[str, str | None]) -> 
 class Modoshi:
     def __init__(self, p: Path) -> None:
         self.p, self.jou, self.th = p, threading.Lock(), None
+        self.chuu = 0                            # 替えている途中の頼みの数
         try:
             self.d: dict[str, dict[str, Any]] = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.d = {}
         if self.d:                               # 戻す前にサーバーが止まっていた
             self._hajimeru()
+
+    def __enter__(self) -> None:
+        with self.jou:
+            self.chuu += 1
+
+    def __exit__(self, *_: object) -> None:
+        with self.jou:
+            self.chuu -= 1
+            for x in self.d.values():            # 書き込みは遅れて来るので、終わってからも見る
+                x["made"] = max(x["made"], time.time() + MATSU)
 
     def erabu(self, ai: str, mo: str, na: str, ef: str) -> None:
         """席を替える・新しい席を開く前に呼ぶ。mo = モデルの元の名前、na = 画面の名前"""
@@ -122,6 +134,6 @@ class Modoshi:
                 self._nokosu()
         if kaeru and (kaku(ai, kaeru, i) or time.time() < x["made"]):
             return
-        if time.time() > x["made"]:              # 書き方が思ったとおりでなくて戻せない物は、ここでやめる
+        if time.time() > x["made"] and not self.chuu:      # 書き方が思ったとおりでなくて戻せない物は、ここでやめる
             del self.d[ai]
             self._nokosu()

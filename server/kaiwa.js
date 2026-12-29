@@ -6,8 +6,8 @@ const kwKoko = k => { const xm = xkModoN(k); if (xm !== null) return xm; const s
 const kwIchi = () => IP;
 /* 会話を送る箱。PC は会話の欄だけが動き、題とタブは上に残る */
 const kwHako = () => $(IP ? '#men' : '#naka'), kwUe = () => kwIchi() ? $('.mono>.ue')?.offsetHeight || 0 : 0;
-/* 会話のタブは、いつも先頭に置く (稼働中は、次が「いま」)。はじめに開く物 (haji) は、稼働中のセッションとログから開いた会話は会話。要確認は、成果物があれば成果物 */
-const kwJun = l => { const b = l.findIndex(x => x[0] === 'b'); if (b < 0) return Object.assign(l, {haji:0}); const f = l[l[0][0] === 's' || ['kaiwa', 'seki'].includes(R().v) ? b : 0], r = l.filter((_, n) => n !== b); r.unshift(l[b]); return Object.assign(r, {haji:r.indexOf(f)}); };
+/* 会話のタブは、いつも先頭に置く (稼働中は、次が「いま」)。はじめに開く物 (haji) は、要確認・稼働中・ログでは記録のある会話。ゴールでは選んだ成果物 */
+const kwJun = (l, k = cur()) => { const b = l.findIndex(x => x[0] === 'b'); if (b < 0) return Object.assign(l, {haji:0}); const f = l[l[0][0] === 's' || ['kaiwa', 'seki'].includes(R().v) || (R().v === 'ban' && kaiwaAru(k)) ? b : 0], r = l.filter((_, n) => n !== b); r.unshift(l[b]); return Object.assign(r, {haji:r.indexOf(f)}); };
 const kwSay = x => { const w = String(x[1] || '').replace(HARI, '').trim(), n = 420; return !w ? '' : /^赤字を入れた。番号ごとに/.test(w) ? kwAka(w) : w.length < n * 1.3 ? `<p data-pin>${esc(w)}</p>` : `<p data-pin>${esc(w.slice(0, n))}…</p><details class="yomato"><summary>続きを読む</summary><p data-pin>${esc(w.slice(n))}</p></details>`; };
 /* 自分が入れた赤字は、番号・場所・言葉に分けて出す */
 const kwAka = w => { const l = w.split('\n').slice(1).join('\n').replace(/\n+(?:ファイル「|[①-⑳] の画面を写した画像|元の会話「)[\s\S]*$/, '').split(/(?=^[①-⑳])/m).map(x => x.trim()).filter(Boolean); return `<ol class="akal">${l.map(x => { const m = /^([①-⑳])\s*([\s\S]*?)\n\s*→\s*([\s\S]*)$/.exec(x); return m ? `<li><b>${m[1].codePointAt(0) - 0x245f}</b><span><small>${esc(m[2])}</small><p data-pin>${esc(m[3])}</p></span></li>` : `<li><span><p data-pin>${esc(x)}</p></span></li>`; }).join('')}</ol>`; };
@@ -22,19 +22,30 @@ const kaiwaNaka = k => `<div class="kwn" data-kw="${k}" data-id="${kaiwaNo(k)}">
 /* KW = いま開いている会話。KWSUE = いちばん下を見ている。KWSAWA = 開いてから、人が画面に触った */
 let KW = '', KWSUE = false, KWSAWA = false, KWO = null;
 /* 報告の中の赤字の番号は、報告の時刻と、その中の何番目か。会話が増えても、付けた所がずれない */
-const kwBan = r => r.querySelectorAll('[data-hk]').forEach(a => a.querySelectorAll('[data-pin]').forEach((e, n) => { e.dataset.k = (a.closest('.kwn')?.dataset.id || '') + '|' + a.dataset.hk + '-' + n; e.tabIndex = -1; const k = karaRan(e); if (k && !e.closest('tr')) return; e.setAttribute('role', 'button'); if (k) e.setAttribute('aria-label', ranNa(e)); }));
+const kwBan = r => r.querySelectorAll('[data-hk]').forEach(a => a.querySelectorAll('[data-pin]').forEach((e, n) => { e.dataset.k = (a.closest('.kwn')?.dataset.id || '') + '|' + a.dataset.hk + '-' + n; if (!karaRan(e) || e.closest('tr')) akaRole(e, n); }));
 const kwSoroe = l => { l.forEach(x => { setsu(x); kwBan(x); }); tateru({querySelectorAll:q => l.flatMap(x => [...x.querySelectorAll(q)])}); if (S.pins.length) paintPins(); };
 const kwTasu = (ol, doko, h) => { const t = document.createElement('template'); t.innerHTML = h.join(''); const l = [...t.content.children]; doko === 'ue' ? ol.prepend(...l) : ol.append(...l); kwSoroe(l); return l; };
+/* タブから戻るときは、上端にあった発言とその中の位置を復元する。あとで上に足す発言は kwMitasu で調整する */
+let kwYomi = null;
+function kwNokosu(){
+  const e = kwHako(), ol = $('#naka>.kwn>ol'); if (!ol || !ol.offsetWidth) return;
+  const y = e.getBoundingClientRect().top + kwUe(), a = [...ol.children].find(x => x.getBoundingClientRect().bottom > y);
+  if (a) kwYomi = {key:KW, n:+a.dataset.n, dy:a.getBoundingClientRect().top - y, open:[...ol.querySelectorAll('details')].flatMap((x, i) => x.open ? [i] : []), start:ol._a};
+}
 /* 会話を、いまの中身に合わせる。変わった往復だけを差し替えるので、読んでいる所も、開いた「途中の報告」も動かない */
 function kwKaku(k){
   const w = $('#naka>.kwn'); if (!w || !kaiwaAru(k)) { KW = ''; return; }   // 画面を移っている途中は、k の会話がもう無いことがある
   okeYomu(kaiwaNo(k)); const ol = w.firstElementChild, l = kwKumi(k), c = kwKoko(k), L = l.length, z = SK_.get(kaiwaNo(k)), key = k + '|' + (R().v === 'kaiwa' ? location.hash : ''); let hajime = !ol._l, tasu = 0;
   if (!hajime && L < ol._l.length) { ol.textContent = ''; hajime = true; }
-  if (hajime) { ol._a = Math.max(0, c - 1); ol._z = Math.min(L, c + 6); kwTasu(ol, 'shita', l.slice(ol._a, ol._z)); }
+  const yomi = hajime && kwYomi?.key === key && kwYomi.n < L ? kwYomi : null;
+  if (hajime) { const n = yomi?.n ?? c; ol._a = yomi?.start ?? Math.max(0, n - 1); ol._z = Math.min(L, Math.max(c, n) + 6); kwTasu(ol, 'shita', l.slice(ol._a, ol._z)); }
   else { for (let n = ol._a; n < ol._z; n++) if (l[n] !== ol._l[n]) { const o = ol.children[n - ol._a], t = document.createElement('template'), ak = [...o.querySelectorAll('details')].map(d => d.open); t.innerHTML = l[n]; const x = t.content.firstElementChild; o.replaceWith(x); x.querySelectorAll('details').forEach((d, i) => { d.open = !!ak[i]; }); kwSoroe([x]); const y = [...x.querySelectorAll('.an')]; if (y.length > o.querySelectorAll('.an').length) deru(y.at(-1), 6, 240); }
     if (ol._z === ol._l.length && L > ol._z) { tasu = L - ol._z; kwTasu(ol, 'shita', l.slice(ol._z)); ol._z = L; } }
   ol._l = l; const okm = hajime || !!w.children[1].querySelector('.me.oku:not(.todokazu)'); const ob = okubunHtml(kaiwaNo(k)), iku = okuri(kaiwaNo(k)) && !(z && sagyou(z)); irekae(w.children[1], ob + (iku ? ob ? '' : `<p class="kwi">${IC.wait}<span>${okuW(kaiwaNo(k))}</span></p>` : z && ugoki(z) ? `<p class="kwi${sagyou(z) ? '' : ' kwt'}" data-seat="${z.id}">${sagyou(z) ? IC.ai : ''}<span data-say></span></p>` : '')); okuKaku(); if (!okm) deru(w.children[1].querySelector('.me.oku:not(.todokazu)'), 10, 220);
-  if (hajime || KW !== key || (KWR !== REPOK && !KWSAWA) || (tasu && KWSUE)) { const li = ol.children[(tasu ? L - 1 : c) - ol._a], r = R(), an = !tasu && r.v === 'kaiwa' && r.b && li?.querySelector(r.c === 'r' ? `.an[data-t="${+r.b}"]` : '.me'); if (KW !== key || hajime) KWSAWA = false; if (an) { const d = an.closest('details'); if (d) d.open = true; an.classList.add('koko2'); } const xm = xkModoE(k, ol); if (xm) kwAwase(xm[0], xm[1]); else if (li) kwAwase(an && r.c === 'r' ? an : li); }
+  if (yomi) {
+    const l = ol.querySelectorAll('details'); for (const i of yomi.open) if (l[i]) l[i].open = true;
+    kwAwase(ol.children[yomi.n - ol._a], yomi.dy); KWSAWA = true; kwYomi = null;
+  } else if (hajime || KW !== key || (KWR !== REPOK && !KWSAWA) || (tasu && KWSUE)) { const li = ol.children[(tasu ? L - 1 : c) - ol._a], r = R(), an = !tasu && r.v === 'kaiwa' && r.b && li?.querySelector(r.c === 'r' ? `.an[data-t="${+r.b}"]` : '.me'); if (KW !== key || hajime) KWSAWA = false; if (an) { const d = an.closest('details'); if (d) d.open = true; an.classList.add('koko2'); } const xm = xkModoE(k, ol); if (xm) kwAwase(xm[0], xm[1]); else if (li) kwAwase(an && r.c === 'r' ? an : li); }
   KW = key; KWR = REPOK; if (ol._a > 0 || ol._z < L) setTimeout(kwMitasu, 20, ol);
 }
 let KWR = false;

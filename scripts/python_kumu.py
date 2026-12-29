@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.metadata as M
+import os
 import re
 import shutil
 import subprocess
@@ -67,6 +68,7 @@ def main() -> None:
     l: list[tuple[Path, Path]] = [(p, lib / r) for p in (moto / lib).rglob("*") if p.is_file() and not NOZOKU.search((r := p.relative_to(moto / lib)).as_posix())]
     if WIN:
         l += [(moto / n, Path(n)) for n in ("python.exe", "pythonw.exe", "python3.dll", "python312.dll", "vcruntime140.dll", "vcruntime140_1.dll", "LICENSE.txt")]
+        l += [(Path(os.environ["SYSTEMROOT"], "System32/msvcp140.dll"), Path("msvcp140.dll"))]      # Visual C++ のランタイム。PyMuPDF と greenlet が使う。入っていない Windows がある
         l += [(p, Path("DLLs") / p.name) for p in (moto / "DLLs").iterdir() if p.suffix in (".pyd", ".dll") and not DLL_NOZOKU.search(p.name)]
     else:
         l += [(moto / "bin/python3.12", Path("bin/python3.12"))]
@@ -81,7 +83,7 @@ def main() -> None:
     s.write_text(w.replace("\nENABLE_USER_SITE = None\n", "\nENABLE_USER_SITE = False\n"), encoding="utf-8", newline="\n")
     py = saki / ("python.exe" if WIN else "bin/python3.12")
     subprocess.run([str(py), "-X", "utf8", "-m", "compileall", "-q", "-j", "0", "--invalidation-mode", "unchecked-hash", str(saki / lib)], check=False, stdout=subprocess.DEVNULL)
-    r = subprocess.run([str(py), "-X", "utf8", "-c", "import ctypes, sqlite3, ssl, tomllib, zoneinfo, PIL.Image, docx, fitz, lxml.etree, openpyxl, pptx, psutil, playwright.sync_api, sys; print(sys.version.split()[0])" + ("; import pythoncom, win32com.client, win32gui, win32process, winreg" if WIN else "")], capture_output=True, encoding="utf-8")
+    r = subprocess.run([str(py), "-X", "utf8", "-c", "import ctypes, sqlite3, ssl, tomllib, zoneinfo, PIL.Image, docx, fitz, lxml.etree, openpyxl, pptx, psutil, playwright.sync_api, sys; print(sys.version.split()[0])" + ("; import pythoncom, win32api, win32com.client, win32gui, win32process, winreg; assert win32api.GetModuleFileName(win32api.GetModuleHandle('msvcp140.dll')).lower().startswith(sys.prefix.lower())" if WIN else "")], capture_output=True, encoding="utf-8")
     if r.returncode:
         sys.exit("できた Python で、使うモジュールを読めない\n" + r.stderr)
     mb = sum(p.stat().st_size for p in saki.rglob("*") if p.is_file()) / 1e6

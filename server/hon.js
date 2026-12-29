@@ -8,18 +8,34 @@ let VER = 0, EVER = 0, REPOK = false, MANE = false, AYA = '', KIT = 0;
 const TOJIQ = new Map(), sekiN = id => SK_.get(id) || TOJIQ.get(id);
 const nokoL = () => [...TOJIQ.values()].filter(z => SK[z.id] && !SK_.has(z.id)).map(z => { const {t, g, ai, mo, ef} = SK[z.id]; return Object.assign(z, {t, g, ai, mo, ef, item:itemOf(z.id)}); });
 const totte = async (p, o) => { const r = await fetch(p, o); if (!r.ok) throw new Error(r.status); return r.json(); };
-/* 画面を閉じても送り終える (keepalive)。ブラウザの決まりで 64 KB までなので、長い物は付けない。
-   ban = 頼みの番号。サーバーは、同じ番号の頼みを 1 回しか動かさない。返事が届かなかったときは、席に渡ったかをその番号で聞き直す */
+/* 画面を閉じても送り終える (keepalive)。ブラウザの決まりで 64 KB までなので、長い物と、頼み直すときには付けない。
+   ban = 頼みの番号。サーバーは、同じ番号の頼みを 1 回しか動かさず、起動し直しても覚えている。返事が来なければ、同じ番号で頼み直す。前の頼みが届いていれば、その結果が返り、届いていなければ、そこで初めて動く。
+   t0 = 押した時刻。6 分 (止めるときは 30 秒) を過ぎたら、あとから動き出さないように、頼み直さずに結果だけを聞く。
+   OKUCHU = 返事を待っている頼みを、押した順に並べた物 {s:セッション, mou:頼み直している}。この間は、サーバーが起動し直しても、画面を読み直さない (hajime.js)。
+   先に押した頼みが頼み直しに入っていれば、同じセッションへの次の頼みは、それが終わるまで待つ。待たないと、頼み直す時刻しだいで、あとに押した文が先に届く。
+   「止める」だけは待たない。先に押した頼みがまだサーバーに届いていなければ、結果を聞いた時に「届かなかった」と決まり、あとから届いても動かない。届いていれば、「止める」で止まる。
+   ponytail: 電波が切れて、失敗にもならずに止まっている頼みは待たない。そこまで順番を守るには、前の頼みの番号を一緒に送り、サーバーで待たせる */
+const OKUCHU = [];
 /* tsu = その会話を、どのターミナルで開いているか (mycmux の物は空)。送るまでに開いている所が替わったら、サーバーが断る */
 const tsuOf = id => ((TANG.has(id) && $(`[data-tan="${id}"]`) ? TANG.get(id) : SK_.get(id))?.tsu) || '';      // ターミナルを出している間は、そこに映っている方。一覧とは別々に新しくなる
-async function okuruS(p, o, ban = crypto.randomUUID(), mou = 0){
-  o = {...(o.s ? {tsu:tsuOf(o.s)} : {}), ...o}; const body = JSON.stringify({...o, ban});
-  try { return await totte(p, {method:'POST', keepalive:body.length < 2e4, headers:{'Content-Type':'application/json', 'X-Aikotoba':AIKOTOBA}, body}); }
-  catch (e) { if (e.message === '403' && !mou) { try { const a = (await (await fetch(location.pathname + location.search)).text()).match(/name="aikotoba" content="([^"]+)"/)?.[1]; if (a && a !== AIKOTOBA) { AIKOTOBA = a; return okuruS(p, o, ban, 1); } } catch { /* 下の知らせを出す */ } } return /^4\d\d$/.test(e.message) ? {ok:false, w:e.message === '403' ? 'サーバーが再起動したので、画面を開き直してほしい' : '受け付けられなかった'} : kekka(ban, BOOT); }
+async function okuruS(p, o, ban = crypto.randomUUID(), t0 = 0){
+  const x = {s:o.s || o.tsuzuki || ban, mou:!!t0, p, ban}, tome = p === 'api/tomeru'; t0 ||= Date.now(); const oshita = x.t = t0 / 1000 + ZURE, body = JSON.stringify({...(o.s ? {tsu:tsuOf(o.s)} : {}), ...o, ban, itsu:oshita}); let ai; OKUCHU.push(x);      // ai = この頼みに付けた合い言葉
+  try {
+    for (let n = 0; Date.now() - t0 < (tome ? 3e4 : 36e4); n++) {
+      const mae = OKUCHU.slice(0, OKUCHU.indexOf(x)).filter(y => y.s === x.s && y.mou && !(tome && y.p === p));
+      if (tome || !mae.length) try { if (tome) await Promise.all(mae.map(y => totte(`api/kekka?ban=${y.ban}&t=${y.t}`))); ai = AIKOTOBA; const r = await totte(p, {method:'POST', keepalive:!n && body.length < 2e4, headers:{'Content-Type':'application/json', 'X-Aikotoba':ai}, body}); if (!r.uketenai) return r; }
+      catch (e) {
+        x.mou = true; let k = e.message;      // 403 = サーバーが起動し直して、合い言葉が替わった。比べるのは、この頼みに付けた物。同時に送った別の頼みが、先に AIKOTOBA を新しくしていることがある
+        if (k === '403') try { const h = await fetch(location.pathname + location.search), a = (await h.text()).match(/name="aikotoba" content="([^"]+)"/)?.[1]; if (a && a !== ai) { AIKOTOBA = a; continue; } if (h.status > 499) k = ''; } catch { k = ''; }
+        if (/^4\d\d$/.test(k)) return {ok:false, w:k === '403' ? 'サーバーが再起動したので、画面を開き直してほしい' : '受け付けられなかった'};
+      }
+      x.mou = true; await new Promise(ok => setTimeout(ok, n ? 1500 : 300));
+    }
+    return await kekka(ban, oshita);
+  } finally { OKUCHU.splice(OKUCHU.indexOf(x), 1); }
 }
-async function kekka(ban, boot){
-  for (let i = 0, nai = 0; i < 240; i++) { await new Promise(r => setTimeout(r, i ? 1500 : 300)); let k; try { k = await totte('api/kekka?ban=' + ban); } catch { continue; }
-    if (k.r) return k.r; if (k.boot !== boot && !k.aru) return {ok:false, wakaranai:1, w:'途中でサーバーが再起動した'}; if (!k.aru && ++nai > 1) return {ok:false, w:'サーバーに届かなかった'}; }
+async function kekka(ban, oshita){
+  for (let n = 0; n < 20;) { try { const k = await totte(`api/kekka?ban=${ban}&t=${oshita}`); if (k.r) return k.r; } catch { n++; } await new Promise(ok => setTimeout(ok, 1500)); }
   return {ok:false, wakaranai:1, w:'サーバーから応答が無い'};
 }
 
@@ -78,7 +94,8 @@ const KOTAE = new Map(JSON.parse(localStorage.getItem('kotae') || '[]').filter((
 const kotaeta = k => { const s = SK[kaiwaOf(k)]; return !!s && s.say.some(x => x[0] > KIT + .5) || KOTAE.has(k); };
 const kotaeru0 = (k, on) => { on ? KOTAE.set(k, Date.now()) : KOTAE.delete(k); try { localStorage.setItem('kotae', JSON.stringify([...KOTAE])); } catch { /* 残せなくても、開いている間は外れる */ } };
 /* 送っている途中の物 (「あなたの番」の番号 → [送った秒, そのときの報告の時刻])。席が動き出すか、新しい報告が出るまで、並びから外しておく */
-const OKURI = new Map(), okuriOwari = () => OKURI.forEach(([t, at], k) => { const z = k.startsWith('s-') && SK_.get(k.slice(2)); if (z?.st === 'ugo' || (z?.at && z.at !== at) || (imaS() - t > 60 && !okuIku(k.slice(2)))) OKURI.delete(k); });
+const okuChuu = k => [...OKUTTERU.values()].some(x => x.k === k || x.keys?.includes(k));      // まだ送っている途中か (k = 会話か、並びの番号)
+const OKURI = new Map(), okuriOwari = () => OKURI.forEach(([t, at], k) => { const z = k.startsWith('s-') && SK_.get(k.slice(2)); if (z?.st === 'ugo' || (z?.at && z.at !== at) || (imaS() - t > 60 && !okuChuu(k) && !okuIku(k.slice(2)))) OKURI.delete(k); });
 /* 木をまとめたあとの分。その会話で言った言葉と、ファイルの付いた報告を、版として足す */
 const midashi = w => { const l = zi(w).split('\n').map(x => x.trim()).filter(x => x && !/^『|引き?継ぎ?メモ|^[|>-]/.test(x)); const b = l.slice(0, 3).flatMap(x => x.split(/(?<=。)/)).map(x => x.trim()).filter(Boolean), s = b.find(x => x.length > 8) || b[0] || '報告'; return s.length > 44 ? s.slice(0, 43) + '…' : s; };   // 「直した。」のように短い文は、次の文を使う
 const kusariOf = k => { const c = KUSARI[k] || [], i = kaiwaOf(k), s = SK[i]; if (!s || itemOf(i) !== k) return c;

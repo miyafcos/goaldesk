@@ -31,6 +31,12 @@ def yaru(d: Dai, i: str, w: str, byou: float = 20) -> tuple[int, dict[str, Any]]
         return int(c), {"w": de + e}
 
 
+def kiita(d: Dai, i: str) -> str:
+    """会話 i の記録に入った、最後の本人の言葉"""
+    l = [json.loads(x) for f in (d.ie / ".claude/projects").glob(f"*/{i}*.jsonl") for x in f.read_text(encoding="utf-8").splitlines()]
+    return next((str(o["message"]["content"]) for o in reversed(l) if o["type"] == "user"), "")
+
+
 def onaji(a: Any, b: Any) -> bool:
     """同じフォルダか"""
     return str(a).replace("\\", "/").lower() == str(b).replace("\\", "/").lower()
@@ -41,6 +47,9 @@ def tooshi(d: Dai) -> None:
     oya = str(r.get("id") or "")
     miru("画面から、新しいセッションを始められる", r["ok"] and oya and matsu(lambda: rep(oya), 30), (r, d.log()[-1500:]))
     miru("頼んだ文が届き、返事が画面に出る", "親の仕事" in str(rep(oya)), rep(oya))
+    nagai, n = "\n".join(f"{x} 行目。長い文は、途中に区切りのキーを挟んで打つ。字が抜けても、増えてもいけない。" for x in range(1, 41)), len(rep(oya))
+    r = tanomu("/api/okuru", s=oya, w=nagai)
+    miru("40 行の文が、1 字も変わらずに届く", r["ok"] and matsu(lambda: len(rep(oya)) > n, 30) and kiita(d, oya) == nagai, (r, kiita(d, oya)[:600], d.log()[-900:]))
     c, r = yaru(d, oya, "list")
     miru("セッションの中から、一覧を読める", c == 0 and [z["relation"] for z in r.get("sessions", [])] == ["self"], (c, r))
     sh = (d.ie / "shigoto").as_posix()

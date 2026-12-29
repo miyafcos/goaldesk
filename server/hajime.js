@@ -17,7 +17,7 @@ const isogiMi = () => OKUTTERU.size || OKURI.size || MITO.some(x => x.st === 'ik
 async function mimawari(){
   MIMAT = 0;
   try {
-    const t0 = Date.now(), f = ofMiru(), o = await totte(`api/ima?v=${VER}&e=${EVER}&s=${SVER}${f ? '&m=' + f : ''}${IP || document.hidden || window.KAKURE ? '' : '&mie=1'}`, {signal:AbortSignal.timeout(2e4)}); if (BOOT && o.boot !== BOOT && (naoMachi() || sttMachi())) { tsugiMi(1000); return; } ofKawatta(o.mt); if (BOOT && o.boot !== BOOT) { if (MACHI) { clearTimeout(MACHI.tm); MACHI.ima = () => {}; } shitaNokosu(); location.reload(); return; }      // まだ送っていない言葉は、送らずに控えに残し、開き直したあとで欄に戻す
+    const t0 = Date.now(), f = ofMiru(), o = await totte(`api/ima?v=${VER}&e=${EVER}&s=${SVER}${f ? '&m=' + f : ''}${IP || document.hidden || window.KAKURE ? '' : '&mie=1'}`, {signal:AbortSignal.timeout(2e4)}); if (BOOT && o.boot !== BOOT && (OKUCHU.length || naoMachi() || sttMachi())) { tsugiMi(1000); return; } ofKawatta(o.mt); if (BOOT && o.boot !== BOOT) { YOMINAOSU = true; clearTimeout(MACHI?.tm); shitaNokosu(); location.reload(); return; }      // まだ送っていない言葉は、送らずに控えに残し、開き直したあとで欄に戻す
     BOOT = o.boot; sttIma(o); tsunagari(true); if (t0 <= YOMIT) { tsugiMi(200); return; } hanei(o);
   } catch (e) { if (e instanceof TypeError || e.name === 'TimeoutError' || /^\d+$/.test(e.message)) tsunagari(false); else console.error(e); }
   tsugiMi(document.hidden ? 5000 : isogiMi() ? 300 : IP ? 2000 : 1000);
@@ -30,6 +30,6 @@ async function mimawari(){
     catch (e) { console.error(e); if (n > 2) $('#men').innerHTML = '<div class="kara"><h1>サーバーにつながらない</h1><p>PC で GoalDesk のサーバーが動いていれば、つながりしだい始まる。</p></div>'; await new Promise(r => setTimeout(r, n > 2 ? 5000 : 1000)); }
   }
   await tkYomu(); drawIma(); draw(); shitaModosu(); shouShirase();
-  tsugiMi(1000); setInterval(() => { if (!document.hidden) nagare(); }, 1000); sanMiru();
+  tsugiMi(1000); setInterval(() => { okureShirase(); if (!document.hidden) nagare(); }, 1000); sanMiru();
   for (;;) { try { await repYomu(); break; } catch (e) { console.error(e); await new Promise(r => setTimeout(r, 5000)); } } draw(1); setTimeout(kakoIru, 3000); sakiYomu();
 })();

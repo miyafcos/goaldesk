@@ -26,7 +26,7 @@ function sttKakiOku(y,d){
   }
 }
 
-// 前の文や初めの文を表示しても、手で書いた文は保存が済むまで欄ごとに残す。
+// 前の文や初めの文を表示しても、外れた書きかけは、その文を保存するまで欄ごとに残す。
 function sttModoshi(y){
   if (!STT.aiModoshi.has(y)) {
     let d;
@@ -54,14 +54,29 @@ function sttHikaeTasu(l,w){
   return [w,...l.filter(a=>a!==w)].slice(0,10);
 }
 
+function sttManpai(y,k){
+  return sttModoshi(y)[k]?.l.length===10 ? '書きかけが10件ある。次に書きかけを差し替えると、いちばん古い1件が消える' : '';
+}
+
+// 手で変えた欄の名だけを端末に残す。別の欄の入力や開き直しで、選んだだけの文を控えに入れない。
+function sttTe(x,d){
+  const mae = sttKakikake(x.y);
+  return sttRan(x).filter(a=>{
+    const k = a.k, w = d.bun[k] ?? d.tasu[k];
+    if (mae && (mae.bun[k] ?? mae.tasu[k])===w && Array.isArray(mae.te)) return mae.te.includes(k);
+    return w!==a.w && w!==sttModoshi(x.y)[k]?.tsugi;
+  }).map(a=>a.k);
+}
+
 function sttModoshiHikae(x,d,tsugi){
+  const te = sttTe(x,d);
   const h = sttModoshi(x.y);
   for (const a of sttRan(x)) {
     const k = a.k, w = d.bun[k] ?? d.tasu[k];
     if (!Object.hasOwn(tsugi,k) || w===tsugi[k]) continue;
     // 保存済みの文や、選んだままの過去の文で書きかけを押し出さない。
     let l = h[k]?.l || [];
-    if (w!==a.w && w!==h[k]?.tsugi) l = sttHikaeTasu(l,w);
+    if (te.includes(k) && w!==a.w) l = sttHikaeTasu(l,w);
     if (l.length) h[k] = {l,tsugi:tsugi[k]};
   }
   sttModoshiOku(x.y,h);
@@ -79,7 +94,7 @@ function sttKakiModosu(x,k){
   const w = f.value, mae = sttKakiMae(a,w);
   if (mae===undefined) return;
   const moto = sttRan(x).find(r=>r.k===k);
-  const nokosu = w!==moto.w && w!==a.tsugi && w!==a.l[a.i];
+  const nokosu = w!==moto.w && w!==a.l[a.i] && sttTe(x,sttBunIma(x)).includes(k);
   const l = nokosu ? sttHikaeTasu(a.l,w) : a.l;
   h[k] = {l,i:l.indexOf(mae)};
   sttModoshiOku(x.y,h);
@@ -121,6 +136,7 @@ function sttKakuHtml(x,a){
     <small class="stt-atarashii" hidden>初めの文が新しくなっている</small>
     <textarea class="stt-kaku" id="stt-${r.k}" data-ran="${r.k}" rows="${r.hajime ? Math.min(6,Math.max(2,r.hajime.split('\n').length+1)) : 2}" aria-describedby="stt-e-${r.k}"></textarea>
     ${sttAiBtn('kakimodosu','書きかけに戻す',`hidden data-ran="${r.k}" aria-label="${esc(r.na)}の書きかけに戻す"`)}
+    <small role="status" id="stt-limit-${r.k}"></small>
     <div class="stt-err" id="stt-e-${r.k}" role="alert"></div></div>`).join('');
   return `<div class="stt-yue"><h3>${esc(a.na)}</h3>${IP?'':'<a href="#settei/ai">役目の一覧へ</a>'}</div>
     <div class="stt-itsu">${esc(a.itsu)}</div><div class="stt-kawari"></div>
@@ -152,6 +168,9 @@ function sttAiShirase(y){
     e.setAttribute('aria-invalid',w?'true':'false');
     const p = $('#stt-e-'+e.dataset.ran);
     if (p.textContent!==w) p.textContent = w;
+    const limit = $('#stt-limit-'+e.dataset.ran), s = sttManpai(y,e.dataset.ran);
+    if (limit.textContent!==s) limit.textContent = s;
+    limit.hidden = !s;
   }
   const d = sttKakikake(y), saki = d && d.han !== STT.ai.han;
   irekae($('.stt-mada'), d ? '保存していない' : '');
@@ -187,7 +206,8 @@ function sttIreru(x,d,force=false){
     const onaji = f.dataset.han===han && f.dataset.akenai===String(!!x.akenai);
     if (!force && (onaji || f===document.activeElement)) continue;
     f.dataset.akenai = String(!!x.akenai);
-    f.value = d?.bun[r.k] ?? d?.tasu[r.k] ?? r.w;
+    const w = d?.bun[r.k] ?? d?.tasu[r.k] ?? r.w;
+    if (f.value!==w) f.value = w;
     f.dataset.han = han;
   }
 }
@@ -313,7 +333,7 @@ function sttAiInput(){
   const x = STT.ai, y = x.y;
   STT.aiKekka.delete(y);
   const d = sttBunIma(x);
-  sttKakiOku(y,d);
+  sttKakiOku(y,{...d,te:sttTe(x,d)});
   sttAiShirase(y);
 }
 
@@ -324,8 +344,10 @@ async function sttAiKako(y,t){
     if (y!==sttYaku()) return;
     if (!x.ran) return sttAiDame(y,x.w);
     const d = sttBunIma(x);
+    if (STT.ai?.y!==y) return;
+    d.te = sttTe(STT.ai,d);
     if (mae) {
-      if (STT.ai?.y!==y) return;
+      d.te = d.te.filter(k=>sttRan(x).some(r=>r.k===k && r.w===(d.bun[k] ?? d.tasu[k])));
       sttModoshiHikae(STT.ai,d,Object.fromEntries(sttRan(x).map(a=>[a.k,a.w])));
       for (const a of x.ran) d.bun[a.k] = a.w;
       for (const a of x.tasu) d.tasu[a.k] = a.w;
@@ -376,18 +398,25 @@ async function sttAiSuru(k,y,ran){
   }
   if (!fukkyuu) {
     const z = sttKakikake(y) || d;
+    z.te = sttTe(x,z);
     if (k==='modosu') {
       const a = sttRan(x).find(a=>a.k===ran);
       const l = ran in z.bun ? 'bun' : 'tasu';
       if (z[l][ran]===d[l][ran]) {
         sttModoshiHikae(x,d,{[ran]:a.hajime});
         z[l][ran] = a.hajime;
+        z.te = z.te.filter(n=>n!==ran);
       }
     } else if (k==='bun') {
       const h = sttModoshi(y);
-      for (const {k,w} of sttRan(x)) {
-        const l = k in d.bun ? 'bun' : 'tasu';
-        if (d[l][k]!==w && z[l][k]===d[l][k]) delete h[k];
+      // 読み直しに失敗していても、今回サーバーが受け取った文だけは分かる。
+      for (const {k} of sttRan(x)) {
+        const w = d.bun[k] ?? d.tasu[k];
+        if ((z.bun[k] ?? z.tasu[k])===w) z.te = z.te.filter(n=>n!==k);
+        if (!h[k]) continue;
+        const l = h[k].l.filter(a=>a!==w);
+        if (l.length) h[k] = {l};
+        else delete h[k];
       }
       sttModoshiOku(y,h);
     }
@@ -395,13 +424,19 @@ async function sttAiSuru(k,y,ran){
       const l = a.k in z.bun ? 'bun' : 'tasu';
       return z[l][a.k] !== (k==='bun' ? d[l][a.k] : a.k===ran ? a.hajime : a.w);
     });
-    sttKakiOku(y,changed ? {...z,han:r.han} : null);
+    const nokori = changed ? {...z,han:r.han} : null;
+    sttKakiOku(y,nokori);
     STT.aiHikaku.delete(y);
-    if (sttYaku()===y) {
-      for (const e of document.querySelectorAll('.stt-kaku')) {
-        if (e===document.activeElement) e.dataset.han = String(r.han);
-        else delete e.dataset.han;
-      }
+    // 読み直しを待つ間にも、版と欄の中身をそろえておく。
+    for (const a of sttRan(x)) {
+      if (k==='bun') a.w = d.bun[a.k] ?? d.tasu[a.k];
+      else if (a.k===ran) a.w = a.hajime;
+    }
+    x.han = r.han;
+    if (sttYaku()===y && STT.ai?.y===y && STT.ai.han<=r.han) {
+      STT.ai = x;
+      sttIreru(x,nokori,true);
+      sttAiShirase(y);
     }
   }
   await sttAiYomu();

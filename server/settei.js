@@ -165,6 +165,7 @@ function sttTouroku(x,g){
 
 function sttTsuika(x){
   if (x?.mycmux!==2) return '';
+  if (!x.tsuika.length) return '<div class="stt-tasu"><h3>アカウントを追加する</h3><small>claude・codex・grok が、この PC に入っていない。どれかを入れると、ここから追加できる</small></div>';
   const l = x.tsuika.filter(a=>sttLoginDekiru(x,a)), pc = x.tsuika.filter(a=>!l.includes(a));
   return `<div class="stt-tasu"><h3>アカウントを追加する</h3><div>${l.map(a=>sttBotan('tsuika',a,a,sttTomeru2(x,a),` aria-label="${a} のアカウントを追加する"`)).join('')}</div>${pc.length ? `<small>${pc.join(' と ')} は、PC の GoalDesk で追加する</small>` : ''}</div>`;
 }

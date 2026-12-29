@@ -51,10 +51,14 @@ VIAddVersionKey /LANG=1041 "LegalCopyright" " "
 !define KESU "${TOUROKU}\Microsoft\Windows\CurrentVersion\Uninstall\GoalDesk"
 !define RINKU "${TOUROKU}\Classes\goaldesk"
 
-; ウィンドウとサーバーを止める。止められなければ、その理由を GoalDesk.exe が出すので、何も変えずに終わる
+; ウィンドウとサーバーを止める。止められなければ、その理由を GoalDesk.exe が出すので、何も変えずに終わる。/S のときは、出さずに kidou.log に書く
 !macro TOMERU
   ${If} ${FileExists} "$INSTDIR\GoalDesk.exe"
-    ExecWait '"$INSTDIR\GoalDesk.exe" --tomeru' $0
+    StrCpy $1 ""
+    ${If} ${Silent}
+      StrCpy $1 " --damaru"
+    ${EndIf}
+    ExecWait '"$INSTDIR\GoalDesk.exe" --tomeru$1' $0
     ${If} $0 != 0
       SetErrorLevel 1
       Quit

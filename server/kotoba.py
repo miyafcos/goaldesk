@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import html
 import re
 from pathlib import Path
 from typing import Any
@@ -136,6 +137,19 @@ def dare(w: str) -> str:
 
 
 HARI = re.compile(r"<pasted_content[^>]*>([\s\S]*?)</pasted_content[^>]*>")
+YOBI = re.compile(r"^\s*(?:<command-message>[^<]*</command-message>\s*)?<command-name>(/[\w:-]+)</command-name>\s*(?:<command-args>([\s\S]*?)</command-args>)?\s*$")
+
+
+def kotae_bun(q: list[dict[str, Any]], kotae: list[list[Any]]) -> str:
+    """画面から消えた質問に、言葉で答えるときの文。書き方は、閉じた会話の質問に答えるとき (okuru.js の tojiKotae) と同じ。番号が選択肢に無ければ空"""
+    if not all(isinstance(v, str) or v and all(1 <= int(y) <= len(q[int(n)].get("options") or []) for y in v) for n, v in kotae):
+        return ""
+    return "\n".join(f"「{q[int(n)]['question']}」の答え: " + (v if isinstance(v, str) else "、".join(str(q[int(n)]["options"][int(y) - 1]["label"]) for y in v)) for n, v in kotae)
+
+
+def moto(w: str) -> str:
+    """会話の記録に残った本人の言葉を、送ったときの字に戻す。貼り付けた文と、skill・コマンドの呼び出しは、別の書き方で残る"""
+    return HARI.sub(r"\1", YOBI.sub(lambda m: f"{m[1]} {html.unescape(m[2] or '')}", w))
 
 
 WAZA = re.compile(r"^(?:「([a-z][\w:-]*)」の skill を使って進めてほしい \(手順は [^)]*\)。|\$([a-z][\w:-]*)(?=\s|$))\s*")

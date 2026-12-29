@@ -18,13 +18,13 @@ function moErabu(v, e){
   const yaru = async () => {
     const na = `「${esc(z.t)}」`; if (z.mid === mo && z.ef === ef) { KAE = null; drawKaku(); return; } S.note = {w:`${na}を ${esc(l?.[1] || mo)}${ef ? '・' + ef : ''} に替えている`, machi:1}; drawNote();
     let r; try { r = await okuruS('api/kaeru', {s:m.id, mo, ef}); } catch { r = {ok:false, w:'サーバーに届かなかった'}; }
-    if (KAE !== k) return; KAE = null; S.note = r.ok ? {w:`${na}を ${esc(r.w)}${r.mane ? ' (検査用で、本当には替えていない)' : ''}`} : {w:`${na}のモデルは替わっていない。${esc(r.w)}`, dame:1, ...kakiNote(m.id, r, '替える', () => { KAE = k; drawKaku(); yaru(); })}; drawNote(); drawKaku();
+    if (KAE !== k) return; KAE = null; S.note = r.ok ? {w:`${na}を ${esc(r.w)}${r.mane ? ' (検査用で、本当には替えていない)' : ''}`} : {w:`${na}のモデルは${r.wakaranai ? '、' : '替わっていない。'}${esc(r.w)}`, dame:1, ...kakiNote(m.id, r, '替える', () => { KAE = k; drawKaku(); yaru(); })}; drawNote(); drawKaku();
   }; k.tm = setTimeout(yaru, 1100);
 }
 const gid = () => { const a = SAKI[R().a] || R().a; return TOKU.includes(a) ? a : GN[a] && !GN[a].log ? a : gid0(); }, gid0 = () => IP ? '' : G[0]?.id || '', cur = () => { const r = R(); if (r.v === 'goal' && I[r.b]) return r.b; if (['seki', 'kaiwa'].includes(r.v)) return I['s-' + r.a] ? 's-' + r.a : ''; return JUN.includes(r.a) || okuK(r.a) ? r.a : IP ? '' : JUN[0]; };
-const sekiMuki = (id, k) => { const z = SK_.get(id), u = z && ugoki(z), ta = $('#zoom').open && $('#zoom>.tan') && (IP ? '選択肢で' : '上の選択肢で'); return {t:'seki', id, k, w:z?.t || SK[id]?.t || '', na:'このセッションに', p1:z?.yomu ? 'ここからは送れない' : z?.st === 'kaku' ? (ta || '「決める」から') + '答える' : '', ph:z?.yomu ? `${z.soto} で開いている。ここからは送れない` : z?.utsu ? sagyou(z) || z.st === 'kaku' ? '元のターミナルで作業中。終わると、ここから送れる' : '送ると、GoalDesk に移して続ける。元のターミナルの方は終わる' : z ? ['tome', 'kire'].includes(z.st) ? '続きを書くと、また動き出す' : z.st === 'hima' ? '頼むことを書く。このセッションで始まる' : z.st === 'kaku' ? 'AI が確認を求めている。先に、' + (ta ? ta + '答える' : IP ? '「決める」から答える' : '右のボタンで答える') : u ? '途中で伝えることを書く。作業は止まらない' : z.st === 'toi' ? z.toi.q.length > 1 ? `質問には、${ta || (IP ? '「答える」から' : '右の選択肢で')}答える` : 'ほかの答えを書く' : '答えを書く。会話や資料の気になる所を押すと、そこに赤字が入る' : '続きを書くと、この会話がまた動き出す'}; };
+const sekiMuki = (id, k) => { const z = SK_.get(id), u = z && ugoki(z), ta = $('#zoom').open && $('#zoom>.tan') && (IP ? '選択肢で' : '上の選択肢で'); return {t:'seki', id, k, w:z?.t || SK[id]?.t || '', na:'このセッションに', p1:z?.yomu ? 'ここからは送れない' : z?.st === 'kaku' ? (ta || '「決める」から') + '答える' : '', ph:z?.yomu ? `${z.soto} で開いている。ここからは送れない` : z?.utsu ? sagyou(z) || z.st === 'kaku' ? '元のターミナルで作業中。終わると、ここから送れる' : '送ると、GoalDesk に移して続ける。元のターミナルの方は終わる' : z ? ['tome', 'kire'].includes(z.st) ? '続きを書くと、また動き出す' : z.st === 'hima' ? '頼むことを書く。このセッションで始まる' : z.st === 'kaku' ? 'AI が確認を求めている。先に、' + (ta ? ta + '答える' : IP ? '「決める」から答える' : '右のボタンで答える') : u ? '途中で伝えることを書く。作業は止まらない' : z.st === 'toi' ? z.toi.q.length > 1 ? `質問には、${ta || (IP ? '「答える」から' : '右の選択肢で')}答える` : 'ほかの答えを書く' : '答えを書く' : '続きを書くと、この会話がまた動き出す'}; };
 const muki0 = () => {
-  const r = R(), k = cur(); if (K.atarashi || okiku) return null; if (ZS && $('#zoom').open) return {...sekiMuki(ZS), p1:'伝えることを書く', ph:`「${SK_.get(ZS)?.t || SK[ZS]?.t || ''}」に伝えることを書く。資料の気になる所を押すと、そこに赤字が入る`};
+  const r = R(), k = cur(); if (K.atarashi || okiku) return null; if (ZS && $('#zoom').open) return {...sekiMuki(ZS), p1:'伝えることを書く', ph:`「${SK_.get(ZS)?.t || SK[ZS]?.t || ''}」に伝えることを書く`};
   const sr = seiriMuki(); if (sr) return sr;
   if ((r.v === 'ban' && k) || (r.v === 'goal' && I[r.b])) { const x = I[k]; if (x.seki) return sekiMuki(x.seki, k); const i = kaiwaOf(k); if (i) return {...sekiMuki(i, k), w:x.name}; return {t:'goal', id:x.g, k, w:x.name, na:'このゴールで', ph:'この成果物について頼むことを書く。新しいセッションが始まる'}; }
   const tm = !IP && r.v === 'goal' && taskMuki(); if (tm) return tm;
@@ -51,7 +51,7 @@ function drawKaku(){
 let PH = '', PH1 = '', PHS = '';                                       // 案内の文、その 1 文だけの版、iPhone で欄を閉じている間の短い文
 /* iPhone と、書く欄の中にボタンがある PC では、案内の文を 1 行に収める。字の大きさと画面の幅で入る長さが変わるので、欄の幅を測り、入る物のうち前にある文を出す */
 const HAKARU = document.createElement('canvas').getContext('2d'), hitogyou = l => { const b = $('#bun'), s = getComputedStyle(b), w = b.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 4; HAKARU.font = s.font; return l.find(x => HAKARU.measureText(x).width <= w) ?? l.reduce((a, x) => x.length < a.length ? x : a, l[0] || ''); };
-const tatamu = () => { const f = $('#kaku'); f.classList.toggle('ake', !IP || DG.on || !!K.dg || !!S.ten.length || !!$('#bun').value.trim() || (f.contains(document.activeElement) && !document.activeElement.closest('#kimeb,#hazu'))); if (IP) ktDraw(); else hazuDraw(); $('#bun').placeholder = !IP ? $('#hazu').firstChild ? hitogyou([PH, PH1, PHS].filter(Boolean)) : PH : hitogyou(!f.classList.contains('ake') || document.body.classList.contains('kb1') ? [PHS] : [PH, PH1, PHS]); nobiru(); document.body.style.setProperty('--kh', Math.min(330, $('#shita').offsetHeight) + 30 + 'px'); };
+const tatamu = () => { const f = $('#kaku'); f.classList.toggle('ake', !IP || DG.on || !!K.dg || !!S.ten.length || !!$('#bun').value.trim() || (f.contains(document.activeElement) && !document.activeElement.closest('#kimeb,#hazu,#saitei'))); if (IP) ktDraw(); else hazuDraw(); saiteiKaku(); $('#bun').placeholder = S.shusei ? '直したい所を押すと、番号が付く' : !IP ? $('#hazu').firstChild ? hitogyou([PH, PH1, PHS].filter(Boolean)) : PH : hitogyou(!f.classList.contains('ake') || document.body.classList.contains('kb1') ? [PHS] : [PH, PH1, PHS]); nobiru(); document.body.style.setProperty('--kh', Math.min(330, $('#shita').offsetHeight) + 30 + 'px'); };
 const nobiru = () => { const b = $('#bun'); b.style.height = 'auto'; b.style.height = Math.min(220, b.scrollHeight) + 'px'; };
 /* 書きかけ [文, 赤字, 道具]。宛先ごとに分けて残す */
 const kaku1 = (t, pins = [], dg = null, ten = []) => { $('#bun').value = t; S.pins = pins; K.dg = dg; S.ten = ten; nobiru(); paintPins(); drawTenpu(); }, kakiIma = () => [$('#bun').value, S.pins, K.dg, S.ten];
@@ -65,7 +65,7 @@ const nazuke = t => { const s = t.trim().split(/[。\n]/)[0].replace(/\s+/g, ' '
 
 /* ---------- 送る。押したらすぐに送る。送れたことは会話と左の欄で分かるので、知らせも「取り消す」も出さない。止めたいときは tomeru。
    ato5 だけは、5 秒待ってからする。圧縮・クリア・ログアウト・セッションを閉じる、のように、してしまうと戻せない物に使う ---------- */
-let MACHI = null; const MATSU5 = 5000;
+let MACHI = null, YOMINAOSU = false; const MATSU5 = 5000;      // YOMINAOSU = サーバーが起動し直したので、画面を読み直している
 /* o = 控えに残す物 {mk:宛先, x:書いた言葉, na:相手の名前, k, w:送る前に画面が閉じたときの知らせ} */
 function ato5(w, suru, modosu, o){
   MACHI?.ima(); const sumi = () => { clearTimeout(x.tm); if (MACHI === x) MACHI = null; noteKesu(n => n === x.n); }, x = {t:Date.now(), o, n:{w, machi:1, made:Date.now() + MATSU5, undo(){ sumi(); modosu(); }}, ima(){ sumi(); drawNote(); suru(); }};
@@ -74,6 +74,12 @@ function ato5(w, suru, modosu, o){
 let ATOT = 0; const ato = () => { clearTimeout(ATOT); const l = $$('[data-ato]'); l.forEach(b => { b.textContent = Math.max(1, Math.ceil((b.dataset.ato - Date.now()) / 1000)) + '秒'; }); if (l.length) ATOT = setTimeout(ato, 250); };
 /* 送っている間と、送り終えたときの文。画面には出さず、読み上げ用に残す */
 function okuriNote(w){ const n = {w, machi:1, shizu:1}; S.note = n; drawNote(); return n; }
+/* なかなか届かない文があって、会話の中に出ていない (ほかの画面を見ている) ときだけ、続けて送っていることを出す。届くか、届かないと決まれば消える。新しいセッションを開くのは、ふだんでも 1 分かかることがある */
+function okureShirase(){
+  const l = [...OKUTTERU].filter(([b, x]) => Date.now() - x.t > (x.p === 'api/tanomu' ? 9e4 : 15e3) && !$(`[data-oku="${b}"]`)).map(([, x]) => x), mae = NOTES.find(n => n.okure), na = [...new Set(l.map(x => x.na))].join('と');
+  const w = !na ? '' : AYA ? `mycmux の画面が応答していない。${na}には、戻りしだい送る` : `${na}にまだ届いていない。届くまで続けて送る`;
+  if (w === (mae?.w || '')) return; noteKesu(n => n === mae); if (w) S.note = {w, machi:1, okure:1}; drawNote();
+}
 const okuriSumi = (n, m) => { Object.assign(n, {machi:0}, m); if (!NOTES.includes(n)) S.note = n; };
 /* 始めた物を取り消す。使うのは、整理の案から始めたとき (taskosu.js) だけ。tojiru = この送信で開いたセッションなので閉じる。modosu = 書いた文を欄に戻す (選択肢の答えは戻せないので無い) */
 /* 始めた直後は、サーバーがまだそのセッションを知らず、開いたままなのに「もう閉じている」と返す。本当に閉じるまで続ける */
@@ -83,7 +89,7 @@ async function tojiKiru(id){ let r; for (let i = 0; i < 25; i++) { r = await oku
    送った直後は、サーバーが作業の始まりをまだ見ておらず、Esc が 1 回足りずに止まらない。動き出したのを見てから止め、まだ動いていれば、もう 1 回だけ止める */
 async function tomeKiru(id, w, mou = 0, modosu = ''){
   const ugoku = () => { const z = SK_.get(id); return (z && sagyou(z)) || MITO.some(x => x.s === id && x.st === 'iku' && x.wa); }; /* 自動でやり直している間は、動き出すのを待たずに止める */ for (let i = 0; i < 16 && !ugoku(); i++) await new Promise(ok => setTimeout(ok, 250));
-  const r = await okuruS('api/tomeru', {s:id, modosu}); if (!w || r.mane || r.ok && r.w !== 'ちょうど終わった所だった') return r; const c = await okuruS('api/arau', {s:id, mi:'.'}), f = s => s.replace(/\s+/g, ''), t = f((c.w || '').match(/いまは「([\s\S]*)」/)?.[1] || '').replace(/…$/, '');
+  const r = await okuruS('api/tomeru', {s:id, modosu, ...(modosu ? {modosuw:w} : {})}); if (!w || r.mane || r.ok && r.w !== 'ちょうど終わった所だった') return r; const c = await okuruS('api/arau', {s:id, mi:'.'}), f = s => s.replace(/\s+/g, ''), t = f((c.w || '').match(/いまは「([\s\S]*)」/)?.[1] || '').replace(/…$/, '');
   return c.ka && t && (f(w).startsWith(t) || t.includes('(貼り付けた長い文)')) ? okuruS('api/arau', {s:id, mi:c.ka, modosu}) : !r.ok && c.ok && !mou && ugoku() ? tomeKiru(id, w, 1, modosu) : r;
 }
 async function torikesu(id, tojiru, na, modosu, w){
@@ -97,7 +103,7 @@ async function torikesu(id, tojiru, na, modosu, w){
 const SDB = new Promise(ok => { try { const r = indexedDB.open('shita'); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); } catch { ok(); } });
 const sdb = (mode, f) => (mode === 'readonly' ? Promise.race([SDB, new Promise(ok => setTimeout(ok, 5e3))]) : SDB).then(d => d && new Promise(ok => { const r = f(d.transaction('s', mode).objectStore('s')); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); })).catch(() => {});
 /* 書きかけは、書いている間もこのブラウザに控えておき、画面や PC が急に落ちても、次に開いたときに欄へ戻す。タブごとに分けて残す (TABU)。
-   s = 書きかけ、m = 送る前の 5 秒を待っている物、o = 送っている途中の物 (開き直したあとで結果を聞く)、n・f = 直せなかった字と、保存で知らせておくこと、d = 失敗の知らせ (欄の使い方を伝えるだけの物は除く)、x = 欄に戻した文 (MIX) */
+   s = 書きかけ、m = 送る前の 5 秒を待っている物、o = 送っている途中の物 (開き直したあとで、同じ番号で頼み直す)、n・f = 直せなかった字と、保存で知らせておくこと、d = 失敗の知らせ (欄の使い方を伝えるだけの物は除く)、x = 欄に戻した文 (MIX) */
 let TABU = '', NOKO = 0, NOKOS = '', MODOTTA = false;      // MODOTTA = 控えを欄に戻し終えた
 function shitaNokosu(){
   clearTimeout(NOKO); NOKO = 0; SHITA[MK] = kakiIma(); if (!TABU) return;
@@ -106,7 +112,7 @@ function shitaNokosu(){
   sdb('readwrite', s => s.put(w, k)); try { localStorage.setItem(k, w); } catch { /* 残せない設定のブラウザ */ }
 }
 /* 画面が裏に回ると、iPhone は止まり、そのまま閉じられることがある。待っている物はすぐに送る */
-const kakureru = () => { MACHI?.ima(); shitaNokosu(); };
+const kakureru = () => { if (!YOMINAOSU) MACHI?.ima(); shitaNokosu(); };
 /* 開き直しの途中は、名前のロックが一瞬空く。閉じたタブと取り違えないように、離れた時刻を残す (ato:) */
 addEventListener('pagehide', () => { kakureru(); try { if (TABU && localStorage.getItem('shita:' + TABU)) localStorage.setItem('ato:' + TABU, Date.now()); } catch { /* 残せない設定のブラウザ */ } }); document.addEventListener('visibilitychange', () => { if (document.hidden) kakureru(); });
 /* 閉じたタブの控えを、名前のロックが空いているかで見分けて引き取る。開いているほかのタブの物には触らない。自分のタブを開き直したときは、前の画面のロックが外れるのを 3 秒まで待つ (複製したタブなら外れないので、新しい名前にする) */
@@ -125,9 +131,9 @@ async function shitaModosu(mou){
   l.forEach(([, s]) => { s.s.forEach(([k, x]) => kakiModosu(k, x)); s.o.forEach(([ban, x]) => OKUTTERU.set(ban, x)); }); m.forEach(o => kakiModosu(o.mk, o.x)); if (n.length) naoDame(n); if (f.length) fukiDasu(f); d.forEach(x => { S.note = {...x, dame:1}; }); if (d.length) drawNote();
   m.forEach(o => { S.note = {w:o.w || `${o.na}に送る前に、画面が閉じた。まだ送っていない${o.x ? '。書いた文は、欄に戻してある' : ''}`, dame:1, k:o.k}; }); if (m.length) drawNote();
   const mix = new Map(l.flatMap(([, s]) => s.x || [])); mix.forEach((y, b) => MIX.set(b, y));
-  new Set([...mix.keys(), ...d.map(n => n.mi).filter(Boolean)]).forEach(async b => { const r = await kekka(b, BOOT); if (r.ok || r.keshita) { miHazusu(b); drawNote(); shitaNokosu(); } });      // 閉じている間に、届いたと分かったか、ほかの端末で送り直した・消した
+  new Set([...mix.keys(), ...d.map(n => n.mi).filter(Boolean)]).forEach(async b => { const r = await kekka(b, 0); if (r.ok || r.keshita) { miHazusu(b); drawNote(); shitaNokosu(); } });      // 閉じている間に、届いたと分かったか、ほかの端末で送り直した・消した
   shitaNokosu(); l.forEach(([k]) => { if (k !== 'shita:' + TABU) { localStorage.removeItem(k); localStorage.removeItem('ato:' + k.slice(6)); sdb('readwrite', s => s.delete(k)); } });
-  [...OKUTTERU].forEach(async ([ban, x]) => { const r = await kekka(ban, x.boot); OKUTTERU.delete(ban); if (r.ok) S.note = {w:`${x.na}に届いた`}; else { if (!r.keshita) kakiModosu(x.mk, x.x); if (!r.yame) { miDame(ban, x.k, x.mk, x.x); S.note = {w:todokanai(x.na, r), dame:1, k:x.k, mi:ban}; } } drawNote(); shitaNokosu(); });
+  l.flatMap(([, s]) => s.o).forEach(async ([ban, x]) => { const nt = okuriNote(`${x.na}に送っている`), r = await (x.p ? okuruS(x.p, x.o, ban, x.t) : kekka(ban, 0)); OKUTTERU.delete(ban); if (r.ok) okuriSumi(nt, {w:`${x.na}に届いた`}); else { noteKesu(y => y === nt); if (!r.keshita) kakiModosu(x.mk, x.x); if (!r.yame) { miDame(ban, x.k, x.mk, x.x); S.note = {w:todokanai(x.na, r), dame:1, k:x.k, mi:ban}; } } drawNote(); shitaNokosu(); });
 }
 /* 届かなかった文を、書く欄に戻す。もう次の文を書いていれば、その上に足す (赤字の番号は、続きに振り直す)。文が同じでも、あとから足した画像・赤字・skill は残す。
    列は写して返す (送った物の控えと同じ列を使うと、欄に戻したあとで足した画像が、控えの方にも入る) */
@@ -168,12 +174,13 @@ function utsuriMae(m, z, w, x){
 const tsugi = i => { if (R().v !== 'ban' || i < 0) { draw(1); return; } go('ban' + (JUN.length && !IP ? '/' + JUN[Math.min(Math.max(0, i), JUN.length - 1)] : '')); };
 /* 席に届ける。届かなければ、書いた言葉を欄に戻す。t = 欄に書いた文。選択肢で答えたときは null で、欄の書きかけには触らない */
 function todokeru(m, p, o, w, t, pins = [], todoita){
+  akaKaeru(false);
   if (o.s) o.tsu = tsuOf(o.s);      // 押したときの相手に決める。待っている間に一覧が替わっても、替えない
   const z = SK_.get(m.id), i = JUN.indexOf(m.k), keys = [z && 's-' + m.id, m.k].filter(Boolean), at = z?.at, h = location.hash, na = `「${esc(m.w)}」`, mk = MK, dg = t === null ? null : K.dg, x = t === null ? null : [t, pins, dg, S.ten];
   if (x && (p === 'api/okuru' || p === 'api/tanomu')) Object.assign(o, miKawari(m.id));
   const narabi = () => { OKUBUN.delete(m.id); keys.forEach(k => OKURI.delete(k)); if (z && !ugoki(z) && SE.includes(z)) { SE.splice(SE.indexOf(z), 1); drawIma(); } junKumu(); };
   const yaru = async () => {
-    const ob = OKUBUN.get(m.id), ban = ob && !ob.iku ? ob.ban : crypto.randomUUID(), n = okuriNote(`${na}に送っている${z?.ne ? '。休止したセッションを再開している' : z ? '' : '。閉じた会話を開き直している'}`); if (ob) ob.iku = 1; OKUTTERU.set(ban, {mk, x, na, k:m.id, boot:BOOT}); okuKaku(); shitaNokosu(); isoguMi(); const r = await okuruS(p, o, ban); OKUTTERU.delete(ban); isoguMi();
+    const ob = OKUBUN.get(m.id), ban = ob && !ob.iku ? ob.ban : crypto.randomUUID(), n = okuriNote(`${na}に送っている${z?.ne ? '。休止したセッションを再開している' : z ? '' : '。閉じた会話を開き直している'}`); if (ob) ob.iku = 1; OKUTTERU.set(ban, {mk, x, na, k:m.id, keys, p, o, t:Date.now()}); okuKaku(); shitaNokosu(); isoguMi(); const r = await okuruS(p, o, ban); OKUTTERU.delete(ban); isoguMi();
     if (r.ok) { todoita?.(); keys.forEach(k => { if (OKURI.has(k)) OKURI.set(k, [imaS(), at]); }); if (m.k && !I[m.k]?.seki) kotaeru0(m.k, 1); okuriSumi(n, {w:`${na}に${r.mane ? '送ったことにした (検査用で、本当には送っていない)' : '届いた'}`, miru:SK_.has(r.id || m.id) && !okuK(m.k) ? 'seki/' + (r.id || m.id) : ''}); }
     else if (r.yame) { noteKesu(y => y === n); narabi(); if (!r.keshita) kakiModosu(mk, x); }      // 自分で止めた
     else { noteKesu(y => y === n); miDame(ban, m.id, mk, x); const miru = r.wakaranai && z ? 'seki/' + m.id : location.hash === h ? '' : h.slice(1); S.note = {w:x ? todokanai(na, r) : todokanai(na, r).replace('。書いた文は、欄に戻してある', ''), dame:1, k:m.id, mi:ban, miru, ...kakiNote(m.id, r, '送る', () => { if (kakiNuku(mk, x)) { Object.assign(o, o.mata ? {mata:ban} : miKawari(m.id)); keys.forEach(k => OKURI.set(k, [imaS(), at])); junKumu(); draw(1); yaru(); } else S.note = {w:`${na}の書きかけを消した。欄の文は書き直してあるので、まだ送っていない`, miru}; })}; narabi(); kakiModosu(mk, x); }
@@ -206,9 +213,10 @@ const tojiKotae = (q, w) => `「${zi(q)}」の答え: ${w}`;
 function kotaeOkuru(id, k){ const z = sekiN(id), w = k.map(([n, v]) => Array.isArray(v) ? v.map(i => osuN(z.toi.q[n].o[i - 1][0])).join('、') : v).join(' ／ '), j = kotaeK(z); todokeru({...sekiMuki(id, 's-' + id)}, ...(z.toji ? okuriSaki(z, k.map(([n, v]) => tojiKotae(z.toi.q[n].q, Array.isArray(v) ? v.map(i => osuN(z.toi.q[n].o[i - 1][0])).join('、') : v)).join('\n')) : ['api/kotaeru', {s:id, toi:z.toi.id, k}]), w, null, [], () => { if (k.every(([n, v]) => S.kotae[j]?.[n] === v)) delete S.kotae[j]; }); }
 /* 新しいセッションを始める。開くまで、左の欄の一番上に出しておく */
 function tanomu(w, t, g){
+  akaKaeru(false);
   const de = $('#bun').getBoundingClientRect(), tk = g && R().v === 'goal' && R().a === g ? tkHa() : '', dg = K.dg, n = nazuke(t.replace(/[①-⑳]\s*/g, '') || dg?.na || (S.ten.length ? '添付画像' : '')), [a, mo, ef] = moIma(null), o = {w, g:g || '', ...(tk ? {tk} : {}), gna:GN[g] && !GN[g].log ? GN[g].name : '', n, ai:a, mo, ef, ...(dg?.n ? {waza:dg.n} : {}), ...(dg?.hen ? {hen:dg.hen} : {}), ...miKawari('new')}, mk = MK, y = [t, S.pins, dg, S.ten], ban = crypto.randomUUID(), modosu = () => { kakiModosu(mk, y); draw(1); }; noteKesu(x => x.dame && ['new', 'kaku'].includes(x.k)); kaku1(''); delete SHITA[mk]; K.atarashi = false; draw(1);
   (async () => {
-    const x = {n, a, t:Date.now() / 1000, g:g || '', tk, de, mae:new Set(SK_.keys())}, nt = okuriNote(`${esc(moMei(a, mo)?.[1] || a)} で「${esc(n)}」のセッションを始めている`); KARI.unshift(x); drawIma(); goalKaku(); kariUgoku(x); OKUTTERU.set(ban, {mk, x:y, na:'新しいセッション', k:'new', boot:BOOT}); shitaNokosu(); const r = await okuruS('api/tanomu', o, ban); OKUTTERU.delete(ban);
+    const x = {n, a, t:Date.now() / 1000, g:g || '', tk, de, mae:new Set(SK_.keys())}, nt = okuriNote(`${esc(moMei(a, mo)?.[1] || a)} で「${esc(n)}」のセッションを始めている`); KARI.unshift(x); drawIma(); goalKaku(); kariUgoku(x); OKUTTERU.set(ban, {mk, x:y, na:'新しいセッション', k:'new', p:'api/tanomu', o, t:Date.now()}); shitaNokosu(); const r = await okuruS('api/tanomu', o, ban); OKUTTERU.delete(ban);
     kariKotae(x, r); if (r.hajimete) { noteKesu(y => y === nt); hajimeteDasu(r.hajimete, a, n); if (!r.ok) { miDame(ban, 'new', mk, y); miSumi(ban); modosu(); } } else if (r.ok) { okuriSumi(nt, {w:`「${esc(n)}」${r.mane ? 'を頼んだことにした (検査用で、セッションは開いていない)' : r.mada ? 'のセッションは開いた。会話が始まると、左に出る' : `が${IP ? '' : '左で'}動き出した`}`, miru:r.id ? 'seki/' + r.id : ''}); }
     else { noteKesu(y => y === nt); miDame(ban, 'new', mk, y); modosu(); S.note = {mi:ban, w:r.wakaranai ? `セッションが始まったかが分からない。${esc(r.w)}。左に「${esc(n)}」が出てこなければ、もう一度頼む。書いた文は、欄に戻してある` : `セッションを始められなかった。${esc(r.w)}。書いた文は、欄に戻してある`, dame:1, k:'new'}; } drawNote(); shitaNokosu();
   })();
@@ -224,4 +232,4 @@ const tomerareru = z => !!z && !z.yomu && (sagyou(z) || okuri(z.id));
 async function tomeru(id){ const z = SK_.get(id), ob = okuri(id) && !sagyou(z) && OKUBUN.get(id); S.note = {w:`「${esc(z.t)}」を止めている`, machi:1}; drawNote(); let r; try { r = await (ob ? tomeKiru(id, ob.w, 0, ob.ban) : okuruS('api/tomeru', {s:id})); } catch { r = {ok:false, w:'サーバーに届かなかった'}; }
   const owata = r.ok && r.w === 'ちょうど終わった所だった'; if (ob && r.ok && !owata) { OKUBUN.delete(id); OKURI.delete('s-' + id); if (ob.x) kakiModosu(muki()?.id === id ? MK : 'seki:' + id, ob.x); junKumu(); drawIma(); draw(1); shitaNokosu(); }
   if (r.ok && r.modoshi) { const mk = muki()?.id === id ? MK : 'seki:' + id, x = mk === MK ? kakiIma() : SHITA[mk]; if (x?.[0]?.trim() !== r.modoshi.trim()) kakiModosu(mk, [r.modoshi, [], null, []]); shitaNokosu(); }
-  S.note = owata ? {w:`「${esc(z.t)}」は、止める前に作業が終わっていた`} : r.ok ? {w:`「${esc(z.t)}」を止めた。${r.modoshi ? 'まだ届いていなかった文は、欄に戻してある。' : ob?.x ? '送った文は、欄に戻してある。' : ''}続けるときは、下の欄に書くか「続ける」を押す`} : {w:`止められなかった。${esc(r.w)}`, dame:1, ...kakiNote(id, r, '止める', () => tomeru(id))}; drawNote(); }
+  S.note = owata ? {w:`「${esc(z.t)}」は、止める前に作業が終わっていた`} : r.ok ? {w:`「${esc(z.t)}」を止めた。${r.modoshi ? '答え始める前だった文は、AI に渡っていないので、欄に戻してある。' : ob?.x ? '送った文は、欄に戻してある。' : ''}続けるときは、下の欄に書くか「続ける」を押す`} : {w:`止められなかった。${esc(r.w)}`, dame:1, ...kakiNote(id, r, '止める', () => tomeru(id))}; drawNote(); }

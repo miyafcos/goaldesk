@@ -92,15 +92,29 @@ const tabNa = f => f[0] === 's' ? 'いま' : f[0] === 'b' ? '会話' : f[0] === 
 /* 見る物の並びと、いま見ている番目。見ている物は、番号でなく中身で覚える。
    読んでいる間に新しい報告が届いて並びが変わっても、見ている物はそのまま残し (前の)、届いた物に印を付ける (新しい)。離れている間は、新しい物へ進める */
 const tabId = (k, f) => f[0] === 'b' ? 'b' : f[0] + (f[1] || '');
+/* 会話から開いた物は、同じ件を見ている間だけタブの右端に残す */
+let tabTsuika = [];
+function tabHiraku(i, na){
+  const k = cur(); if (!I[k]) return false;
+  const l = miruN(k)[0]; let n = l.findIndex(f => f[0] === 'f' && f[1] === i);
+  if (n < 0) {
+    if (IP) return false;
+    tabTsuika.push(['f', i, na]); if (tabTsuika.length > 4) tabTsuika.shift();
+    n = miruN(k)[0].findIndex(f => f[0] === 'f' && f[1] === i);
+  }
+  tabEra(k, n); draw(1); return true;
+}
 const miruN = k => {
-  const l = kwJun(miru(k)), kw = R().v === 'kaiwa' ? l.findIndex(f => f[0] === 'b') : -1; if (kw >= 0) l.haji = kw; const id = l.map(f => tabId(k, f)), t = S.tab[k]; if (!l.length) return [l, 0, []];
+  const l = kwJun(miru(k), k), hon = l.length;
+  if (k === cur()) for (const f of tabTsuika) if (!l.some(x => x[0] === 'f' && x[1] === f[1])) l.push(f);
+  const kw = R().v === 'kaiwa' ? l.findIndex(f => f[0] === 'b') : -1; if (kw >= 0) l.haji = kw; const id = l.map(f => tabId(k, f)), t = S.tab[k]; if (!l.length) return [l, 0, []];
   let n = t ? id.indexOf(t.i) : l.haji; const susumu = !!t && (!(miteru(k) || okuK(k)) || t.f[0] === 's' || (n < 0 && t.f[0] === 'c')) && (n < 0 || (!t.era && !t.s.has(id[l.haji]))); if (susumu) n = l.haji;
-  const hk = houkoku(k), m = id.map(i => t && !susumu && (!t.s.has(i) || (i === 'b' && t.i !== 'b' && t.hk !== hk)) ? '新しい' : ''); if (n < 0) { n = l.push(t.f) - 1; m.push('前の'); }
+  const hk = houkoku(k), m = id.map((i, j) => j < hon && t && !susumu && (!t.s.has(i) || (i === 'b' && t.i !== 'b' && t.hk !== hk)) ? '新しい' : ''); if (n < 0) { n = l.push(t.f) - 1; m.push('前の'); }
   if (REPOK && (!t || susumu)) S.tab[k] = {i:id[n], f:l[n], s:new Set(id), hk};
   return [l, n, m];
 };
 const tabEra = (k, n) => { const l = miruN(k)[0], f = l[n]; if (f) S.tab[k] = {i:tabId(k, f), f, s:new Set(l.map(x => tabId(k, x))), era:1, hk:houkoku(k)}; };
-const mieruHtml = (k, f) => f[0] === 'c' ? shouNaka(f[1]) : f[0] === 's' ? imaNaka(SK_.get(f[1])) : f[0] === 't' ? `<div class="tan" data-tan="${f[1]}" tabindex="0" aria-label="ターミナル。キーボードの矢印・Enter・Esc・数字は、そのままセッションに送られる"><p class="nai">ターミナルを読み込んでいる</p></div>` : f[0] === 'f' ? fvWaku(f[1], f[2]) : f[0] === 'g' ? `<div class="pg ookii" data-pin data-img="g${f[1]}"><img src="g/${f[1]}.jpg" alt=""></div>` : f[0] === 'ok' ? `<p class="nai">済んでいる</p>` : kaiwaAru(k) ? kaiwaNaka(k) : f[1] ? `<div class="an yomu">${osMd(kumu(f[1], 1))}</div>` : REPOK || houkoku(k) ? `<div class="an yomu">${osMd(kumu(houkoku(k), 1)) || `<p class="nai">${SK_.get(I[k].seki)?.yomenai ? yomenaiN(SK_.get(I[k].seki)) : '報告の文が無い'}</p>`}</div>` : '<p class="nai">報告を読み込んでいる</p>';
+const mieruHtml = (k, f) => f[0] === 'c' ? shouNaka(f[1]) : f[0] === 's' ? imaNaka(SK_.get(f[1])) : f[0] === 't' ? `<div class="tan" data-tan="${f[1]}" tabindex="0" aria-label="ターミナル。キーボードの矢印・Enter・Esc・数字は、そのままセッションに送られる"><p class="nai">ターミナルを読み込んでいる</p></div>` : f[0] === 'f' ? fvWaku(f[1], f[2]) : f[0] === 'g' ? fvTane('g' + f[1], `<div class="pg" data-pin data-img="g${f[1]}"><img src="g/${f[1]}.jpg" alt=""></div>`) : f[0] === 'ok' ? `<p class="nai">済んでいる</p>` : kaiwaAru(k) ? kaiwaNaka(k) : f[1] ? `<div class="an yomu">${osMd(kumu(f[1], 1))}</div>` : REPOK || houkoku(k) ? `<div class="an yomu">${osMd(kumu(houkoku(k), 1)) || `<p class="nai">${SK_.get(I[k].seki)?.yomenai ? yomenaiN(SK_.get(I[k].seki)) : '報告の文が無い'}</p>`}</div>` : '<p class="nai">報告を読み込んでいる</p>';
 const tabsHtml = (k, l, n, m) => l.length < 2 ? '' : `<div class="ftab" role="tablist" aria-label="見る物">${l.map((f, i) => `<button role="tab" aria-selected="${i === n}" data-tab="${k}:${i}" data-f="tab-${i}" title="${esc(f[0] === 'f' ? f[2] : tabNa(f))}">${m[i] || f[0] === 'f' ? `<i>${m[i] ? `<b>${m[i]}</b> ` : ''}${f[0] === 'f' ? shu(f[2]) : ''}</i>` : ''}<span>${esc(tabNa(f))}</span></button>`).join('')}</div>`;
 /* その件で決めること。決める欄の見出しと同じ文 */
 const owariN = z => z.yomenai ? '動きが止まった' : z.mita ? '読み終えた報告' : '報告が届いた';
@@ -108,7 +122,9 @@ const toiOf = k => { const x = I[k], z = x.seki && sekiN(x.seki); if (x.mata) re
 function monoHtml(k){
   const x = I[k], [l, n, m] = miruN(k), z = x.seki ? sekiN(x.seki) : SK_.get(kaiwaOf(k)), i = x.seki || kaiwaOf(k), mada = !REPOK && !x.seki && SK[i] && !SK[i].rep.length, v = x.seki || mada ? null : kusariOf(k).findLast(e => e[0] === 'v'),   // mada = 席の返事が、まだ届いていない。前の版を、いまの版のように見せない
     g = GN[x.g]?.log ? '' : `<a href="#goal/${x.g}${x.seki ? '' : '/' + k}">${mei(short(x.g))}</a>`;
-  return `<div class="ue">${IP ? '' : karaL() || xkOyaL(i)}<header><h1>${mei(x.name)}</h1><p>${R().v === 'goal' ? '' : (g || `<span>${esc(short(x.g))}</span>`) + (x.seki && !mitei(x.seki) ? `<button class="lk kaeg" data-kaeg="${x.seki}" aria-expanded="${S.kaeg === x.seki}">変える</button>` : '')}${v ? `<span>${hanKazu(k)} 版</span>` : ''}${z || SK[x.seki] ? dareHtml(z || SK[x.seki]) : ''}${x.ima && sagyou(z) ? `<span>動き始めて <b data-kei="${z.id}"></b></span>` : x.seki || v ? `<time>${dt(x.seki ? x.at : v[1])}</time>` : ''}${z ? sotoHtml(z) : ''}${z && !z.utsu && !z.toji ? `<button class="lk" data-act="tanmatsu" data-tm="${i}">ターミナルを見る</button>` : ''}</p></header>${IP && JUN.includes(k) && !['報告が届いた', '読み終えた報告'].includes(toiOf(k)) ? (w => `<button class="toi1${w.length > 60 ? ' nagai' : ''}" data-act="toizen"><b>${(w.length > 60 ? esc : hi)(w)}</b></button>`)(toiOf(k)) : ''}${x.seki ? teiHtml(i) : ''}${mada ? '' : tabsHtml(k, l, n, m)}</div><div class="naka" id="naka" data-k="${k}">${mada ? '<p class="nai">報告を読み込んでいる</p>' : l.length ? mieruHtml(k, l[n]) : `<p class="nai">まだ作り始めていない</p>`}</div>`;
+  /* 実物は、赤いペンも操作の行 (fvBar) に入っている。会話などは、タブの行の右端に置く。タブが無ければ、題の下の行に置く */
+  const tab = mada ? '' : tabsHtml(k, l, n, m), pen = mada || !l.length || ['f', 'g'].includes(l[n][0]) ? '' : penHtml();
+  return `<div class="ue">${IP ? '' : karaL() || xkOyaL(i)}<header><h1>${mei(x.name)}</h1><p>${R().v === 'goal' ? '' : (g || `<span>${esc(short(x.g))}</span>`) + (x.seki && !mitei(x.seki) ? `<button class="lk kaeg" data-kaeg="${x.seki}" aria-expanded="${S.kaeg === x.seki}">変える</button>` : '')}${v ? `<span>${hanKazu(k)} 版</span>` : ''}${z || SK[x.seki] ? dareHtml(z || SK[x.seki]) : ''}${x.ima && sagyou(z) ? `<span>動き始めて <b data-kei="${z.id}"></b></span>` : x.seki || v ? `<time>${dt(x.seki ? x.at : v[1])}</time>` : ''}${z ? sotoHtml(z) : ''}${z && !z.utsu && !z.toji ? `<button class="lk" data-act="tanmatsu" data-tm="${i}">ターミナルを見る</button>` : ''}${tab ? '' : pen}</p></header>${IP && JUN.includes(k) && !['報告が届いた', '読み終えた報告'].includes(toiOf(k)) ? (w => `<button class="toi1${w.length > 60 ? ' nagai' : ''}" data-act="toizen"><b>${(w.length > 60 ? esc : hi)(w)}</b></button>`)(toiOf(k)) : ''}${x.seki ? teiHtml(i) : ''}${tab && pen ? `<div class="gyou">${tab}${pen}</div>` : tab}</div><div class="naka" id="naka" data-k="${k}">${mada ? '<p class="nai">報告を読み込んでいる</p>' : l.length ? mieruHtml(k, l[n]) : `<p class="nai">まだ作り始めていない</p>`}</div>`;
 }
 
 /* ---------- 要確認: 右。決める ---------- */
@@ -228,7 +244,7 @@ function hazuDraw(){ const k = cur(), e = $('#hazu'); irekae(e, k && !okiku && !
    見せ方は 2 つ。閉じるまで残す物 (dame・nokosu) は帯で出し、× を付ける。自然に消える物 (chii) は、書く欄の右上に小さく重ね、× は付けない。
    送った物 (shizu) は、会話と左の欄を見れば分かるので、画面には出さない。文は読み上げ用に残す (vh)
    S.note に入れると出る。k = 何についての知らせか。同じ k の物をもう一度送ると、前の「できなかった」は消える */
-const NOTES = [], nokoru = n => n.dame || n.nokosu || n.seiri || n.miokuri || n.made > Date.now(), noteKesu = f => { for (let i = NOTES.length; i--;) if (f(NOTES[i])) NOTES.splice(i, 1); };
+const NOTES = [], nokoru = n => n.dame || n.nokosu || n.seiri || n.miokuri || n.okure || n.made > Date.now(), noteKesu = f => { for (let i = NOTES.length; i--;) if (f(NOTES[i])) NOTES.splice(i, 1); };
 Object.defineProperty(S, 'note', {get:() => NOTES.findLast(n => !nokoru(n)) ?? null, set(n){ noteKesu(x => !nokoru(x) || (n?.dame && x.w === n.w)); if (n) NOTES.push(n); const d = NOTES.filter(x => x.dame && !x.l); if (d.length > 3) noteKesu(x => x === d[0]); }});
 const chii = n => !n.dame && !n.nokosu;
 /* 押せる残り時間を、枠の線で見せる。線は上の真ん中 (s = 四角の描き始めからそこまでの割合) から時計回りに減り、無くなると送る・消える。描き直しても、残り時間の所から続ける */

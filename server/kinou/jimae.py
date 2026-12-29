@@ -261,8 +261,7 @@ def kankyou(a: dict[str, Any]) -> dict[str, str]:
     e = {k: v for k, v in os.environ.items() if not KESU.match(k)}
     if not WIN and "UTF-8" not in (e.get("LC_ALL") or e.get("LC_CTYPE") or e.get("LANG") or "").upper():      # Finder やログイン時から起動すると、文字コードの指定が無い
         e["LC_CTYPE"] = "UTF-8"
-    if not WIN:
-        e.update(TERM="xterm-256color", COLORTERM="truecolor")
+    e.update(TERM="xterm-256color", COLORTERM="truecolor")      # mycmux と同じ値。スタートメニューやログイン時から起動すると TERM が無く、Windows の Claude Code は、入力欄や一覧の「❯」を「>」で描く
     for k, v in a.items():
         if m := re.fullmatch(r"collab(?:(Codex|Agy|Grok)(Model|Effort))?", k):
             e["MYCMUX_COLLAB" + (f"_{m[1].upper()}_{'MODELS' if m[2] == 'Model' else 'EFFORT'}" if m[1] else "")] = str(v)

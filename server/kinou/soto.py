@@ -25,6 +25,7 @@ from typing import Any
 import ai_shurui as AS
 import jimae as JM
 import kako  # noqa: F401  本体のフォルダを読めるようにする
+import kotoba as KO
 import kura as KU
 import moderu as MO
 import nemuri as NE
@@ -35,7 +36,7 @@ import ugoku_seki as US
 import yomu as Y
 import yomu_hoka as YH
 from jimae import claude_ima, hitotoori as _hitotoori
-from soto_shita import Te, _dare, kotae_kata, tsukamu
+from soto_shita import Te, _dare, _na, cc_ima, hosoku, kakunin_no, kotae_kata, oya, soroeru, tsukamu
 from soto_te import KAWATTA, umare
 
 HOME, WIN = Path.home(), sys.platform == "win32"
@@ -49,42 +50,13 @@ BASHO_FUMEI = "場所が分からない"
 TOKIDOKI = 10                                    # 画面を閉じている間に、一覧と会話を読む間隔 (秒)。質問が来たら通知を出し (tsuchi.py)、手の空いたセッションを休ませるため。50 本で、1 回に CPU 0.07 秒 (12/28)
 
 
-# ---------- プロセス ----------
-def _na(w: str) -> str:
-    return w.lower().removesuffix(".exe")
-
-
 def mycmux_iru() -> bool:
     """mycmux が、この PC で動いているか"""
     return any(_na(x[1]) == "mycmux" for x in _hitotoori().values())
 
 
-def oya(P: dict[int, tuple[int, str]], pid: int) -> list[str]:
-    """親の名前を、近い順に"""
-    r: list[str] = []
-    while pid in P and len(r) < 20:
-        pid = P[pid][0]
-        if pid in P:
-            r.append(_na(P[pid][1]))
-    return r
-
-
 # ---------- 外のターミナルを読み書きする ----------
 TE = Te()
-
-
-def cc_ima(pid: int) -> dict[str, Any]:
-    """起動した claude-codex の中で動いている、対話用の Claude の様子"""
-    return claude_ima(JM.hontai(pid))
-
-
-def kakunin_no(st: str, toki: Any, mae: dict[str, Any]) -> dict[str, Any]:
-    """開いている確認。開いた時刻を番号にして、見えている字が同じ次の確認と区別する。mae = 前に見たときの物"""
-    if st != "waiting":
-        return {}
-    if not isinstance(toki, (int, float)) or toki <= 0:      # 時刻を書かない版の Claude。毎回いまにすると、押してよくなるまでの 2.5 秒がいつまでも過ぎない
-        return mae or {"kind": "approval", "attention_id": "soto", "state_since": time.time() * 1000}
-    return {"kind": "approval", "attention_id": f"soto{int(toki)}", "state_since": toki}
 
 
 class Kawari:
@@ -95,6 +67,7 @@ class Kawari:
         self.yousu: dict[str, dict[str, Any]] = {}      # 席 → 開いている確認
         self.nemoto: dict[int, int] = {}             # CLI のプロセス → この画面から起動した物なら、起動したプロセス
         self.mae: Callable[[str], object] = str      # 会話の続きを起動する直前に呼ぶ物 (hikkoshi.py が入れる)。起動してはいけなければ RuntimeError
+        self.claude: set[str] = set()                # Claude Code (と claude-codex) の席
         self.mita = threading.local()                # d = この処理が最後に見た、入力欄の行とカーソル。文を打つ直前に、変わっていないかを確かめる。kore = この処理が相手にしてよい席
 
     @staticmethod
@@ -118,7 +91,7 @@ class Kawari:
         if (x := getattr(self.mita, "kore", "")) and x != p or k == "utsu" and not t:
             raise RuntimeError("mycmux rejected the request: " + ("相手が替わったので、打っていない" if t else "相手のプロセスを確かめられないので、打っていない"))
         try:
-            return TE(k, self.pid(p), t=t, **o)
+            return TE(k, self.pid(p), t=t, **o, **({"font": 1} if WIN and k == "yomu" and (self.ne(p) or self.pid(p) in JM.D) else {}))
         except RuntimeError as e:
             if KAWATTA not in str(e):
                 raise
@@ -141,12 +114,16 @@ class Kawari:
                 if not n and time.time() - t > KOTAENAI:
                     raise RuntimeError("mycmux rejected the request: ターミナルが応えないので、書きかけがあるかを確かめられない")
 
+    def gyou(self, p: str, l: list[str]) -> list[str]:
+        return [soroeru(w) for w in l] if WIN and p in self.claude else l
+
     def gamen(self, p: str) -> dict[str, Any]:
         r = self.te("yomu", p)
-        l, (y, x) = [OM.haba(w) for w in r["l"]], r["kasoru"]
-        self.mita.d = {p: {"gyou": r["l"][y] if 0 <= y < len(l) else "", "kasoru": [y, x]}}
-        if 0 <= y < len(l) and x <= 2 and (m := re.match(r"\s*[❯›>]\s", r["l"][y])):      # 薄い字かは読めない。カーソルが欄の頭にあれば、出ている字は CLI の案内とみなす。送る前には、kakikake で確かめる
-            l[y] = [[0, 1, m[0].rstrip(), None, None, 0], *([z[0] + m.end(), z[1], z[2], None, None, OM.USUI] for z in OM.haba(r["l"][y][m.end():]))]
+        g, (y, x) = self.gyou(p, r["l"]), r["kasoru"]
+        l = [OM.haba(w) for w in g]
+        self.mita.d = {p: {"gyou": r["l"][y] if 0 <= y < len(l) else "", "kasoru": [y, x]}}      # 打つ直前に本物の画面と照らすので、そろえる前の字
+        if 0 <= y < len(l) and x <= 2 and (m := re.match(r"\s*[❯›>]\s", g[y])):      # 薄い字かは読めない。カーソルが欄の頭にあれば、出ている字は CLI の案内とみなす。送る前には、kakikake で確かめる
+            l[y] = [[0, 1, m[0].rstrip(), None, None, 0], *([z[0] + m.end(), z[1], z[2], None, None, OM.USUI] for z in OM.haba(g[y][m.end():]))]
         return {"lines": l, "rows": len(l), "cols": r["retsu"], "cursor": {"row": y, "col": x, "visible": True}, "atBottom": True}
 
     def send_request(self, na: str, a: dict[str, Any]) -> Any:
@@ -154,7 +131,7 @@ class Kawari:
         if na == "pane.screen":
             return self.gamen(p)
         if na == "pane.read":
-            return {"lines": self.te("yomu", p)["l"], "sessionId": p}
+            return {"lines": self.gyou(p, self.te("yomu", p)["l"]), "sessionId": p}
         if na == "pane.send_text":
             mita = getattr(self.mita, "d", {}).pop(p, {})
             self.te("utsu", p, w=a.get("text") or "", key=a.get("key") or "", **(mita if a.get("text") else {}))
@@ -167,6 +144,7 @@ class Kawari:
             for _ in range(20 if WIN else 0):        # 起動した直後は、まだつなげないことがある。小さいままでも動くので、変えられなくても続ける
                 with contextlib.suppress(RuntimeError):
                     TE("ookisa", pid, haba=JM.RETSU, takasa=JM.GYOU)
+                    threading.Thread(target=hosoku, args=(TE, pid, JM.D[pid]["t"]), daemon=True).start()
                     break
                 time.sleep(.2)
             return {"sessionId": f"soto:{pid}:{JM.D[pid]['t']}"}
@@ -279,6 +257,8 @@ class Ichiran:
     def _g(self, P: dict[int, tuple[int, str]], pid: int, kind: str, sid: str, na: str = "", cwd: str = "", st: str = "", toki: Any = None) -> dict[str, Any]:
         b, n = self.basho(P, pid), self.k.nemoto.get(pid, 0)
         p = f"soto:{pid}:{self.umare.get(pid, 0)}"
+        if kind.startswith("claude"):
+            self.k.claude.add(p)
         if n:
             JM.kakitome(n, sid=sid)
         self.k.yousu[p] = kakunin_no(st, toki, self.k.yousu.get(p) or {})
@@ -448,6 +428,9 @@ class Genba(US.Genba):
     def tsunagu_gamen(self) -> None:
         pass
 
+    def ikiteru(self, p: str) -> bool:
+        return p not in self.tojita and Kawari.pid(p) in JM.ikiteru()
+
     def kakunin(self, s: US.Seki) -> str:
         """外の席は、入力欄が映っていれば答えを待っていない"""
         if s.g.get("attention") != "approval" or (s.k and s.k.toi_hiraki()):
@@ -593,20 +576,27 @@ class Jibun(TO.Todokeru):
     def _watasu(self, s: US.Seki, t: OK.Seki, bun: str) -> None:
         if not s.g.get("ne"):
             return super()._watasu(s, t, bun)
-        if not self.neru.tsukete(s, bun):            # 休んでいた。文を付けて起動できないときは、起動してから打つ
-            with self.gb.b.kimeru(self.neru.hiraku(s)):
-                super()._watasu(s, self._te(s), bun)
+        if self.neru.tsukete(s, bun):                # 休んでいた。文を付けて起動した
+            return None
+        with self.gb.b.kimeru(self.neru.hiraku(s)):      # 付けられないときは、起動してから打つ
+            y = self._te(s, (t.b, t.c), t.made)
+            try:
+                return super()._watasu(s, y, bun)
+            finally:
+                t.fureta |= y.fureta
+                t.naoshi.update(y.naoshi)
 
-    def _hiraita(self, i: str, p: str, byou: float = 45) -> bool:
+    def _hiraita(self, i: str, p: str, byou: float = 150) -> bool:
         s = OK.matsu(lambda: self._seki(i), byou, .5)
         return bool(s) and super()._hiraita(i, s.g["session_id"], byou)
 
-    def _hiraita2(self, i: str, p: str, ai: str, byou: float = 60) -> bool:
+    def _hiraita2(self, i: str, p: str, ai: str, byou: float = 150) -> bool:
         s = OK.matsu(lambda: self._seki(i), byou, .5)
         return bool(s) and super()._hiraita2(i, s.g["session_id"], ai, byou)
 
     def _musubu(self, sid: str, h: dict[str, Any]) -> str:
         i = self.hon._musubu(sid, h)
+        self.hajimeta[i] = self.hon.hajimeta.pop(i)      # 一覧に載るまで待つのは、こちら (_noru)
         self.gb.ichi = self.hon.gb.ichi
         return i
 
@@ -731,7 +721,7 @@ class Soto:
         """外のセッションへの頼みなら、ここで済ませる。違えば None。
         o["tsu"] = 画面が見ていた相手 (mycmux の物は空)。いまの相手と違えば、どちらにも渡さない"""
         i = str(o.get("s") or "")
-        s = self.kore(i)
+        s = self.kore(i) or (self.kore(i) if self.td._noru(i) else None)      # 始めたばかりで、まだ一覧に載っていないことがある
         g = dict(s.g) if s else {}
         if str(o.get("tsu") or "") != g.get("tsu", "") and not (g.get("ji") and not o.get("tsu")):      # この画面から起動した物は、ほかのターミナルに映っていないので、番号の無い頼みも受ける
             return {"ok": False, "w": "この会話を開いているターミナルが替わったので、送っていない。いまの画面を見て、もう一度送る"}
@@ -746,7 +736,7 @@ class Soto:
             if p == "/api/kotaeru":
                 if not s.k or not s.k.toi or s.k.toi["id"] != str(o["toi"]):
                     return {"ok": False, "w": TO.TOJITA}
-                p, o = "/api/okuru", {**o, "w": TO.kotae_bun(s.k.toi["q"], o["k"])}
+                p, o = "/api/okuru", {**o, "w": KO.kotae_bun(s.k.toi["q"], o["k"])}
                 if not o["w"]:
                     return {"ok": False, "w": "選んだ番号が、選択肢に無い"}
             if r := self.td.utsusu(i, p == "/api/tomeru"):

@@ -8,9 +8,11 @@
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -45,9 +47,11 @@ def kesu_rj(k: str = RJ) -> None:
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, k)
 
 
-def mado(exe: Path, env: dict[str, str], tojiru: Callable[[], None]) -> None:
-    """見えないデスクトップでアプリを開き、画面の中を CDP で見る。開いたまま tojiru を呼び、アプリが終わるのを待つ"""
+def mado(exe: Path, env: dict[str, str], tojiru: Callable[[Callable[[list[str]], int]], None]) -> None:
+    """見えないデスクトップでアプリを開き、画面の中を CDP で見る。開いたまま tojiru を呼び、アプリが終わるのを待つ。
+    tojiru には、同じデスクトップでコマンドを動かして終了コードを返す関数を渡す。ウィンドウは、同じデスクトップの物からしか見つからない"""
     import win32con
+    import win32event
     import win32process
     import win32service
     from playwright.sync_api import sync_playwright
@@ -57,23 +61,36 @@ def mado(exe: Path, env: dict[str, str], tojiru: Callable[[], None]) -> None:
     e = {**env, "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS": f"--remote-debugging-port={CDP}", "GOALDESK_KENSA": str(exe.parent / "hiraita.txt")}
     _, _, pid, _ = win32process.CreateProcess(None, f'"{exe}"', None, None, False, win32con.CREATE_NO_WINDOW, e, None, si)
 
+    def koko(c: list[str]) -> int:
+        h, _, _, _ = win32process.CreateProcess(None, subprocess.list2cmdline(c), None, None, False, win32con.CREATE_NO_WINDOW, env, None, si)
+        win32event.WaitForSingleObject(h, 280_000)
+        return int(win32process.GetExitCodeProcess(h))
+
     def tsunagu(pw: Any) -> Any:
         try:
             return pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP}", timeout=5000)
         except Exception:                        # noqa: BLE001  まだ開いていない
             return None
 
+    def adoresu(pg: Any) -> str:
+        """サーバーの画面が出ていれば、そのアドレス。起動中の画面から移る途中は空"""
+        with contextlib.suppress(Exception):
+            w = str(pg.evaluate("location.href + '|' + (typeof AIKOTOBA)"))
+            return w if f"127.0.0.1:{PORT}" in w else ""
+        return ""
+
     with sync_playwright() as pw:
         b = matsu(lambda: tsunagu(pw), 60)
         miru("ウィンドウが開く", b, "WebView2 につながらない")
         if b:
             pg = b.contexts[0].pages[0]
-            ok = matsu(lambda: pg.evaluate("location.href + '|' + (typeof AIKOTOBA)"), 40)
-            miru("アプリの画面に、サーバーの画面が映る", ok and f"127.0.0.1:{PORT}" in ok, ok)
+            miru("アプリの画面に、サーバーの画面が映る", matsu(lambda: adoresu(pg), 40), pg.url)
+            miru("画面が最後まで描かれて、上に 5 つのタブが出る", matsu(lambda: pg.locator("#bar a[href^='#']").count() >= 5, 20), pg.locator("#bar").inner_text())
+            pg.wait_for_timeout(800)
             GAZOU.mkdir(parents=True, exist_ok=True)
             pg.screenshot(path=str(GAZOU / "app_win.png"))
             b.close()
-    tojiru()
+    tojiru(koko)
     miru("アプリが終わっている", matsu(lambda: not psutil.pid_exists(pid), 30), pid)
     dt.CloseDesktop()
 
@@ -94,8 +111,14 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     (deta / "settei.json").write_text(json.dumps({"port": PORT}), encoding="utf-8")
     exe, server = oki / "GoalDesk.exe", deta / "server"
 
-    def ireru() -> int:
-        return subprocess.run([str(ne / "ireru/GoalDesk-kensa.exe"), "/S"], env=env, timeout=280).returncode
+    def ireru(koko: Callable[[list[str]], int] | None = None) -> int:
+        c = [str(ne / "ireru/GoalDesk-kensa.exe"), "/S"]
+        return koko(c) if koko else subprocess.run(c, env=env, timeout=280).returncode
+
+    def bot_iru() -> bool:
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", BOT), 2):
+            return True
+        return False
 
     def ura() -> int:
         return subprocess.run([str(exe), "--ura"], env=env, timeout=200).returncode
@@ -138,22 +161,25 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     # アプリだけが新しくなった (Mac で .app を入れ替えたときと同じ)。次に開いたときに、広げ直して起動し直す
     w = (oki / "server/pc.html").read_text(encoding="utf-8").replace("kensa-han-a1", "kensa-han-b2")
     (oki / "server/pc.html").write_text(w, encoding="utf-8", newline="\n")
-    (oki / "server/_ichiran.json").write_text(json.dumps({**k, "han": "b2", "f": [f for f in k["f"] if f != "gorupc.js"]}), encoding="utf-8")
+    (oki / "server/_ichiran.json").write_text(json.dumps({**k, "han": "b2", "f": [f for f in k["f"] if f != "icon-180.png"]}), encoding="utf-8")
     mae = {p.pid for p in ugoku(ne)}
     c = ura()
-    miru("新しい版を開くと、サーバーが入れ替わる", c == 0 and han() == "b2" and not (server / "gorupc.js").exists(), (c, han(), kidou_log()))
+    miru("新しい版を開くと、サーバーが入れ替わる", c == 0 and han() == "b2" and not (server / "icon-180.png").exists(), (c, han(), kidou_log()))
     miru("データは残る", (server / "data/kensa_no_deta.txt").is_file())
     ima = {p.pid for p in ugoku(ne)}
     c = ura()
     miru("同じ版を、もう一度開いても、入れ直さない", c == 0 and ima and ima == {p.pid for p in ugoku(ne)} and not mae & ima, (len(mae), len(ima)))
     print(f"{time.monotonic() - t:.0f} 秒 新しくした", flush=True)
 
-    def mou_ichido() -> None:
-        miru("動いている所へ、もう一度インストールできる", ireru() == 0 and exe.is_file())      # ウィンドウとサーバーを、インストーラーが閉じる
+    def mou_ichido(koko: Callable[[list[str]], int] | None = None) -> None:
+        if koko:                                 # ふつうのデスクトップからは、検査のウィンドウが見つからない。閉じられないときの動きを見る
+            c = ireru()
+            miru("ウィンドウを閉じられなければ、知らせを出さずに、元のまま終わる", c == 1 and han() == "b2" and matsu(bot_iru, 40) and "ウィンドウが閉じない" in kidou_log(), (c, han(), bot_iru(), kidou_log()))
+        miru("動いている所へ、もう一度インストールできる", ireru(koko) == 0 and exe.is_file(), kidou_log())      # ウィンドウとサーバーを、インストーラーが閉じる
     mado(exe, env, mou_ichido) if "--mado" in sys.argv else mou_ichido()
     miru("インストールのあと、サーバーは止まっている", ko("/ping")[0] == 0 and not ugoku(oki), [p.cmdline() for p in ugoku(oki)])
     c = ura()
-    miru("入れ直したあとも起動し、データも残る", c == 0 and han() == "a1" and (server / "data/kensa_no_deta.txt").is_file() and (server / "gorupc.js").is_file(), (c, han()))
+    miru("入れ直したあとも起動し、データも残る", c == 0 and han() == "a1" and (server / "data/kensa_no_deta.txt").is_file() and (server / "icon-180.png").is_file(), (c, han()))
     print(f"{time.monotonic() - t:.0f} 秒 入れ直した", flush=True)
 
     c = subprocess.run([str(oki / "uninstall.exe"), "/S"], env=env, timeout=120).returncode
@@ -165,7 +191,7 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")     # type: ignore[union-attr]
-    t, ne = time.monotonic(), ichiji()
+    t, ne = time.monotonic(), ichiji(R / "dekita")      # %TEMP% では、更新日時の古いファイル (アプリに入れる Python) を、PC の掃除が途中で消すことがある
     try:
         tooshi(ne, kankyou(ne))
     finally:

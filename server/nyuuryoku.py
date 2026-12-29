@@ -2,27 +2,22 @@
 from __future__ import annotations
 
 import json
-import re
-import time
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import okuri as OK
 from kinou import ai_shurui as AS
+from mycmux_yomu import insert_da
 
-SEN = re.compile(r"^\s*─{3,}")
-USUI = 8                                         # 薄い字の印。Claude Code が空の欄に自分で出す案内
 SETTEI = Path.home() / ".claude" / "settings.json"
+MODE = 10                                        # モードを替えるキーの結果が、画面に出るまで待つ秒
 
 
 @dataclass
 class Ran:
     w: str                                       # 打ってある文。案内の薄い字は入れない
-    ins: bool                                    # 「-- INSERT --」が出ている
-    utta: int = 0                                # この欄を読むまでに、ireru が自分で打った数
-    normal: bool = False                         # 設定を開かず、画面のモードを見分ける
+    ins: bool | None                             # 「-- INSERT --」が出ている。None = ペインが狭くて、見えない
+    normal: bool = False                         # claude-codex は設定を開かず、画面の表示だけを見る
 
 
 def vim() -> bool:
@@ -32,70 +27,51 @@ def vim() -> bool:
         return False
 
 
-def yomu(b: Any, cli: Any, p: str) -> Ran | None:
+def yomu(t: OK.Seki) -> Ran | None:
     """入力欄。確認や一覧が開いていて、欄が画面に無いときは None"""
-    t = OK.nando(lambda: b.read(p))["lines"]
-    n = [i for i, x in enumerate(t) if SEN.match(x)]
-    if len(n) < 2 or n[-1] - n[-2] < 2 or not ("↑" in t[n[-2]] or t[n[-2] + 1].lstrip()[:1] in ("❯", "!")):      # 長い文は、上の線に「↑ 2 more」と出て頭が隠れる。「!」はシェルのコマンドの入力中
+    w = t.ran()
+    if w is None:
         return None
-    w = "\n".join(t[n[-2] + 1:n[-1]]).strip()
-    w = w if "↑" in t[n[-2]] else w.removeprefix("❯").strip()
-    if w and _annai(cli, p, w):
-        w = ""
-    ato = t[n[-1] + 1:]
-    return Ran(w, any(x.lstrip().startswith("-- INSERT --") for x in ato),
-               normal=any(x.lstrip().startswith("-- NORMAL --") for x in ato))
+    l = ["".join(y[2] for y in x) for x in t.nama["lines"]]
+    n = max(i for i, x in enumerate(l) if OK.SEN.match(x))      # 欄の下の線。入力モードは、その下に出る
+    ato = l[n + 1:]
+    return Ran(w, None if t.nama["mienai"] else insert_da(ato),
+               t.ai == AS.CC and "--NORMAL--" in "".join("".join(ato).split()))
 
 
-def _annai(cli: Any, p: str, w: str) -> bool:
-    """欄の字が、Claude Code の案内 (全部が薄い字) か。確かめられないときは、打った文とみなす"""
-    s = OK.gamen_yomu(cli, p)
-    if s.get("moji"):
-        return OK.annai_da(p, w)
-    g = s["lines"]
-    t = ["".join(r[2] for r in x) for x in g]
-    n = [i for i, x in enumerate(t) if SEN.match(x)]
-    r = [y for x in g[n[-2] + 1:n[-1]] for y in x if y[2].strip()] if len(n) > 1 else []
-    return len(r) > 1 and "".join("".join(y[2] for y in r).split())[1:] == "".join(w.split()) and all(len(y) > 5 and y[5] & USUI for y in r[1:])
+def junbi(t: OK.Seki) -> None:
+    """文を送る前に、入力モードをそろえる。替えた字は自分で打った物なので、欄に残した文の控えの、入力の版も進める。本人が打ったと取り違えない"""
+    n, mae = OK.NOKORI.get(t.p, ("", set[int]()))
+    han = t.yousu()["input_revision"] if mae else -1
+    ireru(t)
+    if han in mae and t.han == {han + t.kaita}:
+        OK.NOKORI[t.p] = (n, mae | t.han)
 
 
-def matsu(f: Callable[[], Any], byou: float) -> Any:
-    """f が真になるまで待つ。ならなければ最後の値"""
-    t = time.time()
-    while not (r := f()) and time.time() - t < byou:
-        time.sleep(.15)
-    return r
-
-
-def _utsu(b: Any, p: str, w: str, key: str) -> None:
-    """返事だけが来なければ、打てたかが分からない。初めからやり直すと 2 重に入るので、分からないと伝える"""
-    a = b._send_args(p, text=w, **({"key": key} if key else {}), state=b._status_entry(p))
-    try:
-        b.request("pane.send_text", a)
-    except RuntimeError as e:
-        if OK.fumei(e):
-            raise OK.Kotowari(OK.WAKARANAI, str(e), True) from e
-        raise
-
-
-def ireru(b: Any, cli: Any, p: str, uchi: Callable[..., Any] | None = None, *, ai: str = AS.CLAUDE) -> Ran | None:
-    """文を入れられるモードにして、欄の様子を返す。書きかけの文がある欄には触らない。uchi = 字とキーを打つ関数。渡したときは、書きかけがあっても触る"""
-    r, kaki = yomu(b, cli, p), bool(uchi)
-    uchi = uchi or (lambda w="", key="": _utsu(b, p, w, key))
-    if not r or r.w and not kaki or r.ins or not (r.normal if ai == AS.CC else vim()):
+def ireru(t: OK.Seki, kaki: bool = False) -> Ran | None:
+    """文を入れられるモードにして、欄の様子を返す。書きかけの文がある欄には触らない。kaki = 書きかけがあっても触る"""
+    r: Ran | None = OK.matsu(lambda: yomu(t), 2)      # 描き直している途中の画面では、欄が見えない
+    if r and r.ins is None and not r.w and t.yousu():
+        t.derumade()
+        r = yomu(t)
+    if not r or r.w and not kaki or r.ins or not (r.normal if t.ai == AS.CC else vim()):
         return r
-    uchi("i")
-    matsu(lambda: (x := yomu(b, cli, p)) and (x.ins or x.w != r.w), 2)
-    mae, r = r.w, yomu(b, cli, p)
-    if r and len(r.w) == len(mae) + 1:           # もう入れられるモードだった (貼り付けのすぐあとは、-- INSERT -- が出ない)。打った 1 字を消す
-        uchi(key="backspace")
-        r = matsu(lambda: (x := yomu(b, cli, p)) and x.w == mae and x, 2) or r
-        r.utta = 1
-    if r:
-        r.utta += 1
+    mae = r
+    if r.ins is None:                            # 「ix」と打つと、NORMAL モードなら i で切り替わって x だけが、INSERT モードなら ix が入る。2 字消すと、どちらでも、字を入れられるモードの、元の欄になる
+        t.uchi("\x1b[Fix" if r.w else "ix", yoi=lambda: yomu(t) == mae)
+        if not OK.matsu(lambda: (x := yomu(t)) and x.w, OK.OSOI):
+            t._nokosu("ix")
+            raise OK.Kotowari(OK.HAIRANAI)
+        t.uchi("\x7f\x7f")
+        if not mae.w:
+            OK.KARA[t.p] = t.ima
+        return OK.matsu(lambda: (x := yomu(t)) and x.w == mae.w and x, MODE) or yomu(t)
+    t.uchi("\x1b[Fi" if r.w else "i", yoi=lambda: yomu(t) == mae)      # mycmux は 0.91.5 から、欄に字があると、字だけの文を断る。頭に End を付ける
+    OK.matsu(lambda: (x := yomu(t)) and (x.ins or x.w != mae.w), MODE)
+    r = OK.matsu(lambda: yomu(t), 2)
+    utta = bool(r and len(r.w) == len(mae.w) + 1)      # もう入れられるモードだった (貼り付けのすぐあとは、-- INSERT -- が出ない)。打った 1 字を消す
+    if r and (utta or not r.w):                  # 0.91.5 は、打った i も「Enter を待っている文」とみなして次の文を断る。消すキーを押すと、待っていないことになる。空の欄では何も起こらない
+        ima = r
+        t.uchi(key="backspace", yoi=lambda: yomu(t) == ima)
+        r = OK.matsu(lambda: (x := yomu(t)) and x.w == mae.w and x, MODE) or r
     return r
-
-
-def esc(b: Any, p: str) -> bool:
-    r = b.request("pane.send_text", b._send_args(p, text="", key="esc", state=b._status_entry(p)))
-    return not (isinstance(r, dict) and r.get("sent") is False)

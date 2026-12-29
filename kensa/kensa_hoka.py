@@ -28,15 +28,15 @@ def hanasu(c: list[str]) -> None:
         subprocess.Popen(c, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def hiraku(d: Dai, w: str, n: int) -> tuple[Path, dict[str, Any]]:
-    """偽のターミナルで claude を起動して、一覧に出るのを待つ。(claude の終わり方が書かれるファイル, セッション)"""
+def hiraku(d: Dai, w: str, n: int, byou: float = 30, furui: bool = False) -> tuple[Path, dict[str, Any]]:
+    """偽のターミナルで claude を起動して、一覧に出るのを byou 秒まで待つ。furui = Windows の昔からのコンソールで動かす。(claude の終わり方が書かれるファイル, セッション)"""
     t = d.ne / ("alacritty.exe" if WIN else "kitty")
     if not t.exists():
         shutil.copy2(nise("nise_tanmatsu"), t)
     f, mae = d.ne / f"owari_{n}.txt", set(ima())
     c = [str(d.ie / ".local/bin" / ("claude.exe" if WIN else "claude")), "--model", "claude-opus-5-6", "--effort", "medium", w]
-    subprocess.run([sys.executable, "-X", "utf8", __file__, "--hanasu", str(t), *([] if WIN else ["/usr/bin/script", "-q", "/dev/null"]), *c], env={**d.env, "NISE_TANMATSU": str(f)}, cwd=d.ie / "shigoto", check=True, timeout=30)
-    z = matsu(lambda: next((z for i, z in ima().items() if i not in mae and z.get("soto") == NA and rep(i)), None), 30)
+    subprocess.run([sys.executable, "-X", "utf8", __file__, "--hanasu", str(t), *([] if WIN else ["/usr/bin/script", "-q", "/dev/null"]), *c], env={**d.env, "NISE_TANMATSU": str(f), **({"NISE_FURUI": "1"} if furui else {})}, cwd=d.ie / "shigoto", check=True, timeout=30)
+    z = matsu(lambda: next((z for i, z in ima().items() if i not in mae and z.get("soto") == NA and rep(i)), None), byou)
     if not z:
         raise SystemExit(f"ターミナルのセッションが一覧に出ない: {ima()}\n{d.log()[-1500:]}")
     return f, z

@@ -55,6 +55,7 @@ body:not(.ip)[data-v=goal] .ki .git{background:#fff}
 .mz-bo1:hover,.mz-g>a:hover{background:var(--haku)}
 .mz-bo1[aria-current],.mz-g>a[aria-current]{background:var(--pinbg)}
 .mz-ha{display:flex;margin:10px 14px 4px}
+.mz-ha~.nai{margin:10px 18px}
 .mz-ha button{flex:1;text-align:center;padding:5px 6px;white-space:nowrap}
 .mz-bu h3{font-size:var(--j3,13px);margin-top:8px}
 .mz-bu h3 button{display:flex;align-items:center;gap:7px;width:100%;min-height:34px;padding:0 16px;color:var(--sub);font-weight:700}

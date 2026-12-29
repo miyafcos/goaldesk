@@ -1,6 +1,7 @@
 """確認画面の印、AI ごとの排他、外部の操作と結果の記録。"""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,8 @@ TORENAI = "いまのアカウントを確かめられない。更新してから
 UKENAI = "切り替えを受け付けなかった"
 ICHIRAN = "アカウントの一覧が変わった。もう一度確かめてから押す"
 TSUKAWARE = "いま使っているアカウントは外せない。別のアカウントに切り替えてから外す"
+KEN_MACHI = "券を使えたか分からない。「同じ頼みを送り直す」を押す"
+KEN_MIENAI = "前に券を頼んだアカウントを確かめられないので、元の接続に戻して枠を更新する"
 RIYUU = dict(
     live_login_unavailable="使用中のログインを読めない。いまのアカウントでログインし直す",
     live_identity_missing="使用中のログインからアカウントを見分けられない。いまのアカウントでログインし直す",
@@ -162,13 +165,30 @@ def ken_bun(g):
                 torikeshi="使うと、元に戻せない。")
 
 
+def ken_riyuu(o):
+    """再送の断りは、最初の券が使えたかどうかとは別。外から来た文は表示しない。"""
+    login = "ログインが切れているので、ログインし直してから"
+    l = {"auth_error": login, "token_stale": login,
+         "busy": "ほかの頼みを処理中なので、少し待ってから",
+         "rate_limited": "頼める回数の上限に達したので、少し待ってから",
+         "cooldown": "前のリセットを処理しているので、少し待ってから",
+         "unavailable": "いまは受け付けていないので、少し待ってから",
+         "request_expired": "送り直した頼みの期限が切れたので、枠を更新してから",
+         "owner_mismatch": "ログイン中のアカウントが違うので、元のアカウントに戻してから",
+         "offer_changed": "使える券が変わったので、枚数を確かめてから"}
+    for k in ("error_code", "outcome", "status"):
+        if w := l.get(str(o.get(k)).split(".")[-1]):
+            return w + "「同じ頼みを送り直す」を押す"
+    return KEN_MACHI
+
+
 def ken_kekka(o):
     st = o.get("status")
     r = o.get("outcome")
     if st == "used" or r in ("reset", "already_used", "alreadyRedeemed"):
         return kekka("tsukatta")
     if st == "unconfirmed" or r == "unconfirmed" or not (st or r):
-        return kekka("fumei", "券を使えたか分からない。「同じ頼みを送り直す」を押す")
+        return kekka("fumei", KEN_MACHI)
     if r in ("nothing_to_reset", "nothingToReset"):
         return kekka("modosu_nashi", "戻す使用量が無かったので、券は使われていない")
     if st == "no_ticket" or r in ("no_ticket", "noCredit"):
@@ -177,6 +197,13 @@ def ken_kekka(o):
          "owner_mismatch": CHIGAU, "auth_error": LOGIN, "token_stale": LOGIN,
          "cooldown": "前のリセットを処理している", "rate_limited": "いまは受け付けていない"}
     return dame("使えなかった。" + w.get(r or str(o.get("error_code")).split(".")[-1], "いまは受け付けていない"))
+
+
+def ken_akaunto(ai, mail):
+    """行の印は接続によって違う。照合用には AI とメール全体の印だけを残す。"""
+    if not isinstance(mail, str) or not re.fullmatch(r"[^@\s]+@[^@\s]+", mail.strip()):
+        return ""
+    return hashlib.sha256((ai + ":" + mail.strip().casefold()).encode()).hexdigest()
 
 
 class Kyoka:
@@ -261,9 +288,16 @@ class Kirikae:
 
     def kasaneru(self, x):
         with self.jou:
-            mata = self._okurinaoseru()
-            dekiru = {o["i"] for o in self._okuri.values() if o["mycmux"] == x["mycmux"]}
-            x.update(okurinaoseru={i: v for i, v in mata.items() if i in dekiru},
+            mata = {}
+            for g in x["l"]:
+                if "ken" not in g:
+                    continue
+                y, w = self._machi(g, x)
+                if y:
+                    mata[g["i"]] = self._botan(y)
+                elif w:
+                    g["ken"]["dame"] = w
+            x.update(okurinaoseru=mata,
                      kiji=dict(self.kiji), mae=dict(self.mae),
                      ugoku=[a for a, lock in self.kagi.items() if lock.locked() or a in self.h.login])
         for g in x["l"]:
@@ -319,8 +353,8 @@ class Kirikae:
                 return dame(TORENAI)
             if w := ken_nai(g):
                 return dame(w)
-            if g["i"] in self._okurinaoseru():
-                return dame("使えたかどうかを確かめられない。同じ頼みを送り直す")
+            if w := self._machi(g, x)[1]:
+                return dame(w)
             r = {"ken": ken_bun(g)}
         return self._shirushi(k, ai, a, g, tan, **r)
 
@@ -590,6 +624,35 @@ class Kirikae:
                 self._okuri.pop(rid, None)
                 self._mata.pop(rid, None)
 
+    def _botan(self, x):
+        rid = x["rid"]
+        if rid not in self._mata:
+            self._mata[rid] = secrets.token_urlsafe(18)
+        return {"r": self._mata[rid], "ai": x["ai"], "made": x["t"] + 600 * self.bai}
+
+    def _onaji(self, y, g):
+        """同じなら真、別と分かれば偽。照合できない時は新しい番号も出さない。"""
+        m = self.h.moto(g["i"])
+        a = ken_akaunto(g["ai"], m[2]) if m else ""
+        if y.get("aka") and a:
+            return y["aka"] == a
+        # 以前の記録や宛先が読めない時に、行の印だけで同じ人とは決めない。
+        return None
+
+    def _machi(self, g, x):
+        with self.jou:
+            self._okurinaoseru()
+            w = ""
+            for y in self._okuri.values():
+                if y["ai"] != g["ai"]:
+                    continue
+                same = self._onaji(y, g)
+                if same and (x["mycmux"] or g["ai"] == "Codex" and g["ima"] and g.get("cli")):
+                    return y, KEN_MACHI
+                if same is not False:
+                    w = KEN_MIENAI
+            return None, w
+
     def _okurinaoseru(self):
         with self.jou:
             l = {}
@@ -599,8 +662,7 @@ class Kirikae:
                     self._mata.pop(rid, None)
                     self._kiji(x["ai"], "枚数を確かめてから、もう一度押す")
                     continue
-                r = self._mata.setdefault(rid, secrets.token_urlsafe(18))
-                l[x["i"]] = {"r": r, "ai": x["ai"], "made": x["t"] + 600 * self.bai}
+                l[x["i"]] = self._botan(x)
             return l
 
     def ken(self, shi):
@@ -615,10 +677,14 @@ class Kirikae:
             # 同時押しだけ結果を共有する。読み直しに失敗した後の押し直しは新たに確かめる。
             if r not in self.shi or self.shi[r].kotae is not None:
                 a = self.h.ima()
-                g = self._ato(a, x["ai"], x["i"])
-                if not g or a["mycmux"] != x["mycmux"]:
-                    return dame("券を使ったときの接続に戻して「同じ頼みを送り直す」を押す")
-                self.shi[r] = Shirushi("ken_mata", x["ai"], {"i": x["ima"]}, g, x["tan"],
+                l = [g for g in a["l"] if g["ai"] == x["ai"]]
+                ima = [g for g in l if g["ima"]]
+                g = next((g for g in l if self._machi(g, a)[0] is x), None)
+                if not g or len(ima) != 1:
+                    return dame(KEN_MIENAI)
+                # 接続が同じ間は、最初の確認から使用中の人が替わっていないかも引き続き確かめる。
+                active = {"i": x["ima"]} if x["mycmux"] == a["mycmux"] and x["i"] == g["i"] else ima[0]
+                self.shi[r] = Shirushi("ken_mata", x["ai"], active, g, x["tan"],
                                        self.ban[x["ai"]], saisho=x)
         result = self._ichido(r, "ken_mata", self._ken)
         if result["k"] == "dame" and result["w"] == TORENAI:
@@ -630,8 +696,8 @@ class Kirikae:
         moto = s.saisho
         old = moto or s.tsugi["ken"]
         if moto:
-            if x["mycmux"] != moto["mycmux"]:
-                return dame("券を使ったときの接続に戻して「同じ頼みを送り直す」を押す")
+            if self._machi(g, x)[0] is not moto:
+                return dame(KEN_MIENAI)
             # 次の券の対象が違う場合も、初回に確認した枠だけで判断する。
             mae, ima = old.get("pct"), ken_pct(g, old["waku"])
             if (t.get("n") == old["n"] - 1 and type(mae) in (int, float)
@@ -650,12 +716,12 @@ class Kirikae:
             return dame(w)
         if not x["mycmux"] and (ai != "Codex" or not g["ima"]):
             return dame(TORENAI)
-        if not moto and g["i"] in self._okurinaoseru():
-            return dame("使えたかどうかを確かめられない。同じ頼みを送り直す")
+        if not moto and (w := self._machi(g, x)[1]):
+            return dame(w)
         provider, pid, mail = self.h.moto(g["i"])
         rid = moto["rid"] if moto else str(uuid.uuid4())
         base = dict(k="ken", ai=ai, i=g["i"], na=g["na"], rid=rid, tan=s.tan, ima=s.ima["i"],
-                    mycmux=x["mycmux"], n=t["n"], waku=t["waku"], pct=ken_pct(g))
+                    mycmux=x["mycmux"], aka=ken_akaunto(ai, mail), n=t["n"], waku=t["waku"], pct=ken_pct(g))
         record = dict(**base, t=time.time(), dan="okuru")
         self._nokosu(**record)
         self._kitai(record)
@@ -667,21 +733,25 @@ class Kirikae:
                 return self.kuchi.ken(kyoka, provider, pid, rid, mail)
             return self.kuchi.codex_ken(kyoka, rid)
 
+        o = {}
         try:
-            r = ken_kekka(WH.jikangire(yobu, 35 * self.bai))
+            o = WH.jikangire(yobu, 35 * self.bai)
+            r = ken_kekka(o)
         except KS.KakenaiError as e:
             r = dame(str(e))
         except Exception:
             r = ken_kekka({})
         # 送り直しが断られても、最初の頼みの成否は決まらない。記録にも未確定と残す。
         if moto and r["k"] not in ("tsukatta", "modosu_nashi", "ken_nashi"):
-            r = ken_kekka({})
+            r = kekka("fumei", ken_riyuu(o if isinstance(o, dict) else {}))
         ato = dict(**base, dan="kekka", kekka="unconfirmed" if r["k"] == "fumei" else r["k"])
         self._nokosu(**ato)
         with self.jou:
             self._kitai(ato)
             self._kiji(ai, r["w"])
-            if r["k"] == "fumei" and (y := self._okurinaoseru().get(g["i"])):
-                r.update(y)
+            if r["k"] == "fumei":
+                self._okurinaoseru()
+                if rid in self._okuri:
+                    r.update(self._botan(self._okuri[rid]))
         self._ato_de(s, r["k"], base)
         return r

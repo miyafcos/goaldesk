@@ -28,7 +28,8 @@ IRU = re.compile(r"""
     [\w]+\.(?:js|css)
   | (?:pc|iphone)\.html | icon\.svg | icon-180\.png | favicon\.ico
   | (?:agento|bunrui|cmd_yomi|dougu|fumi|fusekata|goaldesk_seki|haishin|hensei|ki_yomu|kidou|kinou_tsunagu|kishu|kitei|ko_hitokoto|ko_nagare|ko_yomu|kotoba|kura
-      |mitodoke|moderu|mono_e|naosu|naosu_ji|naosu_xl|noko|nyuuryoku|office|okuri|okuri_moto|seki_kagi|todokeru|tsuchi|tsunagari|ugoku_seki|yomu|yomu_hoka|zentei)\.py
+      |mitodoke|moderu|mono_e|mycmux_yomu|naosu|naosu_ji|naosu_xl|noko|nyuuryoku|office|okuri|okuri_arau|okuri_erabu|okuri_ji|okuri_kiroku|okuri_kotoba|okuri_moto
+      |seki_kagi|tanomi_ban|todokeru|tsuchi|tsunagari|ugoku_seki|yomu|yomu_hoka|zentei)\.py
   | kinou/\w+\.py | kinou/bridge/\w+\.py | kinou/mycmux_kuchi/(?:mycmux_agent_cli\.py|_moto\.txt)
   | bot/bot_(?:kidou|sv)\.py | bot/ga/\w+\.(?:js|css|json) | bot/sv/\w+\.py
 """, re.X)

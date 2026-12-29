@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 import ai_shurui as AS
 import jimae as JM
 import kako
+import kotoba as KO
 import kura as KU
 import moderu as MO
 import okuri as OK
@@ -343,7 +344,7 @@ class Nemuri:
         if s.ai != "Claude" or not s.k or len(subprocess.list2cmdline([*((N.get(s.sid) or {}).get("ken") or []), bun]).encode("utf-16-le")) // 2 > NAGASA:      # 引用符や絵文字は、1 字が 2 字分になる
             return False
         l = [y for y in self.td.okutta.get(s.id, []) if time.time() - y[1] < 300]
-        self.td.okutta[s.id] = [*l, (OK.tsumeru(bun), time.time(), s.k.path.stat().st_size)]
+        self.td.okutta[s.id] = [*l, [OK.tsumeru(bun), time.time(), s.k.path.stat().st_size, 0]]
         try:
             pid = self.okosu(s, bun)
         except Exception as e:
@@ -354,7 +355,7 @@ class Nemuri:
             return False
         t = time.time()
         while time.time() - t < 90:
-            if self.td._itta(s, bun, .5):
+            if self.td._itta(s, bun, self.td._te(s), .5):
                 return True
             if pid not in JM.ikiteru():
                 self.td.okutta[s.id] = l
@@ -404,7 +405,7 @@ class Nemuri:
         if p == "/api/kotaeru":
             if not s.k or not s.k.toi or s.k.toi["id"] != str(o["toi"]):
                 return {"ok": False, "w": TO.TOJITA}
-            w = TO.kotae_bun(s.k.toi["q"], o["k"])
+            w = KO.kotae_bun(s.k.toi["q"], o["k"])
             return td.okuru(i, w) if w else {"ok": False, "w": "選んだ番号が、選択肢に無い"}
         if p == "/api/okuru":
             return td.okuru(i, str(o["w"]), str(o.get("waza") or ""))

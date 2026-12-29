@@ -158,8 +158,10 @@ class Hikkoshi:
         if not SO.mycmux_iru():
             return []
         try:
-            return [x for x in self.hon._yomi(self.hon.gb.narabe) if x.get("agent_session_id") == sid]
-        except Exception:                        # noqa: BLE001
+            return [x for x in self.hon._yomi(self.hon.gb.narabe, 0.0) if x.get("agent_session_id") == sid]
+        except Exception as e:                   # noqa: BLE001
+            if not isinstance(e, RuntimeError):  # mycmux が応えないのとは違う
+                print("タブの一覧を読み損ねた", type(e).__name__, e, flush=True)
             return None
 
     def shimeru(self, p: str) -> bool | None:
