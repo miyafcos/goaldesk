@@ -142,4 +142,6 @@ python -X utf8 scripts/konnyuu.py <開発フォルダ> origin/master..master
 - GoalDesk は AGPL-3.0 (`LICENSE`)。PDF の表示に使う PyMuPDF が AGPL-3.0 なので、それに合わせた
 - `accounts/` は mycmux から取り込んだコードを含むので GPL-3.0 (`accounts/LICENSE`)。別のプログラムとして動く
 - アプリに入れた Rust の部品のライセンスは、`GoalDesk.app/Contents/Resources/LICENSE-buhin.txt` にまとめてある (`scripts/raisensu.py` が作る)。Python のパッケージの物は、それぞれの `*.dist-info` にある。入れた版は `scripts/requirements.txt` のとおりで、ソースは PyPI にある
+- bot のペットの絵 (`server/bot/ga/pets`) は [legeling/awesome-codex-pet](https://github.com/legeling/awesome-codex-pet) の物で、MIT か CC BY 4.0。作者とライセンスは `server/bot/ga/bot_pet_catalog.js` に書いてある。先頭の最大 6 コマを取り出し、余白と大きさを変えてある
+- 絵文字の一覧 (`server/bot/ga/emoji.json`) の日本語の読みは [Unicode CLDR](https://github.com/unicode-org/cldr) の物で、Unicode License v3 (`LICENSE-unicode.txt`)
 - Windows のアプリには、ビルドした PC のユーザー名がフォルダの場所として残る。社外に配る前に消す。Mac のアプリには残らない (`scripts/mac.sh` が調べて、残っていれば止まる)
