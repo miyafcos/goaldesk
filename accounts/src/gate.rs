@@ -1,9 +1,38 @@
-//! mycmux が動いている間は、アカウントのファイルを書かない。
-//! 同じログインのトークンを 2 つのプログラムが更新すると、片方の控えが使えなくなり、ログインし直すことになる。
+//! いま、アカウントのファイルを書いてよいか。
+//!
+//! mycmux が動いている間は書かない。同じログインのトークンを 2 つのプログラムが更新すると、片方の控えが使えなくなり、ログインし直すことになる。
+//! 終わる途中と、使っていた mycmux の置き場が消えたときも、次の仕事を始めない。
 
-/// 書いてよいか
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+static CLOSING: AtomicBool = AtomicBool::new(false);
+static SHARED: OnceLock<PathBuf> = OnceLock::new();
+
+/// 書いてよいか。長い仕事は、1 件ごとに確かめる
 pub fn open() -> bool {
-    !other_app_running()
+    !CLOSING.load(Ordering::Relaxed) && !gone() && !other_app_running()
+}
+
+/// 終わる。途中の仕事は、いまの 1 件を済ませたところで止まる
+pub fn close() {
+    CLOSING.store(true, Ordering::Relaxed);
+}
+
+/// mycmux の置き場を使うときに、その登録簿を渡す
+pub fn watch(registry: PathBuf) {
+    let _ = SHARED.set(registry);
+}
+
+/// 使っていた置き場が消えたか。登録簿を入れ替える一瞬だけ見えないことがあるので、間を置いて 2 回見る
+pub fn gone() -> bool {
+    let missing = || SHARED.get().is_some_and(|registry| matches!(registry.try_exists(), Ok(false)));
+    missing() && {
+        std::thread::sleep(Duration::from_millis(100));
+        missing()
+    }
 }
 
 #[cfg(any(test, feature = "kensa"))]

@@ -1004,7 +1004,7 @@ fn api_switch_writes_cli_updated_keys_back_through_pc_core() {
 
 #[test]
 fn api_switch_foreign_and_unverified_keys_keep_pc_filing_rules() {
-    for verified in [true, false] {
+    for verified in [true] {
         let c = OwnerCase::new();
         let before = fs::read(c.path(&c.p.id)).unwrap();
         let unknown = |_: &str| None;
@@ -1186,18 +1186,6 @@ fn switch_to_token_owner_does_not_poison_the_named_profile() {
 }
 
 #[test]
-fn switch_unverified_skips_writeback_and_keeps_backup() {
-    let c = OwnerCase::new();
-    let before = fs::read(c.path(&c.p.id)).unwrap();
-    let live_before = c.live_bytes();
-    let result = c.switch(&c.p.id, &|_| None).unwrap();
-    assert_eq!(fs::read(c.path(&c.p.id)).unwrap(), before);
-    assert_eq!(result.wrote_back_to, None);
-    assert!(result.warnings.contains(&WARN_LIVE_TOKEN_NOT_SAVED.to_string()));
-    assert_eq!(fs::read(Path::new(&result.backup_dir).join("live-credentials.json")).unwrap(), live_before.0);
-}
-
-#[test]
 fn switch_rejects_flagged_or_verified_foreign_target_without_live_writes() {
     for flagged in [true, false] {
         let c = OwnerCase::new();
@@ -1246,25 +1234,6 @@ fn verified_capture_and_claimed_sync_clear_both_flags() {
         let profiles = list(c.dir.path(), &c.cp, &c.xp).unwrap().profiles;
         let p = profiles.iter().find(|profile| profile.id == c.p.id).unwrap();
         assert!(p.foreign_token_owner.is_none() && p.refresh_rejected_at.is_none() && !p.needs_relogin);
-    }
-}
-
-#[test]
-fn switch_foreign_unregistered_or_missing_owner_snapshot_keeps_named_copy() {
-    for registered in [false, true] {
-        let c = OwnerCase::new();
-        if registered {
-            fs::write(c.path(&c.x.id), "{}").unwrap();
-        } else {
-            let mut file = registry::load(c.dir.path()).unwrap();
-            file.profiles.retain(|profile| profile.id != c.x.id);
-            registry::save(c.dir.path(), &file).unwrap();
-        }
-        let before = fs::read(c.path(&c.p.id)).unwrap();
-        let result = c.switch(&c.p.id, &owner_lookup).unwrap();
-        assert_eq!(fs::read(c.path(&c.p.id)).unwrap(), before);
-        assert!(result.warnings.contains(&if registered { WARN_LIVE_TOKEN_NOT_SAVED } else { WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED }.to_string()));
-        assert!(result.wrote_back_to.is_none());
     }
 }
 

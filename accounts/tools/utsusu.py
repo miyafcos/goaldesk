@@ -120,6 +120,152 @@ struct GeminiRequest<'a, S> {""", 1),
             after_switch: after_switch == Some(true),
         })).await
 """, 1),
+    # ---- ここから、ログインを失わないための直し。中身は cli_accounts/keep.rs・cli_accounts/keychain.rs・commands/usage/renewal.rs ----
+    ("cli_accounts/mod.rs", "mod registry;\nmod snapshot;\n", "pub(crate) mod keep;\nmod keychain;\nmod registry;\nmod snapshot;\n", 1),
+    # 控えられないログインが使用中なら、上書きせずに切り替えを断る
+    ("cli_accounts/mod.rs", "    if live.present {\n        let current = match single_file_copy {\n",
+     "    if keep::has_login_to_file(base, &live, single_file_copy.as_ref(), claude_paths)? {\n        let current = match single_file_copy {\n", 1),
+    ("cli_accounts/mod.rs", """                        Err(_) => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+                    }
+                }
+                ClaudeLiveFiling::ForeignUnregistered(_) => {
+                    warnings.push(WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED.to_string());
+                }
+                ClaudeLiveFiling::Unverified => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+""", """                        Err(_) => warnings.extend(keep::unfiled(base, &current, None, ERR_REGISTRY_SAVE_FAILED, WARN_LIVE_TOKEN_NOT_SAVED)?),
+                    }
+                }
+                ClaudeLiveFiling::ForeignUnregistered(_) => {
+                    warnings.extend(keep::unfiled(base, &current, None, keep::ERR_LIVE_LOGIN_UNREGISTERED, WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED)?);
+                }
+                ClaudeLiveFiling::Unverified => {
+                    let named = file.profiles.iter().find(|profile| profile.provider == provider && profile.identity_key == identity);
+                    warnings.extend(keep::unfiled(base, &current, named, keep::ERR_LIVE_LOGIN_UNSAVED, WARN_LIVE_TOKEN_NOT_SAVED)?);
+                }
+""", 1),
+    ("cli_accounts/tests.rs", "    for verified in [true, false] {\n        let c = OwnerCase::new();\n        let before",
+     "    for verified in [true] {\n        let c = OwnerCase::new();\n        let before", 1),
+    # Mac では、切り替える前の控えに Keychain の中身も入れる
+    ("cli_accounts/mod.rs", """grok_paths))
+        .map_err(|_| ERR_BACKUP_FAILED.to_string())?;
+""", """grok_paths))
+        .map_err(|_| ERR_BACKUP_FAILED.to_string())?;
+    keep::back_up_keychain(&backup, provider, claude_paths)?;
+""", 1),
+    # 使用中のアカウントでログインし直した物が控えにあれば、「もう使用中」と答えずに替える
+    ("cli_accounts/api.rs", "        && live_credentials_healthy(provider, &target.identity_key, codex_paths, grok_paths) {\n        return Err(ALREADY_ACTIVE.into());",
+     "        && live_credentials_healthy(provider, &target.identity_key, codex_paths, grok_paths)\n"
+     "        && !keep::renewal_is_waiting(base, &target, claude_paths, codex_paths, grok_paths) {\n        return Err(ALREADY_ACTIVE.into());", 1),
+    # MCP とプラグインのログインを残す。.claude.json は、動いている claude も書くので、書く直前に読み直す
+    ("cli_accounts/claude.rs", """    write_credentials(paths, &snapshot.credentials_text, &mut writer)
+        .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+""", """    let credentials = super::keep::with_shared_members(&snapshot.credentials_text, original_credentials.as_deref());
+    write_credentials(paths, &credentials, &mut writer)
+        .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+    let replaced = fs::read_to_string(&paths.claude_json).ok()
+        .and_then(|live| replace_top_level_member(&live, "oauthAccount", &snapshot.oauth_account_text).ok())
+        .unwrap_or(replaced);
+""", 1),
+    # Keychain に、128 文字を超えるログインを切らずに書く
+    ("cli_accounts/claude.rs", "CredentialStore::Keychain { service } => write_keychain_credentials(service, text),",
+     "CredentialStore::Keychain { service } => super::keychain::write(service, text),", 1),
+    ("cli_accounts/claude.rs", "let text = String::from_utf8_lossy(&output.stdout).trim().to_string();",
+     "let text = super::keychain::decode(String::from_utf8_lossy(&output.stdout).trim());", 1),
+    # 仕事の途中で mycmux が起動したら、書く前に止まる
+    ("cli_accounts/login_watch.rs", """                let base = base.to_path_buf();
+                let dir = watch.dir.clone();
+                let provider = watch.provider;
+                let label = watch.label.clone();
+""", """                if !crate::gate::open() {
+                    staging::cleanup_staging(&watch.dir);
+                    emit_failed(app, &watch.login_id, crate::commands::accounts::ERR_MYCMUX_RUNNING);
+                    return;
+                }
+                let base = base.to_path_buf();
+                let dir = watch.dir.clone();
+                let provider = watch.provider;
+                let label = watch.label.clone();
+""", 1),
+    ("commands/usage.rs", "    for index in processing_order(&rows, &priority) {\n",
+     "    for index in processing_order(&rows, &priority) {\n        if !crate::gate::open() { return Err(crate::commands::accounts::ERR_MYCMUX_RUNNING.into()); }\n", 1),
+    # トークンの更新は 1 本ずつ。頼む前に控えを読み直し、返ってきた物は書けるまで持っておく
+    ("commands/usage.rs", "/// Ceiling on outbound requests per poll,", "pub(crate) mod renewal;\n\n/// Ceiling on outbound requests per poll,", 1),
+    ("commands/usage.rs", """    tokens: &credentials::ClaudeTokens,
+    cooldown_key: &str,
+    fetch_count: &mut usize,
+) -> Result<String, FetchResult> {
+""", """    tokens: &credentials::ClaudeTokens,
+    cooldown_key: &str,
+    fetch_count: &mut usize,
+) -> Result<String, FetchResult> {
+    let _turn = state.refresh_lock.lock().await;
+    let tokens = &match renewal::claude(base, row, tokens).await? {
+        renewal::Next::Use(token) => return Ok(token),
+        renewal::Next::Renew(tokens) => tokens,
+    };
+""", 1),
+    ("commands/usage.rs", """    tokens: &credentials::CodexTokens,
+    old_refresh_token: &str,
+    cooldown_key: &str,
+    fetch_count: &mut usize,
+) -> Result<String, FetchResult> {
+""", """    tokens: &credentials::CodexTokens,
+    old_refresh_token: &str,
+    cooldown_key: &str,
+    fetch_count: &mut usize,
+) -> Result<String, FetchResult> {
+    let _turn = state.refresh_lock.lock().await;
+    let tokens = &match renewal::codex(base, row, tokens).await? {
+        renewal::Next::Use(token) => return Ok(token),
+        renewal::Next::Renew(tokens) => tokens,
+    };
+    let old_refresh_token = tokens.refresh_token.as_deref().unwrap_or(old_refresh_token);
+""", 1),
+    ("commands/usage.rs", "    let refreshed = match app.refresh_claude(state, &tokens.refresh_token).await {\n        Ok(value) => value,\n"
+     "        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, error).await),\n",
+     "    if !crate::gate::open() { return Err(renewal::unavailable(row)); }\n"
+     "    let refreshed = match app.refresh_claude(state, &tokens.refresh_token).await {\n        Ok(value) => value,\n"
+     "        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, &tokens.refresh_token, error).await),\n", 1),
+    ("commands/usage.rs", "    let refreshed = match refresh::refresh_codex(&state.http, old_refresh_token).await {\n        Ok(value) => value,\n"
+     "        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, error).await),\n",
+     "    if !crate::gate::open() { return Err(renewal::unavailable(row)); }\n"
+     "    let refreshed = match refresh::refresh_codex(&state.http, old_refresh_token).await {\n        Ok(value) => value,\n"
+     "        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, old_refresh_token, error).await),\n", 1),
+    ("commands/usage.rs", "    row: &PlannedRow,\n    cooldown_key: &str,\n    error: refresh::RefreshError,\n",
+     "    row: &PlannedRow,\n    cooldown_key: &str,\n    sent: &str,\n    error: refresh::RefreshError,\n", 1),
+    # 断られている間に控えが新しいログインに替わっていたら、「ログイン切れ」にしない
+    ("commands/usage.rs", "            remember_refresh_rejection(app, row).await;\n",
+     "            if !renewal::remember_rejection(app, row, sent).await {\n"
+     "                return FetchResult { usage: profile_usage(row, UsageRowState::Error, Some(ERROR_SNAPSHOT_CONFLICT), None) };\n            }\n", 1),
+    ("commands/usage.rs", """    F: FnOnce(&str) -> Result<String, String> + Send + 'static,
+{
+    let base = base.to_path_buf();
+    let profile_id = row.profile_id.clone();
+    let provider = row.provider;
+    let expected = expected_refresh_token.to_string();
+    match tokio::task::spawn_blocking(move || {
+        crate::cli_accounts::update_snapshot_tokens(
+            &base,
+            &profile_id,
+            provider,
+            &expected,
+            rewrite,
+        )
+    })
+    .await
+    {
+        Ok(Ok(SnapshotUpdate::Applied)) => SnapshotWrite::Applied,
+        Ok(Ok(SnapshotUpdate::Conflict)) => SnapshotWrite::Conflict,
+        Ok(Ok(SnapshotUpdate::NotFound)) | Ok(Err(_)) | Err(_) => SnapshotWrite::Unavailable,
+    }
+""", """    F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
+{
+    match renewal::write(base, row, expected_refresh_token, rewrite).await {
+        Ok(SnapshotUpdate::Applied) => SnapshotWrite::Applied,
+        Ok(SnapshotUpdate::Conflict) => SnapshotWrite::Conflict,
+        Ok(SnapshotUpdate::NotFound) | Err(_) => SnapshotWrite::Unavailable,
+    }
+""", 1),
 ]
 
 NUKU = [("commands/usage.rs", "check_summary_quota"),
@@ -128,7 +274,14 @@ NUKU = [("commands/usage.rs", "check_summary_quota"),
         ("commands/usage_privacy_tests.rs", "api_entry_failure_paths_reach_physical_logs_only_for_pc"),
         ("commands/usage_privacy_tests.rs", "run_failures"),
         ("commands/usage_privacy_tests.rs", "socket_result"),
-        ("commands/usage_privacy_tests.rs", "gemini_profile_gate_uses_initialized_profile_at_the_command")]
+        ("commands/usage_privacy_tests.rs", "gemini_profile_gate_uses_initialized_profile_at_the_command"),
+        # keep.rs の版に替えた関数と、控えられないログインを上書きするのを正しいとしているテスト
+        ("commands/usage.rs", "remember_refresh_rejection"),
+        ("cli_accounts/tests.rs", "switch_unverified_skips_writeback_and_keeps_backup"),
+        ("cli_accounts/tests.rs", "switch_foreign_unregistered_or_missing_owner_snapshot_keeps_named_copy")]
+
+# 定義だけを取り除く関数と、その数。呼ぶ所は KAERU で直してある
+TEIGI = [("cli_accounts/claude.rs", "write_keychain_credentials", 2)]
 
 
 def naosu(d: dict[str, str]) -> list[str]:
@@ -149,6 +302,11 @@ def naosu(d: dict[str, str]) -> list[str]:
                 d[f] = nuku_fn(d[f], re.findall(r"(?m)^[ \t]*(?:async )?fn (\w+)", d[f][:m.start()])[-1])
         except KeyError:
             dame.append(f"{f}: 関数 {na} が無い")
+    for f, na, n in TEIGI:
+        for _ in range(n):
+            d[f] = nuku_fn(d[f], na)
+        if re.search(rf"\b{na}\b", d[f]):
+            dame.append(f"{f}: 関数 {na} がまだ残っている")
     for f in d:
         if f.endswith(".rs"):
             d[f] = re.sub(r"(?m)^[ \t]*#\[tauri::command(?:\(async\))?\]\n", "", d[f])

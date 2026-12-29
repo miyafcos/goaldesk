@@ -135,7 +135,8 @@ pub(crate) fn switch_with_paths(
         .and_then(|token| lookup(&token))
         .is_some_and(|owner| owner.account_uuid == target.identity_key);
     if healthy && owner_verified
-        && live_credentials_healthy(provider, &target.identity_key, codex_paths, grok_paths) {
+        && live_credentials_healthy(provider, &target.identity_key, codex_paths, grok_paths)
+        && !keep::renewal_is_waiting(base, &target, claude_paths, codex_paths, grok_paths) {
         return Err(ALREADY_ACTIVE.into());
     }
     // Exactly the PC implementation: write-back, owner filing, backup,

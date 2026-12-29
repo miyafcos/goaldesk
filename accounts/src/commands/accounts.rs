@@ -13,17 +13,27 @@ use crate::cli_accounts::{
     login_watch::{LoginMode, LoginRegistry, LoginWatch, PendingLogin},
     staging, token_owner, CliProvider,
 };
+use super::usage::renewal;
 use crate::usage::{reset_tickets::ResetTicketOutcomeKind, UsageState};
 use crate::util::task::run_blocking;
 
 pub const ERR_MYCMUX_RUNNING: &str = "goaldesk.error.mycmux_running";
 const ERR_UNKNOWN: &str = "unknown command";
+const ERR_EXPIRED: &str = "cli_account.error.switch_expired";
+/// 切り替えようとした時に、どれかのログインを更新していて、待っても終わらなかった
+const ERR_REFRESHING: &str = "cli_account.error.login_refreshing";
+/// 使用中のログインが無いときだけ、と頼まれたのに、あった (読めないときも、あると見なす)
+const ERR_SIGNED_IN: &str = "cli_account.error.already_signed_in";
 
-/// 切り替えの順番を待つ長さ。これより待たされたら、頼んだ人の気が変わっているかもしれないので、切り替えない
-const WAIT: Duration = Duration::from_secs(20);
+/// 切り替えの順番を待つ長さ
+const WAIT: Duration = Duration::from_secs(12);
+/// 頼まれてからこれだけ過ぎたら、切り替えない。画面は 35 秒で失敗と出すので、そのあとに切り替わると、表示と食い違う
+const TOO_LATE: Duration = Duration::from_secs(28);
 
 /// 登録と使用中のログインを替える頼みは、1 つずつ順に進める
 static CHANGES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// Claude・Codex・Grok の枠も 1 つずつ取る。画面は AI ごとに同時に頼むが、1 回で 3 つとも取るので、待った方は取れたばかりの物で済む
+static READING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub async fn answer(app: &AppHandle, command: &str, args: &Value) -> Result<Value, String> {
     if !crate::gate::open() {
@@ -78,9 +88,15 @@ async fn usage(app: &AppHandle, args: &Value) -> Result<Value, String> {
     let fresh = args.get("refresh").and_then(Value::as_bool).unwrap_or(false);
     let report = match wanted {
         Some("gemini") => super::usage::get_account_usage(app.clone(), app.state(), Some(fresh), None, None, Some(true)).await?,
-        None | Some("claude" | "codex" | "grok") => super::usage::cli_usage(app.clone(), app.state(), fresh).await?,
+        None | Some("claude" | "codex" | "grok") => {
+            let _turn = READING.lock().await;
+            super::usage::cli_usage(app.clone(), app.state(), fresh).await?
+        }
         Some(_) => return Err(invalid(COMMAND)),
     };
+    if !crate::gate::open() {
+        return Err(ERR_MYCMUX_RUNNING.into()); // 途中で mycmux が起動した。取り残しがある
+    }
     let mut report = wire(report)?;
     if let (Some(wanted), Some(rows)) = (wanted, report.get_mut("accounts").and_then(Value::as_array_mut)) {
         rows.retain(|row| row["provider"] == wanted);
@@ -112,7 +128,12 @@ async fn switch(app: &AppHandle, args: &Value) -> Result<Value, String> {
     const COMMAND: &str = "account.switch";
     let provider = provider(args, COMMAND)?;
     let id = text(args, "profile_id", COMMAND)?.to_owned();
-    let outcome = switch_inner(app, provider, &id).await;
+    // アカウントを足したあと、使用中の物がまだ無ければ、そのまま使い始める。その判断は、書く直前にここでする
+    let first = args.get("only_if_signed_out").and_then(Value::as_bool).unwrap_or(false);
+    let outcome = switch_inner(app, provider, &id, first).await;
+    if outcome.as_ref().is_err_and(|error| error == ERR_MYCMUX_RUNNING) {
+        return Err(ERR_MYCMUX_RUNNING.into());
+    }
     // 返事に書く「いまのアカウント」は、切り替えの結果からでなく、読み直した物から取る
     let now = data_dir(app).and_then(|base| cli_accounts::list_resolved(&base)).and_then(wire).unwrap_or(Value::Null);
     let live = now["live"].as_array().and_then(|rows| rows.iter().find(|row| row["provider"] == json!(provider)));
@@ -145,18 +166,41 @@ async fn switch(app: &AppHandle, args: &Value) -> Result<Value, String> {
     }))
 }
 
-async fn switch_inner(app: &AppHandle, provider: CliProvider, id: &str) -> Result<cli_accounts::CliSwitchResult, String> {
+async fn switch_inner(app: &AppHandle, provider: CliProvider, id: &str, first: bool) -> Result<cli_accounts::CliSwitchResult, String> {
     let _activity = cli_accounts::api::switch_activity(provider, true)?;
-    let Ok(_turn) = tokio::time::timeout(WAIT, CHANGES.lock()).await else {
-        return Err("cli_account.error.switch_expired".into());
+    let start = tokio::time::Instant::now();
+    let Ok(_turn) = tokio::time::timeout_at(start + WAIT, CHANGES.lock()).await else {
+        return Err(ERR_EXPIRED.into());
+    };
+    // 更新の途中に替えると、使い終わった更新用トークンが使用中に入る
+    let state = app.state::<UsageState>();
+    let Ok(_renewal) = tokio::time::timeout_at(start + WAIT, state.refresh_lock.lock()).await else {
+        return Err(ERR_REFRESHING.into());
     };
     let base = data_dir(app)?;
+    let work = base.clone();
+    run_blocking("token flush", move || Ok(renewal::flush(&work))).await?;
+    if renewal::is_waiting(id) {
+        return Err(format!("cli_account.api.core_error:{}", cli_accounts::ERR_SNAPSHOT_UNAVAILABLE));
+    }
     cli_accounts::api::preflight_target(&base, provider, id)?;
     if provider == CliProvider::Claude {
         prewarm_claude(app, &base, Some(id)).await;
     }
+    if start.elapsed() > TOO_LATE {
+        return Err(ERR_EXPIRED.into());
+    }
+    if !crate::gate::open() {
+        return Err(ERR_MYCMUX_RUNNING.into());
+    }
     let id = id.to_owned();
-    run_blocking("account switch", move || cli_accounts::api::switch_resolved(&base, provider, &id)).await
+    run_blocking("account switch", move || {
+        let signed_out = |login: &cli_accounts::CliLiveLogin| login.provider != provider || (!login.present && login.error.is_none());
+        if first && !cli_accounts::list_resolved(&base)?.live.iter().all(signed_out) {
+            return Err(ERR_SIGNED_IN.into());
+        }
+        cli_accounts::api::switch_resolved(&base, provider, &id)
+    }).await
 }
 
 // ---------- リセット券 ----------

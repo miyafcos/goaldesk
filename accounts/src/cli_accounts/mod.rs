@@ -9,6 +9,8 @@ pub(crate) mod live_sync;
 pub(crate) mod login_watch;
 pub(crate) mod launch_tokens;
 pub(crate) mod account_homes;
+pub(crate) mod keep;
+mod keychain;
 mod registry;
 mod snapshot;
 pub(crate) mod staging;
@@ -654,7 +656,7 @@ fn switch_account_locked(
     let mut warnings = Vec::new();
     let mut wrote_back_to = None;
     let mut cleared_live_rejection = false;
-    if live.present {
+    if keep::has_login_to_file(base, &live, single_file_copy.as_ref(), claude_paths)? {
         let current = match single_file_copy {
             Some(copy) => copy,
             None => snapshot::StoredSnapshot::Claude(claude::capture(claude_paths)?.0),
@@ -702,13 +704,16 @@ fn switch_account_locked(
                         }
                         // Nothing was saved and nothing failed; still say who was in use.
                         Ok(OwnerFiling::KeptNewer) => wrote_back_to = Some(profile_id),
-                        Err(_) => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+                        Err(_) => warnings.extend(keep::unfiled(base, &current, None, ERR_REGISTRY_SAVE_FAILED, WARN_LIVE_TOKEN_NOT_SAVED)?),
                     }
                 }
                 ClaudeLiveFiling::ForeignUnregistered(_) => {
-                    warnings.push(WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED.to_string());
+                    warnings.extend(keep::unfiled(base, &current, None, keep::ERR_LIVE_LOGIN_UNREGISTERED, WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED)?);
                 }
-                ClaudeLiveFiling::Unverified => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+                ClaudeLiveFiling::Unverified => {
+                    let named = file.profiles.iter().find(|profile| profile.provider == provider && profile.identity_key == identity);
+                    warnings.extend(keep::unfiled(base, &current, named, keep::ERR_LIVE_LOGIN_UNSAVED, WARN_LIVE_TOKEN_NOT_SAVED)?);
+                }
             }
         }
     }
@@ -781,6 +786,7 @@ fn switch_account_locked(
 
     let backup = snapshot::backup_live_files(base, &paths_for(provider, claude_paths, codex_paths, grok_paths))
         .map_err(|_| ERR_BACKUP_FAILED.to_string())?;
+    keep::back_up_keychain(&backup, provider, claude_paths)?;
     match stored {
         snapshot::StoredSnapshot::Claude(stored) => claude::restore(claude_paths, &stored)?,
         snapshot::StoredSnapshot::Codex(stored) => codex::restore(codex_paths, &stored)?,

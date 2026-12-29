@@ -8,12 +8,24 @@ GoalDesk のアカウントの部品。Claude Code・Codex・Grok のログイ�
 
 写したファイルを手で直さない。`tools/utsusu.py` が、写す・直すを 1 回で行う。mycmux 側の修正を取り込むときも、これを流し直す。直した所は、そのファイルの `KAERU` (置き換え) と `NUKU` (取り除いたテスト) に、理由つきで書いてある。
 
-自分で書いた物: `src/main.rs`・`src/store.rs`・`src/commands/accounts.rs`・`src/cli_accounts/account_homes.rs`・`src/gate.rs`・`src/homes.rs`・`src/diag.rs`・`src/test_profile.rs`・`src/util/mod.rs`・`src/util/task.rs`・`tauri-shim/` (写したコードが使う `tauri` の名前だけを、ウィンドウなしで用意した物)。
+自分で書いた物: `src/main.rs`・`src/store.rs`・`src/commands/accounts.rs`・`src/commands/usage/renewal.rs`・`src/cli_accounts/account_homes.rs`・`src/cli_accounts/keep.rs`・`src/cli_accounts/keychain.rs`・`src/gate.rs`・`src/homes.rs`・`src/diag.rs`・`src/test_profile.rs`・`src/util/mod.rs`・`src/util/task.rs`・`tauri-shim/` (写したコードが使う `tauri` の名前だけを、ウィンドウなしで用意した物)。
 
 ## 置き場
 
 - mycmux に登録済みのアカウントがある PC では、mycmux の置き場 (`--shared`) をそのまま使う。ログインし直しは要らず、mycmux に戻しても続きから使える。使っている間は GoalDesk の置き場 (`--own`) へ控えを取り、mycmux の置き場が無くなったら控えの方だけを使う (`src/store.rs`)
-- mycmux が動いている間は、この部品は何も書かない (`src/gate.rs`)。同じログインのトークンを 2 つのプログラムが更新すると、片方の控えが使えなくなる
+- mycmux が動いている間は、この部品は mycmux の置き場にも、使用中のログインにも書かない (`src/gate.rs`)。同じログインのトークンを 2 つのプログラムが更新すると、片方の控えが使えなくなる。途中で mycmux が起動したら、更新用トークンを使う直前で止まる
+- 引数に `--copy` を付けると、mycmux の置き場を読んで GoalDesk の置き場へ控えを取るだけで終わる。mycmux が動いている間も、GoalDesk のサーバーが 5 分ごとに呼ぶ。mycmux をデータごと消したあとも、控えの方で続けられる
+- mycmux の置き場が動いている途中で消えたら、部品は `{"event": "gone"}` を出して終わる。サーバーが起動し直すと、控えの方で始まる
+
+## ログインを失わないための決まり
+
+更新用トークンは 1 回使うと無効になる。使ったあとの新しいトークンを書けなかったり、控えの無いログインを上書きしたりすると、ログインし直しになる。mycmux から写したコードには、それが起きる所があったので、次のように直した。
+
+- 更新は 1 本ずつ。始める前に、控えを読み直す (`src/commands/usage.rs`)
+- 更新で受け取ったトークンを書けなければ、書けるまで覚えておき、60 秒ごとに書き直す。覚えている間は、次の更新も切り替えもしない。終わるように言われても、書けるまで最長 60 秒待つ (`src/commands/usage/renewal.rs`)
+- 使用中のログインが、控えに無い (登録していない・控えに書けない・だれの物か分からない) ときは、切り替えを断る (`src/cli_accounts/keep.rs`)
+- 切り替えるときは、使用中の `.credentials.json` にある MCP サーバーとプラグインのログインを引き継ぐ。どちらにもあれば使用中の方、片方にしか無ければある方を残す (`src/cli_accounts/keep.rs`)
+- Mac の Keychain へは、切れない書き方で書き、読み戻して同じかを確かめる。違えば、前の値に戻す (`src/cli_accounts/keychain.rs`)
 
 ## ビルドとテスト
 
@@ -21,7 +33,8 @@ GoalDesk のアカウントの部品。Claude Code・Codex・Grok のログイ�
 cargo build --release
 cargo test                                                          # 写したコードのテストと、置き場のテスト
 cargo build --features kensa --target-dir target/kensa              # 検査用ビルド
-python -X utf8 kensa/tooshi.py                                      # 偽のアカウントと偽のサーバーで、通しで動かす
+python -X utf8 kensa/tooshi.py                                      # 偽のアカウントと偽のサーバーで、通しで動かす。ログインを失わないかの場面は kensa/nakusanai.py
+python3 -X utf8 kensa/keychain.py                                   # Mac だけ。使い捨てのキーチェーンに書いて読み戻す
 ```
 
 検査用ビルドは、`--home` で渡した偽のホームフォルダと `127.0.0.1:18990` だけを使い、本物のログイン・Keychain・サービスには触れない。ふつうのビルドは逆に、偽の物を渡す引数を持たない。
