@@ -56,7 +56,7 @@ def tooshi(d: Dai) -> None:
     miru("40 行の文が、1 字も変わらずに届く", r["ok"] and matsu(lambda: len(rep(oya)) > n, 30) and kiita(d, oya) == nagai, (r, kiita(d, oya)[:600], d.log()[-900:]))
     c, r = yaru(d, oya, "list")
     miru("セッションの中から、一覧を読める", c == 0 and [z["relation"] for z in r.get("sessions", [])] == ["self"], (c, r))
-    asu = str(tanomu("/api/tanomu", w="GAZOU\nASSHUKU: 60", n="圧縮中のセッション", ai="Claude").get("id") or "")
+    asu = str(tanomu("/api/tanomu", w="GAZOU\nASSHUKU: 900", n="圧縮中のセッション", ai="Claude").get("id") or "")
     e = matsu(lambda: ima().get(asu, {}).get("e"), 20) or [""]
     s, b = toru(f"/e/{e[0]}.jpg")
     miru("AI が開いた画像が出る", s == 200 and b.startswith(b"\xff\xd8"), (e, s, len(b), ima().get(asu)))
@@ -66,7 +66,7 @@ def tooshi(d: Dai) -> None:
     c, r = yaru(d, oya, f"start --prompt-file {sh}/spec.md --cwd {sh} --name 子のセッション --effort medium", 60)
     ko = str(r.get("id") or "")
     miru("別のセッションを始められる", c == 0 and ko, (c, r, d.log()[-1500:]))
-    z = matsu(lambda: (y := ima()).get(ko) and any(g.get("se") == ko for g in y[oya].get("ag") or []) and y, 15) or ima()
+    z = matsu(lambda: (y := ima()).get(ko) and any(g.get("se") == ko for g in y[oya].get("ag") or []) and y[ko].get("tano") and y, 60) or ima()      # 混んだ PC では、一覧を 1 回読むのに 8 秒かかる
     miru("始めたセッションが、親の「エージェント」に出る", any(g.get("se") == ko for g in z.get(oya, {}).get("ag") or []), z.get(oya, {}).get("ag"))
     miru("画面の名前と、頼んだ相手が分かる文が出る", z.get(ko, {}).get("t") == "子のセッション" and "【セッション「親のセッション」の AI から】" in str(z.get(ko, {}).get("tano")), z.get(ko))
     c, r = yaru(d, oya, f"wait {ko}", 30)

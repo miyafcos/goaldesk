@@ -86,6 +86,13 @@ class Kagi:
             self.l.extend(self.d.decode(os.read(0, 65536)))
         return self.l.popleft()
 
+    def aru(self) -> bool:
+        """もう届いていて、まだ読んでいない字があるか"""
+        if WIN:
+            import msvcrt
+            return bool(msvcrt.kbhit())
+        return bool(self.l or select.select([0], [], [], 0)[0])
+
     def __call__(self) -> str:
         c = self.tsugi()
         if WIN and c in "\x00\xe0":              # 矢印などは、2 字で来る
@@ -226,6 +233,7 @@ class Claude:
                     self.ran = self.ran[:-1]
                 elif c == "\n" or c >= " ":
                     self.ran += c
+            if not kagi.aru():                   # 本物と同じに、続けて届いた字はまとめて描く。1 字ごとに描くと、混んだ Windows で 40 行の文に 100 秒を超えてかかった (12/30)
                 self.egaku()
 
 
