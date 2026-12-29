@@ -25,6 +25,8 @@ Python は入れなくてよい (アプリに入れてある)。`claude`・`code
 
 ### Windows
 
+インストーラーはまだ配っていない。下の「ビルド」で作る。
+
 1. `GoalDesk-<版>-setup.exe` を実行する。管理者の権限は要らない
 2. 署名していないので「Windows によって PC が保護されました」と出る。「詳細情報」→「実行」で進む
 
@@ -144,4 +146,4 @@ python -X utf8 scripts/konnyuu.py <開発フォルダ> origin/master..master
 - アプリに入れた Rust の部品のライセンスは、`GoalDesk.app/Contents/Resources/LICENSE-buhin.txt` にまとめてある (`scripts/raisensu.py` が作る)。Python のパッケージの物は、それぞれの `*.dist-info` にある。入れた版は `scripts/requirements.txt` のとおりで、ソースは PyPI にある
 - bot のペットの絵 (`server/bot/ga/pets`) は [legeling/awesome-codex-pet](https://github.com/legeling/awesome-codex-pet) の物で、MIT か CC BY 4.0。作者とライセンスは `server/bot/ga/bot_pet_catalog.js` に書いてある。先頭の最大 6 コマを取り出し、余白と大きさを変えてある
 - 絵文字の一覧 (`server/bot/ga/emoji.json`) の日本語の読みは [Unicode CLDR](https://github.com/unicode-org/cldr) の物で、Unicode License v3 (`LICENSE-unicode.txt`)
-- Windows のアプリには、ビルドした PC のユーザー名がフォルダの場所として残る。社外に配る前に消す。Mac のアプリには残らない (`scripts/mac.sh` が調べて、残っていれば止まる)
+- Windows のアプリには、ビルドした PC のユーザー名がフォルダの場所として残る。ほかの人に配る前に消す。Mac のアプリには残らない (`scripts/mac.sh` が調べて、残っていれば止まる)
