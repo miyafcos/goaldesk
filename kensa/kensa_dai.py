@@ -184,6 +184,15 @@ def rep(i: str) -> list[str]:
     return [x[1] for x in ((zenbu().get("rep") or {}).get(i) or [0, []])[1]]
 
 
+def ryou(i: str) -> dict[str, Any]:
+    """会話 i の CTX (bu) と総額 (gaku)。サーバーが数え終わるまで待つ"""
+    def kiku() -> dict[str, Any] | None:
+        s, b = ko(f"/api/ryou?s={i}")
+        o = json.loads(b) if s == 200 else {"mada": s != 404}
+        return None if o.get("mada") else o
+    return matsu(kiku, 10) or {}
+
+
 # ---------- 偽の Claude で通しで動かす ----------
 def nise(na: str) -> Path:
     """kensa/<na>.rs をビルドした実行ファイル"""

@@ -13,7 +13,7 @@ from typing import Any
 
 import psutil
 
-from kensa_dai import WIN, Dai, dai, ima, matsu, miru, nise, owari, rep, tanomu, ugoku, zenbu
+from kensa_dai import WIN, Dai, dai, ima, matsu, miru, nise, owari, rep, ryou, tanomu, ugoku, zenbu
 
 NA = "Alacritty" if WIN else "kitty"
 
@@ -62,6 +62,7 @@ def tooshi(d: Dai) -> None:
     f, z = hiraku(d, bun, 1)
     i, pid = z["id"], int(z["tsu"].split(":")[1])
     miru("ふつうのターミナルのセッションが、一覧に出る", not z.get("ji") and bun in str(rep(i)), z)
+    miru("ほかのターミナルのセッションに、CTX と総額が出る", ryou(i).get("bu") == 10 and ryou(i).get("gaku", 0) >= .01, ryou(i))
     r = tanomu("/api/hikkoshi", k="hajimeru")
     miru("mycmux が無ければ、mycmux から移す頼みは断る", not r["ok"], r)
     r = tanomu("/api/hikkoshi", k="hoka")
@@ -76,6 +77,7 @@ def tooshi(d: Dai) -> None:
     x = matsu(lambda: (y := ima().get(i, {})).get("ji") and not y.get("yasu") and y, 10) or ima().get(i, {})
     miru("モデルと effort を引き継ぐ", x.get("mid") == "claude-opus-5-6" and x.get("ef") == "medium" and not x.get("yasu"), x)
     miru("名前が変わらない", x.get("t") == z["t"] == bun, (z["t"], x.get("t")))
+    miru("CTX と総額は、移す前の分から続く", ryou(i).get("bu") == 10 and ryou(i).get("gaku", 0) >= .02, ryou(i))
 
     f, z = hiraku(d, "SLEEP: 1", 2)
     j, pid2 = z["id"], int(z["tsu"].split(":")[1])

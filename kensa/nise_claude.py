@@ -111,7 +111,8 @@ class Claude:
         if ty == "user":
             o |= {"origin": {"kind": "human"}, "message": {"role": "user", "content": naka}}
         else:
-            o |= {"effort": self.ef, "message": {"role": "assistant", "model": self.mo, "stop_reason": owari, "content": naka}}
+            ryou = {"input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 40000, "output_tokens": 100}      # 上限 40 万の 10%。claude-opus-5-6 なら、返事 1 つが 0.01 ドル
+            o |= {"effort": self.ef, "message": {"id": "msg_" + uuid.uuid4().hex, "role": "assistant", "model": self.mo, "stop_reason": owari, "content": naka, "usage": ryou}}
         with open(self.f, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "\n")
 

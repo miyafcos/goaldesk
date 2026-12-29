@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from kensa_dai import PORT, Dai, dai, ima, matsu, miru, owari, rep, tanomu, ugoku
+from kensa_dai import PORT, Dai, dai, ima, matsu, miru, owari, rep, ryou, tanomu, ugoku
 
 
 def yaru(d: Dai, i: str, w: str, byou: float = 20) -> tuple[int, dict[str, Any]]:
@@ -49,6 +49,7 @@ def tooshi(d: Dai) -> None:
     oya = str(r.get("id") or "")
     miru("画面から、新しいセッションを始められる", r["ok"] and oya and matsu(lambda: rep(oya), 30), (r, d.log()[-1500:]))
     miru("頼んだ文が届き、返事が画面に出る", "親の仕事" in str(rep(oya)), rep(oya))
+    miru("CTX と総額が出る", ryou(oya).get("bu") == 10 and ryou(oya).get("gaku", 0) >= .01, ryou(oya))
     nagai, n = "\n".join(f"{x} 行目。長い文は、途中に区切りのキーを挟んで打つ。字が抜けても、増えてもいけない。" for x in range(1, 41)), len(rep(oya))
     r = tanomu("/api/okuru", s=oya, w=nagai)
     miru("40 行の文が、1 字も変わらずに届く", r["ok"] and matsu(lambda: len(rep(oya)) > n, 30) and kiita(d, oya) == nagai, (r, kiita(d, oya)[:600], d.log()[-900:]))
