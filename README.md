@@ -110,6 +110,7 @@ cd accounts && cargo test                                      # アカウント
 python -X utf8 kensa/kensa_massara.py      # CLI も記録も無い PC で起動して、画面を開く
 python -X utf8 kensa/kensa_ai.py           # セッションを始める。その中の AI が、別のセッションを始めて結果を待つ
 python -X utf8 kensa/kensa_hoka.py         # ふつうのターミナルのセッションを移す
+python -X utf8 kensa/kensa_ochiru.py       # PC が落ちたときのように全部を強制終了し、起動し直して続きから動かす
 python -X utf8 kensa/kensa_honmono.py      # 本物の Claude Code (一時フォルダへのコピー) を、偽の API につないで動かす。Windows だけ
 python -X utf8 kensa/kensa_app_win.py      # Windows のインストーラーで、入れる・開く・新しくする・外す
 python -X utf8 kensa/kensa_app_mac.py      # GoalDesk.app を、開く・新しくする・止める
