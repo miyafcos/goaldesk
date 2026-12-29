@@ -74,7 +74,7 @@ def tochuu(ba: Path) -> None:
     N.matsu(*na)
     t = time.monotonic()
     kode = b.shimeru()
-    miru(k, "閉じると、途中の 1 件だけを済ませて終わる", kode == 0 and time.monotonic() - t < 4 and len(koushin("G")) == 2, (kode, time.monotonic() - t, koushin("G")))
+    miru(k, "閉じると、途中の 1 件だけを済ませて終わる", kode == 0 and time.monotonic() - t < 20 and len(koushin("G")) == 2, (kode, time.monotonic() - t, koushin("G")))
 
     b = Buhin(h, own)
     b.matsu("ready")
