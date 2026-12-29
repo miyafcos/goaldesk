@@ -122,11 +122,14 @@ def utsusu(saki: Path) -> None:
 
 
 def ugoku(ne: Path, shita: bool = False) -> list[psutil.Process]:
-    """フォルダ ne の中のプログラムか、そこを指すコマンドのプロセス。shita = その下で動いている物も"""
+    """フォルダ ne の中のプログラムか、そこを指すコマンドのプロセス。shita = その下で動いている物も
+
+    process_iter は前に見たプロセスを覚えていて、番号を別のプログラムが使い回すと、exe() は前の物の場所を返す。is_running で、同じプロセスかを見る。
+    """
     r: dict[int, psutil.Process] = {}
     for p in psutil.process_iter():
         with contextlib.suppress(psutil.Error, OSError):
-            if str(ne).lower() in " ".join([p.exe(), *p.cmdline()]).lower() and p.pid != os.getpid():
+            if str(ne).lower() in " ".join([p.exe(), *p.cmdline()]).lower() and p.pid != os.getpid() and p.is_running():
                 r.update({x.pid: x for x in [p, *(p.children(recursive=True) if shita else [])]})
     return list(r.values())
 
