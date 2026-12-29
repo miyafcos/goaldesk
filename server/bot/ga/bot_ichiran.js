@@ -1,7 +1,7 @@
 /* グループと bot の並び。PC は左の列に 1 行ずつ、iPhone はホームの下に、最後の文と時刻を付けて出す。
    並びは、返事が来ても入れ替えない。固定した物だけを上に出す。 */
 ;(() => {
-  const {S,bot,bots,heyaL,tokoroL,shimauL,isH,dareka,esc,ne,bun,id,jobs,kao,bt,shirase,owa,jou,ms,now,time,jikan,hiW,route,fu} = BZ;
+  const {S,bot,shimauL,esc,ne,id,jobs,bt,shirase,owa,time,route} = BZ;
   const kazu = p => { const n = shirase(p); return n ? `<em class="bz-kz1" aria-label="知らせ ${n} 件">${n}</em>` : ''; };
   /* 自動の仕事があるときだけ、次にいつ動くかを出す。 */
   function tsugi(b) {
@@ -11,19 +11,7 @@
     const s = on.filter(x => x.itsu.k === 'jikoku').sort((a,c) => BZ.tsugiD(a.itsu)-BZ.tsugiD(c.itsu))[0];
     return s ? '次 ' + BZ.tsugiW(s) : BZ.itsuW(on[0]);
   }
-  /* その所のどこかで動いている物。 */
-  const ugoku = p => !isH(p) && BZ.ugoki(p) || (S.data.kai || []).find(u => u.h === p.id && u.k !== 'yaru');
-  const roko = (p,u,s) => { const a = isH(p) || u.b ? u.b && dareka(u.b).ai : BZ.ugoAi(p); return a ? BZ.roko(a,'li'+p.id,s) : ''; };
   const koko = p => route().a === p.id ? ' aria-current="true"' : '';
-  function gyou(p) {
-    const u = ugoku(p), n = kazu(p), mute = fu(p).mute ? `<i class="tk-mu" title="通知を止めている">${BZ.bellX}</i>` : '';
-    if (!IP) return `<li><a class="tk-lb${n ? ' on' : ''}" href="#bot/${p.id}"${koko(p)} title="${esc(p.na)}">${BZ.kaoP(p,26)}<b>${esc(p.na)}</b>${u ? `<span class="tk-ro" role="img" aria-label="動いている">${roko(p,u,16) || '<i></i>'}</span>` : ''}${mute}${n}</a></li>`;
-    const x = p.log?.findLast(y => y.jibun ? !('kiri' in y) : y.owari && y.b !== ''), k = x && !x.jibun && jou(x), dare = !x ? '' : x.jibun ? '自分　' : isH(p) && x.b ? dareka(x.b).na+'　' : '';
-    const w = u ? `${roko(p,u,15)}<span class="bz-ugo">${esc(u.w || '考えている')}</span>` : !x ? ne(isH(p) ? p.men.map(i => dareka(i).na).join('・') : p.yaku) :
-      (k === 'kiku' || k === 'ng' ? owa(k) : '') + esc(dare + BZ.hira(x));
-    const t = u?.t0 ? BZ.keika(ms(u.t0) || now()) : x ? `<time>${hiW(x.t) === '今日' ? jikan(x.t) : hiW(x.t)}</time>` : '';
-    return `<li><a class="bz-lb${n ? ' on' : ''}" href="#bot/${p.id}">${BZ.kaoP(p,46)}${n}<span class="bz-l1"><b>${esc(p.na)}</b>${mute}${t}</span><small class="bz-l2">${w}</small></a></li>`;
-  }
 
   /* 候補の文は「役目。見る所は A、B。作る物は C」と並んで届く。 */
   function wakeru(x) {
@@ -62,16 +50,16 @@
     return !l.length ? '' : `<section class="tk-ks tk-sma"><button type="button" class="tk-smb" data-a="shimauake" aria-expanded="${S.shimauO}">${IC.next}アーカイブ<b>${l.length}</b></button>${!S.shimauO ? '' :
       `<ul>${l.map(p => `<li class="bz-sm"><a href="#bot/${p.id}"${koko(p)}>${BZ.kaoP(p,26)}<span>${esc(p.na)}</span></a>${bt('modosu','戻す','',`data-i="${p.id}" aria-label="${esc(p.na)} を戻す"`)}</li>`).join('')}</ul>`}</section>`;
   }
-  const tasu = k => k === 'heya' ? `<a class="tk-pl" href="#bot/gurupu" aria-label="グループを作る" title="グループを作る">${IC.plus}</a>` : `<a class="tk-pl" href="#bot/tsukuru" data-a="shin" aria-label="bot を作る" title="bot を作る">${IC.plus}</a>`;
-  const kukaku = (na,l,k,kara = !l.length) => !l.length && !kara ? `<section class="tk-ks"><h2>${na}${tasu(k)}</h2></section>` : `<section class="tk-ks"><h2>${na}${k ? tasu(k) : ''}</h2>${l.length ? `<ul class="bz-li">${l.map(gyou).join('')}</ul>` : k === 'heya' ?
-    '<a class="tk-0" href="#bot/gurupu">bot を集めて、まとめて話す</a>' : '<a class="tk-0" href="#bot/tsukuru" data-a="shin">仕事を任せる bot を作る</a>'}</section>`;
+  const tasu = (k,wide=false) => {
+    const g = k === 'heya', label = g ? 'グループを作る' : 'bot を作る';
+    return `<a class="tk-pl" href="#bot/${g ? 'gurupu' : 'tsukuru'}"${g ? '' : ' data-a="shin"'} aria-label="${label}" title="${label}">${wide ? '<span>'+label+'</span><i></i>' : ''}${IC.plus}</a>`;
+  };
   /* 連絡 bot の入口は、この中の初めの header の直後に入る。 */
   function ichiran() {
-    const tome = tokoroL().filter(p => fu(p).tome), nokori = p => !fu(p).tome, narabi = () =>
-      (tome.length ? kukaku('固定',tome) : '') + (tokoroL().length ? kukaku('グループ',heyaL().filter(nokori),'heya',!heyaL().length) : '') + kukaku('bot',bots().filter(nokori),'bot',!bots().length) + shimauH();
+    const narabi = () => BZ.nrList(tasu,shimauH);
     if (IP) return '<header hidden></header>' + narabi();
     const r = route();
-    return `<header class="tk-hd">${BZ.sagasuI()}<a class="tk-lb tk-ho" href="#bot" data-a="ie"${r.a ? '' : ' aria-current="page"'}>${BZ.ie}<b>ホーム</b></a></header>${S.sagasu.trim() ? BZ.sagasuH() : narabi()}`;
+    return `<header class="tk-hd">${BZ.sagasuI()}<div class="nr-home"><a class="tk-lb tk-ho" href="#bot" data-a="ie"${r.a && r.a !== 'list' ? '' : ' aria-current="page"'}>${BZ.ie}<b>ホーム</b></a>${S.sagasu.trim() ? '' : BZ.nrFilter()}</div></header>${S.sagasu.trim() ? BZ.sagasuH() : narabi()}`;
   }
-  Object.assign(BZ,{ichiran,kazu,tsugiB:tsugi,candidates,moto,archived,previous,susumeH,gyouP:gyou});
+  Object.assign(BZ,{ichiran,kazu,tsugiB:tsugi,candidates,moto,archived,previous,susumeH,gyouP:p => BZ.nrRow(p)});
 })();

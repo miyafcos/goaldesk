@@ -8,7 +8,7 @@ function hanei(o){
   if (r.owari.length) { if (mkey() !== MK || fudaIma() !== FUDA) draw(1);      // 左から抜けるアニメーションの間も、宛先の欄は新しい並びに合わせておく
     let n = r.owari.length; r.owari.forEach(i => owaru(i, () => { if (!--n) kaku(); })); return; }
   if (r.retsu) { kaku(); return; }
-  if (r.seki.length) { irekae($('#seki'), KARI.map(kariHtml).join('') + SE.map(seki).join('')); if (!IP) takasa(); egaku(); if (okiku) drawOki(); }
+  if (r.seki.length || r.kaiwa.length || r.mi || (!SE.length && r.jun)) { const c = nbKaku(0)[0]; egaku(); if (c) nagare(); if (okiku) drawOki(); }
   if (r.jun || r.shou || r.teian || r.mi || ((r.seki.length || r.kaiwa.length) && (['ban', 'goal', 'seki', 'kaiwa'].includes(v) || (r.kaiwa.length && Date.now() - LOGT > 60000 && v === 'log')))) draw(1); else drawBar();
 }
 /* 送っている間は、短い間隔で取りに行く。届いたこと・動き出したことが、すぐ画面に出る。MIMAT = 次の読み込みの予約 (0 なら読み込み中) */

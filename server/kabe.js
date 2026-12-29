@@ -62,19 +62,19 @@ const okiKaku = (() => {
   addEventListener('resize', () => setTimeout(kaku)); return kaku;
 })();
 /* ---------- mycmux やふつうのターミナルで開いているセッションを、GoalDesk に移す。PC だけ ---------- */
-/* HIKI = 移している途中の様子 {n:まだの数, z:始めたときの数, l:[[会話, まだ移せない理由], …]}。HIKN = mycmux の、起動していないタブの数。読んでいない報告がある物 (ne) だけが、この一覧に出ている */
+/* HIKI = 移している途中の様子 {n:まだの数, z:始めたときの数, k:移す前に本人が閉じた数, l:[[会話, まだ移せない理由], …]}。HIKN = mycmux の、起動していないタブの数。読んでいない報告がある物 (ne) だけが、この一覧に出ている */
 let HIKI = null, HIKN = 0; const hikiNa = () => { const n = IP ? 0 : [...SK_.values()].filter(z => !z.soto && !z.yomenai && !z.ne).length, m = IP ? 0 : HIKN; return n && m ? `mycmux の ${n} 件と、起動していないタブ ${m} 件` : n ? `mycmux の ${n} 件` : m ? `mycmux の、起動していないタブ ${m} 件` : ''; };
-const hikiHoka = () => { const n = IP ? 0 : [...SK_.values()].filter(z => z.soto && !z.ji && !z.ne && !z.yomu && z.soto !== '場所が分からない').length; return n ? `ほかのターミナルの ${n} 件` : ''; };
+const hikiHokaL = () => IP ? [] : [...SK_.values()].filter(z => z.soto && !z.ji && !z.ne && !z.yomu && z.soto !== '場所が分からない'), hikiHoka = () => { const n = hikiHokaL().length; return n ? `ほかのターミナルの ${n} 件` : ''; };
 const hikiHtml = () => {
   if (!HIKI?.n) return [['hikkoshi', hikiNa()], ['hikihoka', hikiHoka()]].map(([k, w]) => w && `<button class="bt k" data-act="${k}">${w}を GoalDesk に移す</button>`).join('');
   const a = HIKI.l.filter(x => x[1] === '作業中').length, b = HIKI.l.filter(x => hikiW(x[0])).length;
   return `<span>GoalDesk に移している ${HIKI.z - HIKI.n} / ${HIKI.z} 件${a ? `。作業中の ${a} 件は、終わると移る` : ''}${b ? `。${b} 件は、まだ移せない` : ''}</span><button class="bt k" data-act="hikiyame">移すのをやめる</button>`; };
 /* まだ移せない理由。作業中の物は、待てば移るので出さない。一覧の、そのセッションの所に出す */
 const hikiW = i => { const w = HIKI?.l.find(x => x[0] === i)?.[1]; return w && w !== '作業中' ? `まだ移せない。${w}` : ''; };
-const hikiIre = (h, n) => { HIKN = n || 0; if (HIKI?.n && h && !h.n) { S.note = {w:`${h.z} 件を GoalDesk に移した`}; drawNote(); } HIKI = h || null; if (okiku) { irekae($('#oki .hkk'), hikiHtml()); okiKaku(); } };
+const hikiIre = (h, n) => { HIKN = n || 0; if (HIKI?.n && h && !h.n) { S.note = {w:h.z > h.k ? `${h.z - h.k} 件を GoalDesk に移した${h.k ? `。${h.k} 件は、移す前に閉じられていた` : ''}` : '移す前に、全部閉じられていた'}; drawNote(); } HIKI = h || null; if (okiku) { irekae($('#oki .hkk'), hikiHtml()); okiKaku(); } };
 const hikiOkuru = async k => { let r; try { r = await okuruS('api/hikkoshi', {k}); } catch { r = {ok:false, w:'サーバーに届かなかった'}; } if (!r.ok || k === 'yameru') { S.note = r.ok ? {w:esc(r.w)} : {w:`セッションを移せなかった。${esc(r.w)}`, dame:1}; drawNote(); } };
-const hikiHaji = (na, k) => ato5(`${na}を、手の空いた物から順に GoalDesk に移す`, () => hikiOkuru(k), () => {}, {w:'セッションを移し始める前に、画面が閉じた。まだ移していない', k:'hikkoshi'});
-const hikkoshi = () => hikiHaji(hikiNa(), 'hajimeru'), hikihoka = () => hikiHaji(hikiHoka(), 'hoka'), hikiyame = () => hikiOkuru('yameru');
+const hikiHaji = (na, k, ato = '') => ato5(`${na}を、手の空いた物から順に GoalDesk に移す${ato}`, () => hikiOkuru(k), () => {}, {w:'セッションを移し始める前に、画面が閉じた。まだ移していない', k:'hikkoshi'});
+const hikkoshi = () => hikiHaji(hikiNa(), 'hajimeru'), hikihoka = () => hikiHaji(hikiHoka(), 'hoka', hikiHokaL().some(z => z.utsu) ? '。入力欄や質問に書きかけた字は消える' : ''), hikiyame = () => hikiOkuru('yameru');
 /* 並べ方は 2 つ。画面に収める (幅をセッションの数で割る) か、縦に長く並べる。選んだほうを端末ごとに残す */
 const okiTate = () => ranYomu('oki-narabi') === 'tate';
 function okiHtml(){ return `<header><b>開いているセッション <span>${SK_.size}</span></b><span class="sg k" role="group" aria-label="並べ方">${[['', '画面に収める'], ['tate', '縦に長く並べる']].map(([k, w]) => `<button type="button" data-act="okinarabi" data-n="${k}" aria-pressed="${okiTate() === !!k}">${w}</button>`).join('')}</span><span class="hkk">${hikiHtml()}</span><span class="sp"></span><button class="bt k" data-act="oki">${IC.back}元の画面に戻る</button></header><div id="zz"></div>`; }

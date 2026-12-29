@@ -40,12 +40,19 @@
   }
   const sagasuP = () => `<div class="bz-w tk-sp" data-sc="w"><div class="tk-su"><a class="bz-maru" href="#bot" aria-label="ホームに戻る">${IC.back}</a>${sagasuI()}</div>${S.sagasu.trim() ? sagasuH() : ''}</div>`;
   /* 見つけた行を開く。まだ読んでいない古い会話は、その行の少し前から読む。 */
+  let jump = 0;
   function mitsuke(h,n,oya) {
-    const p = tokoro(h);
+    const p = tokoro(h), seq = ++jump, from = location.hash;
+    const active = () => seq === jump && S.live && from === location.hash && tokoro(h);
     if (!p) return;
     const wa = oya || (isH(p) ? n : ''), hiraku = () => { S.hikaru = n; go(`bot/${h}${wa ? '/s/'+wa : ''}`); };
     if (wa || BZ.miete(p,n)) return hiraku();
-    BZ.totteku(`/api/bot/heya/${h}?kara=${n}`).then(r => { S.furui.set(h,{saki:r.saki,rows:r.log}); hiraku(); },() => fail('会話を読めなかった。もう一度押してほしい'));
+    BZ.totteku(`/api/bot/heya/${h}?kara=${n}`).then(r => {
+      if (!active()) return;
+      if (!r.log?.some(x => x.id === n)) return fail('発言が見つかりません');
+      S.furui.set(h,{saki:r.saki,rows:r.log});
+      hiraku();
+    },() => { if (active()) fail('会話を読めなかった。もう一度押してほしい'); });
   }
   const sagasuT = () => { clearTimeout(toki); S.sagasu = ''; S.sl = null; };
   Object.assign(BZ,{sagasuT,sagasuKae,sagasuI,sagasuH,sagasuP,mitsuke});

@@ -71,31 +71,9 @@ q{quotes:none}
 .iro{color:var(--mi);font-size:13px;font-weight:700;min-height:28px}
 .iro:hover{text-decoration:underline}
 .se{position:relative;border-top:1px solid var(--kons);overflow:hidden}
-/* 1 行の高さ --sh は、席の数で決まる */
-.se>a{display:grid;grid-template-columns:calc((var(--sh,108px) - 17px)*1.6) minmax(0,1fr);gap:14px;padding:0 16px 0 18px;height:calc(var(--sh,108px) - 1px);align-items:center}
-.se .tx{height:calc(var(--sh,108px) - 9px)}
-.se .ob svg{top:auto;bottom:-2px}
 .se>a:hover,.se.mite>a{background:var(--kon2)}
 .se.atarashi>a{background:var(--kon3)}
 .se>a:focus-visible{outline-offset:-3px}
-.tx{display:flex;flex-direction:column;min-width:0;position:relative}
-/* 動いた時間は、帯の左に置く。案件の名前は、席の名前と同じ行に入るときだけ出す */
-.se .nm{align-items:flex-start}
-.se .na{display:flex;flex-wrap:wrap;gap:0 9px;flex:1;min-width:0;height:22px;overflow:hidden}
-.se .na b{flex:0 1 auto;max-width:100%;line-height:22px}
-.se .na i{line-height:22px;font-size:13px;white-space:nowrap;margin-left:auto}
-.naga .na{height:auto}
-.naga .na b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.naga .na i{display:none}
-.naga .say{-webkit-line-clamp:1}
-.se .nm .ai{flex:none;margin-top:3px}
-.un{display:flex;align-items:center;gap:0 10px;margin-top:auto;min-width:0}
-.un>*{flex:none}
-.un>i{display:none;font-style:normal;font-size:13px;color:var(--usu);white-space:nowrap}
-.ngi .un>i{display:block}
-.un time{min-width:60px;color:var(--usu);font-size:12px;white-space:nowrap}
-.un>b{display:none;font-weight:400;font-size:12px;color:var(--usu2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.un .ob{flex:1;min-width:0;margin:0}
 .nm{display:flex;align-items:center;gap:7px;min-width:0}
 .nm b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .nm time{color:var(--usu);font-size:12px;white-space:nowrap}
@@ -118,36 +96,6 @@ td.ori,th.ori,td .ori,th .ori{overflow-wrap:break-word}
 .ob .me{stroke:#fff;stroke-width:3}
 .shizu .sc,.tome .sc{filter:saturate(.2) brightness(.66)}
 .shizu .say,.tome .say,.shizu .say b,.tome .say b{color:var(--mi);font-weight:700}
-/* 席が増えて 1 行が低くなったとき。1: 名前と言葉を 1 行ずつ。2: 右に、数と帯を重ねて置く。時間は外す */
-#ima [data-mitsu="1"] .nm b,#ima [data-mitsu="1"] .say,#ima [data-mitsu="2"] .nm b,#ima [data-mitsu="2"] .say{-webkit-line-clamp:1}
-#ima [data-mitsu="1"] .say{margin-top:0}
-#ima [data-mitsu="1"] .ob{height:15px}
-#ima .hiku .shizu .say{padding-right:86px}
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .na b{display:block;white-space:nowrap}
-#ima [data-mitsu="2"] .na{height:17px}
-#ima [data-mitsu="2"] .na i{font-size:12px;line-height:17px}
-#ima [data-mitsu="2"] .shizu .say{padding-right:0}
-/* 席が 2 つまで。手元を大きく出す */
-#ima [data-mitsu="9"] .se>a{grid-template-columns:minmax(0,1fr);gap:13px;height:auto;padding:16px 18px 14px}
-#ima [data-mitsu="9"] .tx{height:auto}
-#ima [data-mitsu="9"] .na{height:auto}
-#ima [data-mitsu="9"] .na b{font-size:15.5px;white-space:normal}
-#ima [data-mitsu="9"] .say{font-size:14px;margin:3px 0 10px;-webkit-line-clamp:2}
-#ima [data-mitsu="2"] .se>a{grid-template-columns:min(72px,calc((var(--sh) - 7px)*1.6)) minmax(0,1fr);gap:11px}
-#ima [data-mitsu="2"] .tx{display:grid;grid-template-columns:minmax(0,1fr) 88px;gap:0 12px;align-content:center;height:auto}
-#ima [data-mitsu="2"] .nm b{font-size:13px;line-height:17px}
-#ima [data-mitsu="2"] .nm .ai{width:14px;height:14px;margin-top:2px}
-#ima [data-mitsu="2"] :is(.un time,.un>i,.kz){display:none}
-#ima [data-mitsu="2"] .un{grid-column:2;grid-row:1/3;flex-direction:column;align-items:stretch;justify-content:center;gap:1px;margin:0}
-#ima [data-mitsu="2"] .un>b{display:block;text-align:right;line-height:14px}
-#ima .sema :is(.na,.nm b,.na i){line-height:16px;height:16px}
-#ima .sema .say{line-height:14px;min-height:14px}
-#ima [data-mitsu="2"] .say{grid-row:2;font-size:12px;line-height:15px;min-height:15px;margin:0}
-#ima [data-mitsu="2"] .un .ob{flex:none;height:14px}
-#ima [data-mitsu="2"] .shizu .un{visibility:hidden}
-@media (max-width:1560px){.ngi:has(.kiku) .un time{display:none}}
-/* 左の欄が狭い幅では、低い行の帯をしまって、題に幅を全部回す。境は、欄が狭くなる幅 (totonoe.css の 1800px) と同じにする */
-@media (max-width:1800px){#ima [data-mitsu="2"] .se .tx{grid-template-columns:minmax(0,1fr)}#ima [data-mitsu="2"] .se .un{display:none}}
 .tobu{position:fixed;z-index:60;box-shadow:0 0 0 1px var(--sen2),0 6px 16px rgba(10,18,28,.18);pointer-events:none}
 
 @keyframes orosu{from{transform:translateY(-46px);opacity:0}}
@@ -694,7 +642,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 2px}
 body{--kiw:0px;--kmw:0px}
 body[data-v=goal]{--kiw:380px}
 body[data-v=goal].task{--kmw:372px}
-body[data-v=ban]{--kiw:304px;--kmw:384px}
+body[data-v=ban]{--kmw:384px}
 body:is([data-v=ban],[data-v=goal]) #men{overflow:hidden;margin-bottom:0}
 body.nashi1{--kiw:0px!important;--kmw:0px!important}
 body.nashi1 #men{overflow:auto;margin-bottom:var(--kh,120px)}
@@ -720,15 +668,7 @@ body.nashi1 #men{overflow:auto;margin-bottom:var(--kh,120px)}
 .ke>a>.ma:has(time){display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
 .ma>span{overflow:hidden;text-overflow:ellipsis}
 .ma .iso{color:var(--ban);font-weight:700}
-body[data-v=ban] .ki{background:#fff}
-body[data-v=ban] .ki .ke>a{padding:7px 14px 7px 18px;grid-template-columns:60px minmax(0,1fr)}
-body[data-v=ban] .ki .ke .cb{width:60px;box-shadow:0 0 0 1px var(--sen2)}
-body[data-v=ban] .ki .ke>a>.ma{grid-column:2}
-body[data-v=ban] .ki section{border:0;padding-bottom:4px}
-body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 /* 稼働中へ移る直前に見ていた件。実線の枠 = いま開いている、点線の枠 = さっきまで開いていた */
-.ki .ke.moto>a{outline:2px dashed var(--sub);outline-offset:-2px;border-radius:9px}
-.ki .ke.moto>a:focus-visible{outline-style:solid}
 
 /* 見る物が複数あるとき */
 .ftab{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
@@ -789,33 +729,11 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 .ef:hover{background:var(--haku)}
 
 /* ---------- 左: 動いている ---------- */
-#mede{display:flex;justify-content:space-between;gap:0 10px;align-self:flex-end;width:var(--ow,200px);min-width:max-content;margin:0 16px 4px 0;color:var(--usu);font-size:12px;line-height:16px}
-#mede span:last-child{color:var(--shiro);transform:translateX(35%)}
-/* いまの線。「いま」の字から、全部の席の帯を通す */
 #seki{position:relative}
-#seki::after{content:"";position:absolute;right:16px;top:0;bottom:0;width:2px;background:var(--shiro);opacity:.28;pointer-events:none}
-#seki[data-mitsu="9"]::after,#seki:has(.nashi)::after,#seki[data-mitsu="2"]::after{display:none}
-.se :is(.nm,.say){padding-right:12px}
 .ob svg{right:0}
-.skd .ob::after,.se .ob::after{right:0}
+.skd .ob::after{right:0}
 .ob .nn{fill:var(--ao);opacity:.34;stroke:none}
-#ato{margin-top:auto;padding:14px 18px 18px;color:var(--usu);font-size:12px;border-top:1px solid var(--kons);display:grid;gap:8px;justify-items:start}
-#ato .lk{color:var(--usu);font-size:12px}
-#ato .atol{display:flex;flex-wrap:wrap;gap:4px 18px}
-.hanrei2{display:flex;flex-wrap:wrap;gap:3px 16px}
-.hanrei2 span{display:inline-flex;align-items:flex-end;gap:6px;line-height:16px}
-.hanrei2 path{fill:none;stroke:var(--ao);stroke-width:1.8}
-.hanrei2 .lo{opacity:.72}
-.hanrei2 .up{stroke:var(--aoh);stroke-width:2.2}
-.hanrei2 .me{stroke:#fff;stroke-width:3}
-.kari>div{display:grid;grid-template-columns:calc((var(--sh,108px) - 17px)*1.6) minmax(0,1fr);gap:14px;padding:0 16px 0 18px;min-height:64px;align-items:center}
 .aki3{background:none;border:1.5px dashed var(--kon3)}
-.kari .say span{font-variant-numeric:tabular-nums}
-/* 頼んだ直後の行には帯と時間が無い。題と「始めている」に幅を全部使い、題は 2 行まで出す */
-#ima #seki .kari :is(.tx,.na){display:block;height:auto}
-#ima #seki .kari .na b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}
-#ima [data-mitsu="2"] .kari>div{grid-template-columns:min(72px,calc((var(--sh) - 7px)*1.6)) minmax(0,1fr);gap:11px}
-@media (max-width:1800px){body:not(.t-hidari) #ima #seki .kari>div{grid-template-columns:min(60px,calc((var(--sh,68px) - 9px)*1.6)) minmax(0,1fr);gap:10px;padding:0 16px 0 14px}}
 
 /* 場面 (480×300) */
 .b-e,.b-kami,.b-te{width:480px;height:300px;position:relative;overflow:hidden}
@@ -883,17 +801,15 @@ body[data-v=ban] .ki .ke [aria-current]{background:var(--haku)}
 .cb,.vr:hover .cb{outline:0}
 
 /* 動いている印は、帯と同じ間隔で動く */
-@media (min-width:2100px){body[data-v=ban]{--kiw:340px;--kmw:440px}body[data-v=goal]{--kiw:420px}body[data-v=goal].task{--kmw:420px}}
-@media (max-width:1800px){body[data-v=goal]{--kiw:340px}body[data-v=goal].task{--kmw:340px}body[data-v=ban]{--kiw:280px;--kmw:356px}.kimeru{padding:20px 20px 40px}.mono{padding:18px 24px 24px}}
-@media (max-width:1560px){body{grid-template-columns:300px minmax(0,1fr)}#tokei{display:none}body[data-v=goal]{--kiw:286px}body[data-v=goal].task{--kiw:260px;--kmw:300px}body[data-v=ban]{--kiw:232px;--kmw:300px}.kimeru{padding:16px 16px 32px}.mono{padding:14px 20px 20px}
+@media (min-width:2100px){body[data-v=goal]{--kiw:420px}body[data-v=goal].task{--kmw:420px}}
+@media (max-width:1800px){body[data-v=goal]{--kiw:340px}body[data-v=goal].task{--kmw:340px}.kimeru{padding:20px 20px 40px}.mono{padding:18px 24px 24px}}
+@media (max-width:1560px){body{grid-template-columns:300px minmax(0,1fr)}#tokei{display:none}body[data-v=goal]{--kiw:286px}body[data-v=goal].task{--kiw:260px;--kmw:300px}.kimeru{padding:16px 16px 32px}.mono{padding:14px 20px 20px}
  .ka a{grid-template-columns:206px 184px 108px minmax(0,1fr) 74px 40px;gap:14px}.de .cb{width:50px;margin-left:-22px}.lh,.lane{grid-template-columns:200px minmax(0,1fr) 124px}.hanrei{padding-left:200px}.kg2{grid-template-columns:minmax(0,1fr) 210px;gap:32px}.skb{grid-template-columns:minmax(0,1fr) 280px;gap:22px}.find input{width:170px}
 }
-@media (max-height:980px){.se .ob{height:22px}.se .say{margin-top:1px}}
 @media (min-width:2100px){body{grid-template-columns:480px minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* 1 行だけ出すときは、行の終わりまで使う */
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .say{display:block;white-space:nowrap;text-overflow:ellipsis}
 .gy>.kara1{min-height:58px}
 .kara1 .ks{display:none}
 .kara1 .im{grid-column:3}
@@ -1056,8 +972,8 @@ a.op{display:block;color:inherit;text-decoration:none}
 .yl{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:18px}
 /* 前提を、中身の横に並べる */
 .nara{display:none}
-body.narabe{grid-template-columns:minmax(0,1fr);--kiw:0px!important}
-.narabe #ima,.narabe .ki{display:none}
+body.narabe{--kiw:0px!important}
+.narabe .gk>.ki{display:none}
 .narabe .gk{grid-template-columns:minmax(0,1fr)}
 .narabe .gk .dai{grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--kmw)}
 .narabe .nara{display:block;overflow:auto;min-width:0;border-left:1px solid var(--sen);padding:20px 28px 24px 34px;margin-bottom:var(--kh,120px)}
@@ -1197,13 +1113,9 @@ h1:has(>.hata){padding-left:33px;text-indent:-33px}
 .ip .mt{gap:4px 3px}.ip .mt>i,.ip .mt .j-mada,.ip .mt .ic{width:18px;height:18px}
 .ip .hanrei3{padding:2px 16px 12px;border-bottom:0;gap:5px 14px}
 .ip .lh>.hanrei4{display:flex;padding:8px 0 2px}.ip .lh .hanrei4 i{display:inline-block}
-/* していることの行数は、いまの画面と同じにする (席が少ないときは 2 行、多いときと名前が長いときは 1 行) */
 .say[data-say]{align-items:flex-start}
 .say[data-say]>.ic{margin-top:.18em}
 .say[data-say]>.iw{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:wrap}
-.naga .say[data-say]>.iw{-webkit-line-clamp:1}
-.ip .naga .say[data-say]>.iw{-webkit-line-clamp:2}
-#ima :is([data-mitsu="1"],[data-mitsu="2"]) .say[data-say]>.iw{display:block;white-space:nowrap}
 .say[data-say]>.ia{line-height:inherit}
 
 .find input{width:250px}
@@ -1307,3 +1219,150 @@ h1:has(>.hata){padding-left:33px;text-indent:-33px}
 .oktl .zq-sh ul{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:16px 28px}
 .oktl .zq-yo{white-space:normal;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;margin-top:2px}
 @media (max-width:1560px){.okt{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(220px,280px);gap:0 24px}.okt.enashi{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.okt-fa{grid-column:1/3;grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin-top:14px}#oki .okt-fa h3{grid-column:1/-1}.okt .zq-e{grid-column:3;grid-row:1/3}}
+
+/* ---------- 左の欄。見出しのタブで「稼働中」と「要確認」を切り替え、「両方」で並べる (gorupc.js の HD) ----------
+   両方の並べ方は、画面の幅が 1801px から上なら横に 2 列 (body の data-hd に yoko)、1800px までは左の 1 列の中で上下に半分ずつ (tate)。
+   片方だけのときは、どちらを出しても同じ幅。--iw = 左の欄の幅、--yw = 横に 2 列のときの要確認の幅 (前の白い一覧と同じ幅。狭めると、行からゴールの名前が消える) */
+body{--iw:416px;--yw:304px}
+@media (min-width:2100px){body{--iw:480px;--yw:340px}}
+body.u-hidari{--iw:min(var(--u-hidari),30vw)}
+body:not([data-hd~=ryou],[data-hd~=you]) #you,body[data-hd~=you]:not(.t-hidari) #ima{display:none}
+@media (min-width:1001px){
+ body[data-hd~=ryou][data-hd~=yoko]:not(.ip,.narabe,.t-hidari){grid-template-columns:var(--iw) var(--yw) minmax(0,1fr)}
+ body[data-hd~=tate]:not(.ip,.narabe,.t-hidari){grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ body[data-hd~=tate]:not(.ip,.narabe,.t-hidari) #migi{grid-column:2;grid-row:1/3}
+ body.t-hidari #you{display:none}
+}
+/* 面は稼働中と同じ黒。切り替えても、並べても、1 つの欄に見える */
+#you{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--kon);color:var(--shiro)}
+[data-hd~=yoko] #you{border-left:1px solid var(--kon3)}
+[data-hd~=tate] #you{border-top:1px solid var(--kon3)}
+#you>.ki{display:block;flex:1;min-height:0;padding-bottom:0;scroll-padding:8px 0;border:0;background:none;scrollbar-color:var(--kon3) transparent}
+#you>.ki .nai{padding:18px;color:var(--usu)}
+/* 見出し。稼働中と要確認で同じ帯を使い、切り替えても、並べても、タブとボタンの場所が動かない。
+   選んでいる側の線は、上のタブと同じで帯の下の端に引く。「動きなし」「止めた」はいつも 2 段目に出す */
+#you>header{flex:none;display:flex;align-items:center}
+body:not(.ip) :is(#ima,#you)>header{container:hdm/inline-size}
+body[data-hd]:not(.ip,.t-hidari) :is(#ima,#you)>header{gap:6px;min-height:56px;padding:0 14px 0 18px}
+#you>header .kb2{margin:0 -2px 0 -8px}
+:is(#ima,#you)>header .sp{display:none}
+:is(#ima,#you)>header .hd-t{align-self:stretch;flex:none;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:0 8px;font-size:16px;font-weight:700;line-height:1.3;white-space:nowrap;color:var(--usu);cursor:pointer;margin-left:6px;border:solid transparent;border-width:3px 0}
+:is(#ima,#you)>header .hd-t[data-gawa=ima]{display:grid;grid-template-columns:auto auto}
+:is(#ima,#you)>header .hd-t[data-gawa=you]{margin-left:14px}
+body:not(.ip) :is(#ima,#you)>header .iro{grid-area:2/1/3/3;justify-self:start;min-height:18px;line-height:18px;margin:0;white-space:nowrap}
+body:not(.ip) :is(#ima,#you)>header .iro+.iro{grid-area:2/3}
+:is(#ima,#you)>header .hd-t.on{color:var(--shiro);border-bottom-color:var(--shiro)}
+:is(#ima,#you)>header .hd-t:not(.on):hover{color:#fff}
+:is(#ima,#you)>header :focus-visible{outline-color:var(--ao)}
+.hd-t>button{display:inline-flex;align-items:center;gap:8px;font:inherit;color:inherit}
+.hd-t .kazu{display:contents}
+#you .hd-t[data-gawa=ima]>button .ic{color:var(--ao)}
+:is(#ima,#you) .hd-t[data-gawa] b{min-width:24px;height:22px;padding:0 7px;border-radius:11px;background:var(--ban);color:#fff;font-size:13px;line-height:22px;text-align:center;font-variant-numeric:tabular-nums}
+:is(#ima,#you) .hd-t[data-gawa=ima] b{background:var(--aos);justify-self:start}
+:is(#ima,#you) .hd-t[data-gawa] b.zero{background:var(--kon3);color:var(--usu2)}
+.hd-r{flex:none;margin-left:auto;min-height:30px;padding:3px 11px;border:1px solid var(--kon3);border-radius:8px;font-size:13px;color:var(--usu2)}
+.hd-r:hover{border-color:var(--usu);color:#fff}
+.hd-r[aria-pressed=true]{background:var(--kon3);color:#fff}
+/* 両方のときは、それぞれの列の上に、その列の名前だけを出す */
+[data-hd~=ryou]:not(.t-hidari) .hd-t{cursor:default;border-color:transparent!important}
+[data-hd~=ryou] #ima>header .hd-t[data-gawa=you],[data-hd~=ryou] #you>header :is(.kb2,.hd-t[data-gawa=ima],.hd-r){display:none}
+[data-hd~=ryou] #you>header .hd-t{margin-left:0}
+/* 上の帯に移した時計と「開いているセッション」。帯の幅 (bar。左右の余白を除く) が足りないときは、検索の欄を縮める → 時計を外す → ボタンを 2 行にする、の順に詰める。
+   左の欄と要確認の列を、手で広げられる上限まで広げても、横にはみ出さない (obi_tashika.py) */
+body:not(.ip) #bar{container:bar/inline-size}
+body:not(.ip) #bar>#tabs{flex:none}
+body:not(.ip) #bar>.find{flex:0 1 auto;min-width:96px}
+body:not(.ip) #bar>.find input{min-width:0}
+body:not(.ip) #bar>#michi:empty{display:none}
+#bar #tokei{color:var(--sub)}
+#bar #okib{flex:none;width:auto;white-space:nowrap}
+/* つながりが切れた知らせが帯に出ている間は、時計と「開いているセッション」を先に外す */
+@container bar (max-width:1060px){.kire #bar>#tokei{display:none}}
+@container bar (max-width:940px){#bar #tokei,.kire #bar>#okib{display:none}}
+@container bar (max-width:800px){#bar #okib{white-space:normal;width:min-content;line-height:1.3;text-align:center;padding:4px 10px}#bar>.sp{margin-right:-26px}}
+/* ゴールの中で会話を開いている (gonaka)。幅はゴールの画面と同じ物を使う */
+body.gonaka:not(.ip){--kmw:392px}
+#men .ki .gokoko{background:var(--aou)}
+#men .ki .mz-g.gokoko>a{background:var(--aou);border-radius:9px}
+@media (max-width:1800px){body.gonaka:not(.ip){--kmw:clamp(256px,19vw,320px)}}
+/* ゴールの一覧の行。印と数が、数字の途中で折れないようにする */
+body:not(.ip) .mz-g .n2 :is(.mz-ai small,.iso,.kdn){white-space:nowrap}
+@media (min-width:1801px){body:not(.ip) .mz-g .n2{gap:6px}body:not(.ip) .mz-g .n2 .mz-su{min-width:20px}}
+/* 左に 2 列並べているときの、ゴールの一覧と右の欄 */
+@media (min-width:1801px) and (max-width:2099px){
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari,.mz-hiro)[data-v=goal]{--kiw:280px!important}
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari):is(.mz-on,.gonaka,.task)[data-v=goal]{--kmw:300px!important}
+ /* 中央が狭い画面と同じくらいの幅になるので、余白も狭い画面と同じ 20px にする */
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari)[data-v=goal]{--yoh:20px}
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari)[data-v=goal] .mono{padding-inline:20px}
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari)[data-v=goal] .mono:has(.kwn)>.naka{margin-inline:-20px;padding-inline:20px}
+ /* 成果物のタブが 3 個以上のときも、狭い画面と同じように「パスコピー」「開く」をアイコンだけにする */
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari,.hiroi)[data-v=goal] .mono:has(.ftab>:nth-child(3)) .fvbar>.bt{width:34px;padding:0}
+ body[data-hd~=yoko]:not(.ip,.narabe,.t-hidari,.hiroi)[data-v=goal] .mono:has(.ftab>:nth-child(3)) .fvbar>.bt>span{display:none}
+ [data-hd~=yoko] .mz-bo1{padding-inline:16px 14px;gap:8px}
+ [data-hd~=yoko] .mz-g>a{padding-left:16px}
+ [data-hd~=yoko] .mz-g .n2 .kdn{padding-inline:7px}
+}
+@media (min-width:1801px){
+ body.u-ichiran-goal2[data-hd~=yoko]:not(.ip,.nashi1,.mz-hiro,.t-ichiran,.t-hidari)[data-v=goal]{--kiw:min(var(--u-ichiran-goal2),24vw)!important}
+ body.u-migi-goal2[data-hd~=yoko]:not(.ip,.nashi1,.t-migi,.t-hidari)[data-v=goal]{--kmw:min(var(--u-migi-goal2),36vw)!important}
+ body.t-ichiran[data-hd~=yoko]:not(.ip,.t-hidari)[data-v=goal]{--kiw:0px!important}
+ body.t-migi[data-hd~=yoko]:not(.ip,.t-hidari)[data-v=goal]{--kmw:0px!important}
+}
+/* 「広げる」の間は、横に並べた要確認の列もたたむ。広がる幅は、いままでと同じになる */
+@media (min-width:1001px){
+ body.hiroi[data-hd~=yoko]:not(.ip,.narabe,.t-hidari){grid-template-columns:var(--iw) minmax(0,1fr)}
+ body.hiroi[data-hd~=yoko] #you{display:none}
+}
+/* 閉じた細い帯。稼働中と要確認の件数を縦に並べる。押すと、その側を開く */
+@media (min-width:1001px){
+ .t-hidari #ima>header .hd-t[data-gawa]{align-self:auto;display:flex;flex-direction:column;align-items:center;gap:2px;margin:0;font-size:12px;border:0;cursor:pointer;color:var(--shiro)}
+ .t-hidari #ima>header .hd-t[data-gawa=you]>button .ic,.t-hidari #ima>header .hd-r{display:none}
+}
+@media (max-width:1800px){
+ body[data-hd]:not(.ip,.t-hidari) :is(#ima,#you)>header{min-height:48px;padding-inline:14px 10px;gap:6px}
+ :is(#ima,#you)>header .hd-t{margin-left:4px;font-size:15px;column-gap:5px}
+ :is(#ima,#you)>header .hd-t[data-gawa=you]{margin-left:8px}
+ body:not(.ip) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}
+ #you .hd-t>button>i,:is(#ima,#you) .hd-t[data-gawa=you]>button .ic{display:none}
+ :is(#ima,#you) .hd-t[data-gawa] b{min-width:22px;height:20px;line-height:20px;padding:0 6px;font-size:12px}
+ .hd-r{min-height:28px;padding:2px 8px;font-size:12px}
+}
+/* 幅 1000px までは、会話を見ているときだけ左の欄を出す。ゴール・bot・ログの画面では、いままでと同じで左の欄を出さない。「開いているセッション」も、いままでと同じで出さない */
+@media (max-width:1000px){
+ body:not(.ip,.narabe)[data-v=seki]{grid-template-columns:236px minmax(0,1fr)}
+ body[data-hd~=tate]:not(.ip,.narabe)[data-v=seki]{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+ body[data-hd~=tate]:not(.ip,.narabe)[data-v=seki] #migi{grid-column:2;grid-row:1/3}
+ body:not(.ip,.narabe,[data-hd~=you])[data-v=seki] #ima{display:flex}
+ body:not([data-v=seki]) #you{display:none}
+ :is(#ima,#you)>header .kb2{display:none}
+ #bar #okib{display:none}
+ body[data-hd]:not(.ip) :is(#ima,#you)>header{min-height:48px;padding:0 8px 0 12px;gap:4px}
+ :is(#ima,#you)>header .hd-t{margin-left:0;font-size:14px;column-gap:4px}
+ :is(#ima,#you)>header .hd-t[data-gawa=you]{margin-left:8px}
+}
+/* 左の欄を手で狭めたとき。帯の幅 (hdm。左右の余白を除く) を見て、印を外す → 要確認の件数を 2 段目に回す → 字を小さくする、の順に詰める。200px (狭められる下限) でもはみ出さない */
+@media (min-width:1801px){
+ @container hdm (max-width:346px){
+  body:not(.ip,.t-hidari,[data-hd~=ryou]) .hd-t>button>:is(i,.ic){display:none}
+  body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you) .hd-t{margin-left:4px;font-size:15px;column-gap:5px}
+  body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you) .hd-t[data-gawa=you]{margin-left:8px}
+  body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .kb2{margin-left:-12px}
+  body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .hd-r{margin-right:-4px}
+ }
+}
+@media (min-width:1001px){
+ /* 桁数が増えて横に収まらないときは、件数を次の段へ送る。 */
+ body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .hd-t[data-gawa=you]{flex-shrink:1;min-width:min-content}
+ @container hdm (max-width:396px){body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}}
+ @container hdm (max-width:260px){body:not(.ip,.t-hidari) :is(#ima,#you)>header .iro+.iro{grid-area:3/1/4/3}}
+ @container hdm (max-width:194px){body:not(.ip,.t-hidari,[data-hd~=ryou]) :is(#ima,#you)>header .hd-t[data-gawa=ima]{display:flex;width:min-content}}
+ @container hdm (max-width:228px){
+  body:not(.ip,.t-hidari) .hd-t>button>:is(i,.ic){display:none}
+  body:not(.ip,.t-hidari) :is(#ima,#you) .hd-t[data-gawa]{margin-left:0;font-size:13px;column-gap:4px}
+  body:not(.ip,.t-hidari) :is(#ima,#you)>header .iro{font-size:12px}
+  body:not(.ip,.t-hidari) :is(#ima,#you)>header .hd-r{padding-inline:5px}
+ }
+}
+/* 幅を変えるつまみ。Tab で入ると青い線が出る。色を使わない設定 (ハイコントラスト) のときは、この枠が見える */
+body:not(.ip) .tsumami:focus-visible{outline:2px solid transparent}

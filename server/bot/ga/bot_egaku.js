@@ -66,11 +66,17 @@
     if (!soko.has(el)) { ro.observe(el); el.addEventListener('scroll',() => { const x = soko.get(el); x.owari = el.scrollHeight - el.scrollTop - Math.max(x.h,el.clientHeight) < (x.h === el.clientHeight ? 24 : 60); if (el.scrollTop < 300) BZ.maeYomu(el); },{passive:true}); }
     soko.set(el,{owari:owariKa(el),h:el.clientHeight});
   }
+  // iPhone のトークは、スクロール領域の上端が見出しの下に重なる。
+  function visibleTop(el,top = el.getBoundingClientRect().top) {
+    if (!IP || el.dataset.sc !== 'lo') return top;
+    const bar = el.closest('.bz-ipk')?.querySelector('.bz-ih');
+    return bar ? Math.max(top,bar.getBoundingClientRect().bottom) : top;
+  }
   function savePos() {
     const name = S.page.split('/')[1] || '';
     for (const el of all('[data-sc]')) {
-      const k = el.dataset.sc, end = owariKa(el), ue = el.getBoundingClientRect().top;
-      const l = el.scrollTop > 0 ? all('[data-r]',el).map(e => [e.dataset.r,e.getBoundingClientRect()]).filter(x => x[1].bottom > ue && x[1].top < ue + el.clientHeight).map(([r,x]) => [r,x.top - ue]) : [];
+      const k = el.dataset.sc, end = owariKa(el), ue = el.getBoundingClientRect().top, first = visibleTop(el,ue);
+      const l = el.scrollTop > 0 ? all('[data-r]',el).map(e => [e.dataset.r,e.getBoundingClientRect()]).filter(x => x[1].bottom > first && x[1].top < ue + el.clientHeight).map(([r,x]) => [r,x.top - ue]) : [];
       pos.set(k === 'ra' ? k : k === 'w' ? S.page : name + ':'+k,{top:el.scrollTop,end,nokori:nokori(el),l});
     }
   }
@@ -102,29 +108,29 @@
   function piH(el) {
     const x = todoita.get(tT(el)), waku = q('.tk-pi',el.parentElement);
     if (!x || !waku) return;
-    const w = el.getBoundingClientRect();
+    const w = el.getBoundingClientRect(), top = visibleTop(el,w.top);
     let ue = false, saki = '';
     for (const e of all('.tk-m[data-r]',el)) {
       const r = e.dataset.r, y = x.l.has(r) && e.getBoundingClientRect();
       if (!y) continue;
-      if (y.top < w.bottom - 24 && y.bottom > w.top + 24) x.l.delete(r);
-      else if (!saki) { saki = r; ue = y.top < w.top; }
+      if (y.top < w.bottom - 24 && y.bottom > top + 24) x.l.delete(r);
+      else if (!saki) { saki = r; ue = y.top < top; }
     }
     if (!saki) x.l.clear();
     put(waku,saki ? `<button type="button" data-a="shita" data-n="${saki}"${ue ? ' class="ue"' : ''}>${IC.next}新しい返事 ${x.l.size} 件</button>` : '');
   }
   function shita(btn) {
     const el = q('.bz-lo',btn.closest('.bz-kw')), e = q(`[data-r="${btn.dataset.n}"]`,el);
-    if (e) el.scrollTop += e.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+    if (e) el.scrollTop += e.getBoundingClientRect().top - visibleTop(el) - 12;
     piH(el);
   }
   /* たたんだ返事の頭を見せる。終わりまで読んでからたたむと、その返事が上へ消える。 */
   function atama(sc,n) {
-    const el = all('.bz-lo').find(e => e.dataset.sc === sc), e = el && q(`[data-r="${n}"]`,el), y = e ? e.getBoundingClientRect().top - el.getBoundingClientRect().top : 0;
+    const el = all('.bz-lo').find(e => e.dataset.sc === sc), e = el && q(`[data-r="${n}"]`,el), y = e ? e.getBoundingClientRect().top - visibleTop(el) : 0;
     if (y < 0) el.scrollTop += y - 12;
   }
   /* 押すとすぐ決まるボタン。描き直しで動いた物と出たばかりの物は、押した人が見ていた物と違う事があるので、0.5 秒は受けない。 */
-  const KIMARU = ['kotae','yaru','yaranai','tomeru','tsuzuki','tsuzukeru','hazusu','shimau','mou','ugokasu','ghazu'].map(a => `[data-a=${a}]`).join();
+  const KIMARU = ['kotae','yaru','yaranai','tomeru','tsuzuki','tsuzukeru','hazusu','shimau','mou','ugokasu','ghazu','storage'].map(a => `[data-a=${a}]`).join();
   let ugoitaT = new Map();
   const basho = () => new Map(all(KIMARU).map(e => { const r = e.getBoundingClientRect(); return [key(e),[r.left,r.top]]; }));
   function kuraberu(mae) {
@@ -156,7 +162,7 @@
         // 画面より長い返事が着いたら、終わりでなく始めを見せる。
         const hajime = okutta || !last || atarashii;
         el.scrollTop = el.scrollHeight - el.clientHeight - (hajime ? 0 : last.nokori);  // 描き直すだけのときは、終わりからの距離を変えない
-        const e = hajime && gyou.at(-1), ue = e ? e.getBoundingClientRect().top - el.getBoundingClientRect().top : 0;
+        const e = hajime && gyou.at(-1), ue = e ? e.getBoundingClientRect().top - visibleTop(el) : 0;
         if (ue < 0) el.scrollTop += ue - 12;
         if (!changed && atarashii && e?.matches('.tk-m:not(.tk-ji,.tk-ug)')) e.classList.add('bz-kita');  // 着いた返事だけ、1 回だけ薄い所から出す
         saigo.set(sk,n);
@@ -169,7 +175,7 @@
   }
   /* ホームと、作る画面。PC では左の並びを残したまま、右に出す。 */
   function iriguchi(page,r) {
-    const naka = r.a === 'tsukuru' ? BZ.tsukuru : r.a === 'gurupu' ? BZ.gurupu : IP && r.a === 'sagasu' ? BZ.sagasuP : null;
+    const naka = r.a === 'storage' && S.data.storage && BZ.storage ? BZ.storage : r.a === 'tsukuru' ? BZ.tsukuru : r.a === 'gurupu' ? BZ.gurupu : IP && r.a === 'sagasu' ? BZ.sagasuP : null;
     if (IP) return naka ? put(page,naka()) : BZ.home(page);
     put(page,'<div class="bz-he bz-he2"><nav class="bz-ra" data-sc="ra" aria-label="グループと bot の一覧"></nav><div class="bz-nk2"></div></div>');
     put(q('.bz-ra'),BZ.ichiran());
@@ -204,6 +210,7 @@
       S.atara = new Set(b ? BZ.midokuL(b).map(x => x.id) : []);
       S.deta = new Set();
       S.machiJ = null;
+      if (!sameBot) S.nrReturn = b && /^#bot\/list\/(machi|new|active|auto)$/.test(S.page) ? S.page.slice(4) : '';
       if (r.a !== 'sagasu' && !sameBot) S.sagasuKara = S.page === '#bot/sagasu' ? r.a : '';
       BZ.yobuTojiru();
       S.edit = S.kesu = false;

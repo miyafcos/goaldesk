@@ -12,14 +12,20 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import threading
 import time
 import urllib.request
 from pathlib import Path
-import ai_shurui as AS
 from typing import Any
 
-from okuri_kotoba import SUUJI
+import ai_shurui as AS
+
+# 外の台本が kinou だけを検索先にしていても、送信側と同じ文を読む。
+V4 = str(Path(__file__).resolve().parents[1])
+if V4 not in sys.path:
+    sys.path.insert(0, V4)
+from okuri_kotoba import SUUJI  # noqa: E402
 
 GROK_K = Path.home() / ".grok" / "sessions"
 

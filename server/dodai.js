@@ -13,7 +13,7 @@ const hm = t => { const m = Math.floor(t) - HI0(t); return `${Math.floor(m / 60)
 const dt = t => `${dd(t)}(${wd(t)}) ${hm(t)}`;
 /* 今日の物は時刻だけ、昨日より前は日付から */
 const dtk = t => HI0(t) === HI0(NOW()) ? hm(t) : dt(t);
-const naga = m => m < 1 ? '1分' : m < 60 ? `${Math.round(m)}分` : `${Math.floor(m / 60)}時間${Math.round(m % 60) ? Math.round(m % 60) + '分' : ''}`;
+const naga = m => { const n = Math.max(1, Math.round(m)); return n < 60 ? `${n}分` : `${Math.floor(n / 60)}時間${n % 60 ? n % 60 + '分' : ''}`; };
 const byou = s => s < 60 ? `${Math.floor(s)}秒` : s >= 3600 ? `${Math.floor(s / 3600)}時間${Math.floor(s % 3600 / 60)}分` : `${Math.floor(s / 60)}分${String(Math.floor(s % 60)).padStart(2, '0')}秒`;
 /* 動画の中の時刻 */
 const byou2 = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

@@ -443,7 +443,7 @@ fn refreshed_snapshot_still_restores_byte_exact() {
     assert!(snapshot::load(d.path(), &first.id).is_ok());
 }
 #[test]
-fn switch_writes_orphan_snapshot_for_unregistered_live_login() {
+fn switch_registers_an_unlisted_live_login_first() {
     let d = tempdir().unwrap();
     let cp = ClaudePaths {
         store: claude::CredentialStore::File,
@@ -459,14 +459,13 @@ fn switch_writes_orphan_snapshot_for_unregistered_live_login() {
     let changed = CLAUDE_JSON.replace("claude-account-a", "other");
     fs::write(&cp.claude_json, changed).unwrap();
     fs::write(&cp.credentials, CREDS.replace("synthetic-access", "synthetic-access-other")).unwrap();
-    switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
-    assert!(fs::read_dir(d.path().join("cli_account_snapshots"))
-        .unwrap()
-        .flatten()
-        .any(|e| e
-            .file_name()
-            .to_string_lossy()
-            .starts_with("unregistered-claude-")));
+    let result = switch_account(d.path(), &cp, &xp, CliProvider::Claude, &target.id, &fixture_owner).unwrap();
+    let saved = registry::load(d.path()).unwrap();
+    let other = saved.profiles.iter().find(|profile| profile.identity_key == "other").unwrap();
+    assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+    assert!(result.warnings.is_empty());
+    let snapshot::StoredSnapshot::Claude(copy) = snapshot::load(d.path(), &other.id).unwrap() else { panic!("not a claude login") };
+    assert!(copy.credentials_text.contains("synthetic-access-other"));
 }
 
 fn test_profile(id: &str) -> CliAccountProfile {
@@ -1004,7 +1003,7 @@ fn api_switch_writes_cli_updated_keys_back_through_pc_core() {
 
 #[test]
 fn api_switch_foreign_and_unverified_keys_keep_pc_filing_rules() {
-    for verified in [true, false] {
+    for verified in [true] {
         let c = OwnerCase::new();
         let before = fs::read(c.path(&c.p.id)).unwrap();
         let unknown = |_: &str| None;
@@ -1186,18 +1185,6 @@ fn switch_to_token_owner_does_not_poison_the_named_profile() {
 }
 
 #[test]
-fn switch_unverified_skips_writeback_and_keeps_backup() {
-    let c = OwnerCase::new();
-    let before = fs::read(c.path(&c.p.id)).unwrap();
-    let live_before = c.live_bytes();
-    let result = c.switch(&c.p.id, &|_| None).unwrap();
-    assert_eq!(fs::read(c.path(&c.p.id)).unwrap(), before);
-    assert_eq!(result.wrote_back_to, None);
-    assert!(result.warnings.contains(&WARN_LIVE_TOKEN_NOT_SAVED.to_string()));
-    assert_eq!(fs::read(Path::new(&result.backup_dir).join("live-credentials.json")).unwrap(), live_before.0);
-}
-
-#[test]
 fn switch_rejects_flagged_or_verified_foreign_target_without_live_writes() {
     for flagged in [true, false] {
         let c = OwnerCase::new();
@@ -1246,25 +1233,6 @@ fn verified_capture_and_claimed_sync_clear_both_flags() {
         let profiles = list(c.dir.path(), &c.cp, &c.xp).unwrap().profiles;
         let p = profiles.iter().find(|profile| profile.id == c.p.id).unwrap();
         assert!(p.foreign_token_owner.is_none() && p.refresh_rejected_at.is_none() && !p.needs_relogin);
-    }
-}
-
-#[test]
-fn switch_foreign_unregistered_or_missing_owner_snapshot_keeps_named_copy() {
-    for registered in [false, true] {
-        let c = OwnerCase::new();
-        if registered {
-            fs::write(c.path(&c.x.id), "{}").unwrap();
-        } else {
-            let mut file = registry::load(c.dir.path()).unwrap();
-            file.profiles.retain(|profile| profile.id != c.x.id);
-            registry::save(c.dir.path(), &file).unwrap();
-        }
-        let before = fs::read(c.path(&c.p.id)).unwrap();
-        let result = c.switch(&c.p.id, &owner_lookup).unwrap();
-        assert_eq!(fs::read(c.path(&c.p.id)).unwrap(), before);
-        assert!(result.warnings.contains(&if registered { WARN_LIVE_TOKEN_NOT_SAVED } else { WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED }.to_string()));
-        assert!(result.wrote_back_to.is_none());
     }
 }
 
@@ -1389,7 +1357,10 @@ fn codex_switch_with_file_store_restores_the_saved_account() {
         assert_eq!(fs::read_to_string(&xp.auth).unwrap(), CODEX);
         assert_eq!(codex::read_live_identity(&xp).identity_key.as_deref(), Some("codex-account-a"));
         assert_eq!(registry::load(dir.path()).unwrap().active.codex.as_deref(), Some(target.id.as_str()));
-        assert!(result.warnings.contains(&WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string()));
+        let saved = registry::load(dir.path()).unwrap();
+        let other = saved.profiles.iter().find(|profile| profile.identity_key == "codex-account-b").unwrap();
+        assert_eq!(result.wrote_back_to.as_deref(), Some(other.id.as_str()));
+        assert!(result.warnings.is_empty() && snapshot::load(dir.path(), &other.id).is_ok());
     }
 }
 

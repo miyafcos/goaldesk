@@ -1,149 +1,26 @@
 """アカウントの部品を、偽のホーム・偽のログイン・偽のサーバー (nise_saba.py) で通しで動かす。
 
     cargo build --offline --features kensa --target-dir target/kensa
-    python -X utf8 kensa/tooshi.py [シナリオの名前 …]
+    python -X utf8 kensa/tooshi.py [場面の名前 …]
 
 動かすのは検査用ビルドだけ。検査用ビルドは、本物のホームフォルダも本物のサービスも使えない (src/homes.rs)。
 """
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
+import nakusanai
 import nise_saba
-from nise_saba import N, jwt
-
-NE = Path(__file__).resolve().parent.parent
-EXE = NE / "target" / "kensa" / "debug" / ("goaldesk-accounts.exe" if os.name == "nt" else "goaldesk-accounts")
-ISSUER = "https://auth.x.ai"
-KEKKA: list[tuple[str, str, bool, str]] = []
-
-
-def miru(ban: str, nani: str, ok: bool, sonota: Any = "") -> None:
-    KEKKA.append((ban, nani, bool(ok), "" if ok else str(sonota)[:400]))
-
-
-class Buhin:
-    """部品のプロセス 1 つ"""
-
-    def __init__(self, ie: Path, own: Path, shared: Path | None = None) -> None:
-        a = [str(EXE), "--home", str(ie), "--own", str(own)] + (["--shared", str(shared)] if shared else [])
-        self.p = subprocess.Popen(a, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8")
-        self.jou = threading.Condition()
-        self.henji: dict[int, dict[str, Any]] = {}
-        self.shirase: list[dict[str, Any]] = []
-        self.owari = False
-        self.ban = 0
-        threading.Thread(target=self._yomu, daemon=True).start()
-
-    def _yomu(self) -> None:
-        assert self.p.stdout
-        for w in self.p.stdout:
-            o = json.loads(w)
-            with self.jou:
-                if "event" in o:
-                    self.shirase.append(o)
-                else:
-                    self.henji[o["id"]] = o
-                self.jou.notify_all()
-        with self.jou:
-            self.owari = True
-            self.jou.notify_all()
-
-    def okuru(self, cmd: str, **args: Any) -> int:
-        assert self.p.stdin
-        self.ban += 1
-        self.p.stdin.write(json.dumps({"id": self.ban, "cmd": cmd, "args": args}) + "\n")
-        self.p.stdin.flush()
-        return self.ban
-
-    def tanomu(self, cmd: str, **args: Any) -> Any:
-        """答え。失敗は {"dame": 名前}"""
-        ban = self.okuru(cmd, **args)
-        with self.jou:
-            if not self.jou.wait_for(lambda: ban in self.henji or self.owari, 60) or ban not in self.henji:
-                return {"dame": "答えが来ない"}
-            o = self.henji.pop(ban)
-        return o["result"] if o["ok"] else {"dame": o["error"]}
-
-    def matsu(self, na: str, byou: float = 15) -> dict[str, Any]:
-        """知らせ na が来るまで待つ"""
-        def aru() -> dict[str, Any] | None:
-            return next((x for x in self.shirase if x["event"].endswith(na)), None)
-        with self.jou:
-            self.jou.wait_for(lambda: aru() is not None or self.owari, byou)
-            x = aru()
-            if x:
-                self.shirase.remove(x)
-            return x["payload"] if x else {}
-
-    def shimeru(self, byou: float = 40) -> int | None:
-        assert self.p.stdin
-        self.p.stdin.close()
-        try:
-            return self.p.wait(byou)
-        except subprocess.TimeoutExpired:
-            self.p.kill()
-            return None
-
-
-# ---------- 偽のログイン ----------
-
-def ms(byou: float) -> int:
-    return int((time.time() + byou) * 1000)
-
-
-def kaku(p: Path, o: Any) -> None:
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(o), encoding="utf-8")
-
-
-def login(ai: str, doko: Path, na: str, ban: int = 1, nokori: float = 28800) -> None:
-    """CLI がログインを終えたときと同じファイルを doko に作る。トークンは偽の字"""
-    kireru = int(time.time() + nokori)
-    if ai == "claude":
-        kaku(doko / ".credentials.json", {"claudeAiOauth": {"accessToken": f"a-{na}-{ban}", "refreshToken": f"r-{na}-{ban}", "expiresAt": ms(nokori),
-                                                          "refreshTokenExpiresAt": ms(2592000), "subscriptionType": "max", "scopes": ["user:inference"]}})
-        moto = doko / ".claude.json" if doko.name != ".claude" else doko.parent / ".claude.json"
-        o = json.loads(moto.read_text(encoding="utf-8")) if moto.exists() else {}
-        kaku(moto, {**o, "oauthAccount": {"accountUuid": na, "emailAddress": f"{na}@example.test", "organizationName": "Kensa"}})
-    elif ai == "codex":
-        kaku(doko / "auth.json", {"auth_mode": "chatgpt", "tokens": {"access_token": jwt(na, ban, kireru), "id_token": jwt(na, ban, kireru),
-                                                                  "refresh_token": f"r-{na}-{ban}", "account_id": na}, "last_refresh": "2026-12-01T00:00:00Z"})
-    else:
-        t = time.gmtime(time.time() + nokori)
-        kaku(doko / "auth.json", {f"{ISSUER}::cli": {"user_id": na, "email": f"{na}@example.test", "auth_mode": "oidc", "oidc_issuer": ISSUER, "oidc_client_id": "cli",
-                                                    "key": jwt(na, ban, kireru), "refresh_token": f"r-{na}-{ban}", "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", t)}})
-
-
-def tsuika(b: Buhin, ai: str, na: str, nokori: float = 28800, **args: Any) -> dict[str, Any]:
-    """画面の「アカウントを追加」と同じ流れ。登録された中身を返す"""
-    o = b.tanomu("account.login_begin", provider=ai, **args)
-    if "dame" in o:
-        return o
-    login(ai, Path(next(iter(o["env"].values()))), na, nokori=nokori)
-    return b.matsu("cli-login-completed")
-
-
-def gyou(o: dict[str, Any], na: str) -> dict[str, Any]:
-    """枠の答えから、アカウント na の行"""
-    return next((r for r in o.get("accounts", []) if (r["email"] or "").startswith(na + "@")), {})
-
-
-def ie(ba: Path) -> Path:
-    """Claude Code を入れただけで、まだログインしていない PC"""
-    h = ba / "home"
-    kaku(h / ".claude.json", {"theme": "dark", "numStartups": 3})
-    return h
+from buhin_dai import EXE, KEKKA, UGOITEIRU, Buhin, gyou, ie, login, miru, tsuika
+from nise_saba import N
 
 
 # ---------- シナリオ ----------
@@ -212,7 +89,7 @@ def koushin(ba: Path) -> None:
     with N.jou:
         N.osoi["soraB"] = 4
     b.okuru("account.usage")
-    time.sleep(1.5)
+    N.matsu("soraB")
     t = time.time()
     kode = b.shimeru()
     miru(k, "更新の途中で閉じても、返事を待ってから終わる", kode == 0 and 1 < time.time() - t < 12, (kode, time.time() - t))
@@ -284,7 +161,7 @@ def hikitsugi(ba: Path) -> None:
     b = Buhin(h, own, my)
     r = b.matsu("ready")
     miru(k, "ログインし直さずに、mycmux のアカウントが出る", r.get("shared") is True and len(b.tanomu("account.list")["profiles"]) == 2, r)
-    ugo = h / "mycmux_ga_ugoiteiru"
+    ugo = h / UGOITEIRU
     ugo.write_text("", encoding="utf-8")
     x = [b.tanomu("account.switch", provider="claude", profile_id=sora), b.tanomu("account.usage"), b.tanomu("account.list")]
     miru(k, "mycmux が動いている間は、何もしない", all(y.get("dame") == "goaldesk.error.mycmux_running" for y in x), x)
@@ -336,7 +213,7 @@ def soto(ba: Path) -> None:
     b.shimeru()
 
 
-SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (mada_nai_pc, koushin, ken, hikitsugi, soto)}
+SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (mada_nai_pc, koushin, ken, hikitsugi, soto)} | nakusanai.SHINARIO
 
 
 def main() -> int:

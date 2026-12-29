@@ -5,12 +5,16 @@
 受け取った文の行で、する事を決める。どれも無ければ「受け取った: 文の 1 行目」と返す。
   RUN <番号>: <引数>    環境変数 GOALDESK_CLI のスクリプトを、その引数で動かし、終了コードと出力を、環境変数 NISE_DE のフォルダの <番号>.json に書く
   SLEEP: <秒>    その秒だけ作業する
-  ASK            質問を開く
+  ASK            質問を開く。ASKK なら、答えの欄に書きかけがある
+  OSOI: <秒>     このあと「/exit」で終わるときに、その秒だけかかる (PC が混んでいるときの本物と同じに、様子のファイルを先に片付ける)
   KAKI: <文>     番が終わったあと、その文を入力欄に書きかけにする
+  GAZOU          画像のファイルを開いた記録を書く
+  ASSHUKU: <秒>  その秒だけ、圧縮中の表示を出す。記録は増えない
 「/exit」と、Mac では親のプロセスが SIGTERM で終わったときに、片付けて終わる。
 """
 from __future__ import annotations
 
+import base64
 import codecs
 import datetime as dt
 import json
@@ -19,12 +23,14 @@ import queue
 import re
 import select
 import shlex
+import struct
 import subprocess
 import sys
 import threading
 import time
 import unicodedata
 import uuid
+import zlib
 from collections import deque
 from pathlib import Path
 from typing import Any
@@ -32,6 +38,13 @@ from typing import Any
 WIN = sys.platform == "win32"
 IE, PID = Path.home() / ".claude", int(os.environ["NISE_PID"])
 SEN = "─" * 60
+
+
+def png(yoko: int = 40, tate: int = 30) -> bytes:
+    """検査用の画像 1 枚"""
+    def kata(na: bytes, b: bytes) -> bytes:
+        return struct.pack(">I", len(b)) + na + b + struct.pack(">I", zlib.crc32(na + b))
+    return b"\x89PNG\r\n\x1a\n" + kata(b"IHDR", struct.pack(">IIBBBBB", yoko, tate, 8, 2, 0, 0, 0)) + kata(b"IDAT", zlib.compress(b"".join(b"\0" + os.urandom(yoko * 3) for _ in range(tate)))) + kata(b"IEND", b"")
 
 
 def haba(w: str) -> int:
@@ -51,33 +64,51 @@ def oru(w: str, hiro: int) -> list[str]:
     return r
 
 
+def konsooru(byou: float | None) -> str | None:
+    """Windows のコンソールに届いている打鍵の字を、まとめて受け取る。矢印などの、字の無いキーは捨てる。byou 秒のうちに何も届かなければ None"""
+    import ctypes as C
+    from ctypes import wintypes as W
+
+    class Kiroku(C.Structure):                   # INPUT_RECORD。打鍵 (ru が 1) のとき
+        _fields_ = [("ru", W.WORD), ("osu", W.BOOL), ("kai", W.WORD), ("vk", W.WORD), ("sc", W.WORD), ("ji", W.WCHAR), ("st", W.DWORD)]
+    k = C.WinDLL("kernel32")
+    k.GetStdHandle.restype = W.HANDLE
+    h = W.HANDLE(k.GetStdHandle(-10))
+    if k.WaitForSingleObject(h, 0xFFFFFFFF if byou is None else round(byou * 1000)):
+        return None
+    l, n = (Kiroku * 1024)(), W.DWORD()
+    k.ReadConsoleInputW(h, l, 1024, C.byref(n))
+    return "".join(x.ji for x in l[:n.value] if x.ru == 1 and x.osu and x.ji != "\0")
+
+
 class Kagi:
-    """打たれた字を 1 つずつ読む。長い文の区切りに入る Delete (「\\x1b[3~」) のようなキーの合図は、本物と同じに、字として扱わない"""
+    """打たれた字を 1 つずつ渡す。長い文の区切りに入る Delete (「\\x1b[3~」) のようなキーの合図は、本物と同じに、字として扱わない"""
 
     def __init__(self) -> None:
         self.l, self.d = deque[str](), codecs.getincrementaldecoder("utf-8")()
 
+    def uketoru(self, byou: float | None) -> bool:
+        """届いている分を、まとめて受け取る (本物と同じ)。byou 秒のうちに何も届かなければ False"""
+        if WIN:
+            w = konsooru(byou)
+        else:
+            w = self.d.decode(os.read(0, 65536)) if byou is None or select.select([0], [], [], byou)[0] else None
+        self.l.extend(w or "")
+        return w is not None
+
     def tsugi(self, byou: float | None = None) -> str:
         """次の 1 字。byou 秒のうちに来なければ空"""
-        if WIN:
-            import msvcrt
-            t = time.time()
-            while byou is not None and not msvcrt.kbhit():
-                if time.time() - t > byou:
-                    return ""
-                time.sleep(.005)
-            return msvcrt.getwch()
         while not self.l:
-            if byou is not None and not select.select([0], [], [], byou)[0]:
+            if not self.uketoru(byou):
                 return ""
-            self.l.extend(self.d.decode(os.read(0, 65536)))
         return self.l.popleft()
+
+    def aru(self) -> bool:
+        """もう届いていて、まだ渡していない字があるか"""
+        return bool(self.l) or self.uketoru(0) and bool(self.l)
 
     def __call__(self) -> str:
         c = self.tsugi()
-        if WIN and c in "\x00\xe0":              # 矢印などは、2 字で来る
-            self.tsugi()
-            return ""
         if c != "\x1b" or (c := self.tsugi(.05)) != "[":
             return c
         while (c := self.tsugi(.05)) and not "@" <= c <= "~":
@@ -91,7 +122,7 @@ class Claude:
         self.f = IE / "projects" / re.sub(r"[^A-Za-z0-9]", "-", self.cwd) / f"{sid}.jsonl"
         self.f.parent.mkdir(parents=True, exist_ok=True)
         (IE / "sessions").mkdir(parents=True, exist_ok=True)
-        self.ran, self.l, self.toi, self.jou = "", ["✻ 偽の Claude"], False, threading.RLock()
+        self.ran, self.l, self.toi, self.jou, self.osoi = "", ["✻ 偽の Claude"], "", threading.RLock(), 0.0
         self.machi: queue.Queue[str] = queue.Queue()
 
     def yousu(self, st: str) -> None:
@@ -110,7 +141,8 @@ class Claude:
         if ty == "user":
             o |= {"origin": {"kind": "human"}, "message": {"role": "user", "content": naka}}
         else:
-            o |= {"effort": self.ef, "message": {"role": "assistant", "model": self.mo, "stop_reason": owari, "content": naka}}
+            ryou = {"input_tokens": 10, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 40000, "output_tokens": 100}      # 上限 40 万の 10%。claude-opus-5-6 なら、返事 1 つが 0.01 ドル
+            o |= {"effort": self.ef, "message": {"id": "msg_" + uuid.uuid4().hex, "role": "assistant", "model": self.mo, "stop_reason": owari, "content": naka, "usage": ryou}}
         with open(self.f, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps(o, ensure_ascii=False, separators=(",", ":")) + "\n")
 
@@ -123,7 +155,8 @@ class Claude:
 
     def egaku(self) -> None:
         with self.jou:
-            hako = ["どちらにする？", "❯ 1. 甲", "  2. 乙", "Enter to select · Esc to cancel"] if self.toi else self.hako()
+            hako = [SEN, "  Ask · 選ぶ", "", "  どちらにする？", f"  {'❯ ' if self.toi == 'ASK' else '  '}1. 甲", "       はじめの物", "    2. 乙", "       次の物", "    3. Type something else" if self.toi == "ASK" else "  ❯ 3. 甲を元にして、", "",
+                    f"  ↑/↓ to navigate · enter to {'select' if self.toi == 'ASK' else 'submit · ctrl+g to edit in Notepad'} · esc to cancel"] if self.toi else self.hako()
             kasoru = "" if self.toi else f"\x1b[2A\x1b[{haba(hako[-3]) + 1}G"      # 本物と同じに、カーソルを入力欄の中に置く
             sys.stdout.write("\x1b[H\x1b[2J" + "\r\n".join(["✻ 偽の Claude", "", *self.l[-1].split("\n")[:12], "", *hako]) + kasoru)
             sys.stdout.flush()
@@ -144,11 +177,21 @@ class Claude:
                 f.with_suffix(".tmp").write_text(json.dumps([p.returncode, p.stdout, p.stderr]), encoding="utf-8")
                 f.with_suffix(".tmp").replace(f)
                 r = [f"終了コード {p.returncode}"]
-            elif x == "ASK":
+            elif x == "GAZOU":
+                i = "toolu_" + uuid.uuid4().hex
+                self.kaku("assistant", [{"type": "tool_use", "id": i, "name": "Read", "input": {"file_path": f"{self.cwd}/e.png"}}], "tool_use")
+                self.kaku("user", [{"type": "tool_result", "tool_use_id": i, "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(png()).decode()}}]}])
+            elif m := re.match(r"ASSHUKU: ([\d.]+)", x):
+                self.l.append(f"✻ Compacting conversation… ({m[1]}s)")
+                self.egaku()
+                time.sleep(float(m[1]))
+            elif m := re.match(r"OSOI: ([\d.]+)", x):
+                self.osoi = float(m[1])
+            elif x in ("ASK", "ASKK"):
                 time.sleep(3)                    # 本物は、文が届いてから数秒考えて開く。すぐ開くと、送った側が入力欄を確かめる前に欄が消える
                 self.kaku("assistant", [{"type": "tool_use", "id": "toolu_" + uuid.uuid4().hex, "name": "AskUserQuestion", "input": {"questions": [{"question": "どちらにする？", "header": "選ぶ", "multiSelect": False, "options": [
                     {"label": "甲", "description": "はじめの物"}, {"label": "乙", "description": "次の物"}]}]}}], "tool_use")
-                self.toi = True
+                self.toi = x
                 self.yousu("waiting")
                 return self.egaku()
         self.kaku("assistant", [{"type": "text", "text": "\n".join(r)}])
@@ -169,6 +212,7 @@ class Claude:
 
     def owaru(self) -> None:
         (IE / "sessions" / f"{PID}.json").unlink(missing_ok=True)
+        time.sleep(self.osoi)
         os._exit(0)
 
     def oya(self) -> None:
@@ -184,7 +228,7 @@ class Claude:
             threading.Thread(target=self.oya, daemon=True).start()
         if w:
             self.machi.put(w)
-        kagi = Kagi()
+        kagi, kaita = Kagi(), 0.0
         while True:
             c = kagi()
             with self.jou:
@@ -200,7 +244,9 @@ class Claude:
                     self.ran = self.ran[:-1]
                 elif c == "\n" or c >= " ":
                     self.ran += c
+            if not kagi.aru() or time.monotonic() - kaita > .1:      # 本物と同じに、続けて届く字は 0.1 秒ごとにまとめて描く。1 字ごとに描くと、混んだ Windows で 40 行の文に 100 秒かかる。終わりにだけ描くと、画面が動かず、送る側がやめる
                 self.egaku()
+                kaita = time.monotonic()
 
 
 def main() -> None:

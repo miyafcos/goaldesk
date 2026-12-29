@@ -24,6 +24,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import claude_toi as CT
 import dougu as DO
 import kitei as KT
 import kotoba as KO
@@ -55,8 +56,6 @@ HIRAKI = 600                                     # 続きのために開いた�
 NORU = 60                                        # 始めたばかりのセッションが一覧に載るまで待つ秒。12/28 に測って 3〜5 秒
 TOMERU_MATSU = 30                                # 「止める」で、mycmux が応えるのを待つ秒。長く待つと、そのあとに始まった別の作業を止めてしまう。画面 (hon.js) が頼み直すのをやめる秒と同じ
 TOJITA = "この質問は、もう閉じている"
-WAKE = {"stale_target": "セッションの様子が変わったので、送らなかった", "prompt_changed": "送る直前にターミナルの画面が変わったので、送らなかった", "draft_not_observed": "セッションの入力欄に文が入らなかったので、送らなかった",
-        "screen_changed_ambiguously": "セッションの入力欄を確かめられなかったので、送らなかった", "write_failed": "セッションに書き込めなかった", "residue_remains": "文がセッションの入力欄に残ったままになっている", "verification_unavailable": "届いたかを確かめられなかった"}
 
 
 class Todokeru:
@@ -69,7 +68,7 @@ class Todokeru:
         self.kg = SG.Kagi()
         self.hajimeta: dict[str, tuple[str, float]] = {}      # ここで始めた新しい会話 → (席の番号, 時刻)
         self.hiraki: dict[str, tuple[str, float, set[str], str]] = {}      # 会話 → 続きのために開いた (席の番号, 時刻, 開く前にあった席, 名前)。番号が "" なら、開いたかが分からない
-        self.kaki: dict[str, str] = {}               # 席 → 質問の欄に最後に打った言葉。途中で断られて残っていたら、次に答えるときに消す
+        self.kaki: dict[str, tuple[str, dict[str, str]]] = {}      # 席 → (質問の id, 問いごとに自分が打った言葉)
         self.okutta: dict[str, list[list[Any]]] = {}      # 席 → 最近送った文 [[空白を詰めた文, 時刻, そのときの会話の記録の長さ (Claude のほかは、もう出ていた同じ文の数), ターミナルの番号]]
         self.kara: dict[str, int] = {}               # 席 → 最後に送った文を打つ前の、会話の記録の長さ
         self.nokoshi: dict[str, list[Any]] = {}      # 席 → [モデル, effort, 替えた時刻]。会話の記録に出るまでの間、画面に出す
@@ -140,12 +139,6 @@ class Todokeru:
 
     def _hitotsu(self, i: str) -> threading.Lock:
         return self.jou.setdefault(i, threading.Lock())
-
-    def _kekka(self, r: dict[str, Any]) -> dict[str, Any]:
-        k = r.get("result") or ""
-        if k == "observed_delivered":
-            return {"ok": True, "w": "セッションに届いた"}
-        return {"ok": False, "wakaranai": int(bool(r.get("enter_sent"))), "w": WAKE.get(k, "届いたかを確かめられなかった"), "aya": str(r.get("detail") or "")[:200]}
 
     def _itta(self, s: US.Seki, bun: str, t: OK.Seki, byou: float = 12, nanashi: bool = False, watatta: bool = False) -> bool:
         """いま送った文が、会話の記録に、本人の言葉として入ったか。同じ文を続けて送っているときは、送った回数だけ入っていること。nanashi・watatta は okuri_kiroku.py の nokotta と同じ"""
@@ -280,19 +273,26 @@ class Todokeru:
     def kotaeru(self, i: str, toi: str, kotae: list[list[Any]]) -> dict[str, Any]:
         """kotae = [[問いの番号, 選んだ番号 (1 から) の列 か 言葉], ...]"""
         r = self._kotaeru(i, toi, kotae)
-        if r["ok"] and not self.okuranai and (s := self._seki(i)):
+        if r["ok"] and not self.okuranai and (s := self._seki(i)) and s.ai != "Codex":
             s.kotaeta = (toi, time.time())
         return r
 
     def _kotaeru(self, i: str, toi: str, kotae: list[list[Any]]) -> dict[str, Any]:
         s = self._seki(i)
-        if not s or not s.k or not s.k.toi or s.k.toi["id"] != toi:
-            return {"ok": False, "w": TOJITA}
-        q = s.k.toi["q"]
+        if not s or not s.k or not (x0 := s.k.toi) or x0.get("view_id", x0["id"]) != toi:
+            return {"ok": False, "w": TOJITA + "。何も押していない。最新の質問を確認する" if s and AS.claude_gata(s.ai) else TOJITA}
+        q, hiraita = x0["q"], x0.get("t")
+        if s.ai == "Codex" and (not q or len(kotae) != len(q) or {n for n, _ in kotae} != set(range(len(q))) or
+                                any(not v.strip() if isinstance(v, str) else not isinstance(v, list) or len(v) != 1 for _, v in kotae)):
+            return {"ok": False, "w": "すべての質問に答えてから送る"}
         k: dict[str, Any] = {}
         for n, v in kotae:
             x = q[int(n)]
             if isinstance(v, str):
+                if AS.claude_gata(s.ai):
+                    v = CT.totonoeru(v)
+                    if not v:
+                        return {"ok": False, "w": "何も押していない。答えを入力してから送る"}
                 k[x["question"]] = {"text": " ".join(v.split())}        # 席の質問の欄は 1 行だけ
             else:
                 v = [int(y) for y in v]
@@ -306,12 +306,21 @@ class Todokeru:
         if not AS.claude_gata(s.ai):
             def suru(t: OK.Seki) -> None:
                 k0 = s.k
-                if not k0 or not k0.toi or k0.toi["id"] != toi or not self._toi(s):      # 順番を待つ間に、別の画面から答えた
+                if not k0 or not (ima := k0.toi) or ima.get("view_id", ima["id"]) != toi or not self._toi(s):      # 順番を待つ間に、別の画面から答えた
                     raise OK.Kotowari(TOJITA)
-                t.att, t.toi, t.toi_t = None, lambda: False, float(k0.toi.get("t") or 0)
-                t.mada = lambda: bool(s.k and s.k.toi and s.k.toi["id"] == toi)
+                t.att, t.toi, t.toi_t = None, lambda: False, float(ima.get("t") or 0)
+                if isinstance(t, OK.Codex):
+                    # 先に答えた問が記録から外れても、いま答える問が同じ組に残っていれば続ける。
+                    def nokotteiru() -> bool:
+                        u = k0.toi
+                        a = t.st.get("view", {}).get("attention") or {}
+                        return bool(s.k is k0 and u and u["id"] == ima["id"] and a.get("kind") != "approval"
+                                    and any(y is t.taisho for y in u["q"]))
+                    t.mada = nokotteiru
+                else:
+                    t.mada = lambda: bool(s.k and s.k.toi and s.k.toi["id"] == toi)
                 t.kotaeru(q, {int(n): " ".join(v.split()) if isinstance(v, str) else [int(y) for y in v] for n, v in kotae}, k0.owatta)
-                s.kotaeta = (toi, time.time())
+                s.kotaeta = (ima["id"], time.time())
             return self._okuri(s, suru, "セッションに届いた")
         if self._kieta(s):                       # 会話が開き直されて、質問の画面はもう無い。閉じた会話の質問と同じに、言葉で渡す
             def kotoba(t: OK.Seki) -> None:
@@ -325,59 +334,53 @@ class Todokeru:
             if not (tsu := self._tsunagi(made)):
                 return self._kirete()
             b = tsu[0] if tsu[0] is tsu[1] else type(tsu[0])(MY.naosu_tsunagari(tsu[1], made))      # 読むだけの頼みは、読めるまで頼み直す
-            off, kv = s.k.path.stat().st_size, [y["text"] for y in k.values() if isinstance(y, dict)]
-            go = [*kv, *(x["options"][y - 1]["label"] for x in q if not isinstance(v := k.get(x["question"], []), dict) for y in (v if isinstance(v, list) else [v]))]
+            path = s.k.path
+            off = path.stat().st_size
+            if len(k) != len(q) or len(kotae) != len(q) or any(isinstance(v, dict) and not v["text"] for v in k.values()):
+                return {"ok": False, "w": "何も押していない。すべての質問に答えてから送る"}
+            hazu = CT.kotae_kouho(q, k)
 
             def haitta(byou: float, aya: str) -> dict[str, Any]:
-                """答えは打った。会話の記録に、その答えで入ったか"""
-                ln = gyou_wo_matsu(s.k.path, off, [toi, "tool_result"], byou) if s.k else b""
-                if ln and b'"is_error":true' not in ln and all(json.dumps(y, ensure_ascii=False)[1:-1].encode() in ln for y in go):
+                """questions には選ばなかった名前も入る。答えだけを、質問ごとに確かめる。"""
+                r = CT.kiroku(path, off, toi, hazu, byou)
+                if r == CT.TOJITA:
+                    return {"ok": False, "w": CT.TOJITA}
+                if r is True:
+                    self.kaki.pop(i, None)
                     return {"ok": True, "w": "セッションに届いた"}
-                return {"ok": False, "wakaranai": 1, "w": "セッションでは、違う答えになっている" if ln else "届いたかを確かめられなかった", "aya": aya[:200]}
-            if len(q) > 1:
-                self._kawaru_mae(s, b)
-            for kai in range(3):
-                try:
-                    n = self._nerai(s, toi, b)
-                    if not n:
-                        return haitta(3, "") if kai else {"ok": False, "w": TOJITA}
-                    return self._kekka(b.answer_ask(s.g["session_id"], k, expected_target=n))
-                except Exception as e:          # noqa: BLE001
-                    dan, x = getattr(e, "ask_stage", "none"), e
-                mae, self.kaki[i] = self.kaki.get(i, ""), kv[0] if kv else ""
-                if dan in ("submit", "unknown"):
-                    return haitta(12, str(x))
-                nagai = "does not fit" in str(x) or "1 to 1000" in str(x)
-                if nagai or kai == 2 or dan == "next" or len(q) > 1 and dan != "none":
-                    break
-                with contextlib.suppress(Exception):      # 何も答えていない。途中まで進んだ分を戻して、やり直す。戻さないと、次からも「欄がもう開いている」と断られる
-                    t = self._te(s, tsu, made)
-                    t.att = None
-                    t.toi_modosu(len(q[0]["options"]), self.kaki[i], mae)      # type: ignore[attr-defined]
-                time.sleep(1)
-            if len(q) > 1 and not nagai and (dan != "none" or "already answered" in str(x) or "do not match" in str(x)):
-                return {"ok": False, "w": "途中の質問まで答えが入っている。残りは「ターミナル」で答える", "aya": str(x)[:200]}
-            return {"ok": False, "w": "長くて、セッションの質問の欄に入らない。短くするか、選択肢で答える" if nagai else MY.naze(str(x)) or dan == "none" and "could not be parsed" in str(x) and MY.semakute(tsu[1], s.g["session_id"]) or WAKE.get(getattr(x, "kind", ""), "セッションに答えられなかった"), "aya": str(x)[:200]}
+                return {"ok": False, "wakaranai": 1, "w": "セッションでは、違う答えになっている。「ターミナル」で確認する" if r is False else "届いたかを確かめられなかった。「ターミナル」で確認する", "aya": aya[:200]}
 
-    def _kawaru_mae(self, s: US.Seki, b: Any) -> None:
+            p = s.g["session_id"]
+            n = CT.nerai(p, str(path), toi, b, (lambda: self._kawaru_mae(p, b, float(hiraita or 0))) if len(q) > 1 else None)
+            if isinstance(n, str):
+                return {"ok": False, "w": "何も押していない。" + n}
+            if s.g.get("session_id") != p or not s.k or s.k.path != path:
+                return {"ok": False, "w": "何も押していない。セッションが替わった。最新の質問を確認する"}
+            t = self._te(s, tsu, made)
+            t.han = {n["input_revision"]}
+
+            def mada() -> bool:
+                r = CT.kiroku_yomu(n["transcript"])
+                return r.get("state") == "pending" and r.get("id") == toi and r.get("questions") == n["questions"]
+            t.mada = mada
+            if i not in self.kaki or self.kaki[i][0] != toi:
+                self.kaki[i] = (toi, {})
+            try:
+                CT.mazu(b, p, n, k, t, q, hazu, self.kaki[i][1])
+            except OK.Kotowari as e:
+                if e.wakaranai:
+                    return haitta(12, e.aya)
+                return {"ok": False, "w": e.w, "aya": e.aya[:200]}
+            return haitta(12, "")
+
+    def _kawaru_mae(self, p: str, b: Any, hiraita: float) -> None:
         """Claude は、質問を開いて 6 秒たっても答えが無いと、番号だけを付け替える。続けて答えている途中で替わると、残りに答えられなくなるので、替わり終わるまで待つ"""
         def ima() -> tuple[str, float]:
-            a = b._status_entry(s.g["session_id"])["view"].get("attention") or {}
+            a = b._status_entry(p)["view"].get("attention") or {}
             return str(a.get("attention_id")), (a.get("state_since") or 0) / 1000
         n, a = ima()
-        if a - float(s.k.toi.get("t") or 0) < 4 and 5.2 < time.time() - a < 8:      # type: ignore[union-attr]
+        if a - hiraita < 4 and 5.2 < time.time() - a < 8:
             OK.matsu(lambda: ima()[0] != n or time.time() - a > 8, 3, .1)
-
-    def _nerai(self, s: US.Seki, toi: str, b: Any) -> dict[str, Any] | None:
-        """答える質問を 1 つに決める情報。会話の記録で開いたままの質問が、画面で見た物と同じときだけ返す"""
-        p = s.g["session_id"]
-        r = sys.modules["mycmux_bridge"]._support.read_ask_transcript(str(s.k.path))
-        if r.get("state") != "pending" or r.get("id") != toi:
-            return None
-        st = b._status_entry(p)
-        v, a = st["view"], st["view"]["attention"]
-        return {"tab_id": b._exact_registry_entry(p)["tab_id"], "epoch": v["session_epoch"], "attention_id": a["attention_id"], "input_revision": st["input_revision"], "sources": a.get("sources"),
-                "questions": r["questions"], "transcript": str(s.k.path), "tool_id": toi}
 
     def tomeru(self, i: str, bun: str = "") -> dict[str, Any]:
         """bun = 押した端末が、止めたあとで、自分で書く欄に戻す文"""
@@ -544,13 +547,16 @@ class Todokeru:
                 return {"ok": True, "w": "名前を変えた。mycmux のタブの名前は変えられなかった", "aya": str(e)[:200]}
         return {"ok": True, "w": "名前を変えた"}
 
-    def tojiru(self, i: str) -> dict[str, Any]:
+    def tojiru(self, i: str, mada: Any = None) -> dict[str, Any]:
+        """mada = 閉じてはいけない理由を返す関数 (AI が閉じるときだけ。ai_seki.py)。送っている途中の文があれば、届いてから聞く"""
         if self.okuranai:
             return {"ok": True, "w": "セッションを閉じた", "mane": 1}
-        s = self._seki(i)
-        if not (pty := s.g["session_id"] if s else str((self.gb.nemu.get(i) or {}).get("session_id") or "")):      # 休止した席は、残っているタブを閉じる
-            return {"ok": True, "w": "もう閉じている"}
         with self._hitotsu(i):
+            if callable(mada) and (w := mada()):
+                return {"ok": False, "w": w}
+            s = self._seki(i)                    # 待っている間に、休んでいた物が起動していることがある
+            if not (pty := s.g["session_id"] if s else str((self.gb.nemu.get(i) or {}).get("session_id") or "")):      # 休止した席は、残っているタブを閉じる
+                return {"ok": True, "w": "もう閉じている"}
             return self._tojiru(pty)
 
     def _tojiru(self, pty: str) -> dict[str, Any]:

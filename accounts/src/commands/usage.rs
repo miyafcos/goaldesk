@@ -17,6 +17,8 @@ use crate::usage::reset_tickets::{ResetStep, ResetTicketOutcome, ResetTicketOutc
 use tauri::Manager;
 use crate::usage::subscription::{self, CachedSubscription, SubscriptionSource};
 
+pub(crate) mod renewal;
+
 /// Ceiling on outbound requests per poll, counted separately for each provider
 /// (see `RoundBudget`). Counted in requests, not rows: a row that has to
 /// refresh spends two (refresh + usage), and one that refreshes after a 401
@@ -1236,6 +1238,7 @@ async fn get_account_usage_inner(
     let mut provider_rate_limited: std::collections::HashMap<String, usize> =
         std::collections::HashMap::new();
     for index in processing_order(&rows, &priority) {
+        if !crate::gate::open() { return Err(crate::commands::accounts::ERR_MYCMUX_RUNNING.into()); }
         let row = rows[index].clone();
         if let Some(owner) = &row.foreign_owner {
             state.profile_usage_cache.lock().await.remove(&row.profile_id);
@@ -1724,6 +1727,11 @@ async fn refresh_claude_snapshot(
     cooldown_key: &str,
     fetch_count: &mut usize,
 ) -> Result<String, FetchResult> {
+    let _turn = state.refresh_lock.lock().await;
+    let tokens = &match renewal::claude(base, row, tokens).await? {
+        renewal::Next::Use(token) => return Ok(token),
+        renewal::Next::Renew(tokens) => tokens,
+    };
     match app.live_check(row) {
         LiveIdentityCheck::Active => {
             return Err(FetchResult {
@@ -1755,9 +1763,10 @@ async fn refresh_claude_snapshot(
             Some(ERROR_TOKEN_EXPIRED_ACTIVE), None) });
     }
     stagger_before_fetch(fetch_count).await;
+    if !crate::gate::open() { return Err(renewal::unavailable(row)); }
     let refreshed = match app.refresh_claude(state, &tokens.refresh_token).await {
         Ok(value) => value,
-        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, error).await),
+        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, &tokens.refresh_token, error).await),
     };
     // A refresh preserves the owner of this refresh-token lineage.
     if let Some(owner) = token_owner::cached_owner(&tokens.access_token) {
@@ -2117,6 +2126,12 @@ async fn refresh_codex_snapshot(
     cooldown_key: &str,
     fetch_count: &mut usize,
 ) -> Result<String, FetchResult> {
+    let _turn = state.refresh_lock.lock().await;
+    let tokens = &match renewal::codex(base, row, tokens).await? {
+        renewal::Next::Use(token) => return Ok(token),
+        renewal::Next::Renew(tokens) => tokens,
+    };
+    let old_refresh_token = tokens.refresh_token.as_deref().unwrap_or(old_refresh_token);
     match app.live_check(row) {
         LiveIdentityCheck::Active => {
             return Err(FetchResult {
@@ -2141,9 +2156,10 @@ async fn refresh_codex_snapshot(
         LiveIdentityCheck::Inactive => {}
     }
     stagger_before_fetch(fetch_count).await;
+    if !crate::gate::open() { return Err(renewal::unavailable(row)); }
     let refreshed = match refresh::refresh_codex(&state.http, old_refresh_token).await {
         Ok(value) => value,
-        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, error).await),
+        Err(error) => return Err(refresh_failure(app, state, row, cooldown_key, old_refresh_token, error).await),
     };
     let next = credentials::CodexTokens {
         access_token: refreshed.access_token.clone(),
@@ -2246,26 +2262,12 @@ async fn write_snapshot<F>(
     rewrite: F,
 ) -> SnapshotWrite
 where
-    F: FnOnce(&str) -> Result<String, String> + Send + 'static,
+    F: Fn(&str) -> Result<String, String> + Send + Sync + 'static,
 {
-    let base = base.to_path_buf();
-    let profile_id = row.profile_id.clone();
-    let provider = row.provider;
-    let expected = expected_refresh_token.to_string();
-    match tokio::task::spawn_blocking(move || {
-        crate::cli_accounts::update_snapshot_tokens(
-            &base,
-            &profile_id,
-            provider,
-            &expected,
-            rewrite,
-        )
-    })
-    .await
-    {
-        Ok(Ok(SnapshotUpdate::Applied)) => SnapshotWrite::Applied,
-        Ok(Ok(SnapshotUpdate::Conflict)) => SnapshotWrite::Conflict,
-        Ok(Ok(SnapshotUpdate::NotFound)) | Ok(Err(_)) | Err(_) => SnapshotWrite::Unavailable,
+    match renewal::write(base, row, expected_refresh_token, rewrite).await {
+        Ok(SnapshotUpdate::Applied) => SnapshotWrite::Applied,
+        Ok(SnapshotUpdate::Conflict) => SnapshotWrite::Conflict,
+        Ok(SnapshotUpdate::NotFound) | Err(_) => SnapshotWrite::Unavailable,
     }
 }
 
@@ -2384,31 +2386,12 @@ async fn recapture_live_snapshot(app: &UsageApp, state: &UsageState, row: &Plann
     )
 }
 
-async fn remember_refresh_rejection(app: &UsageApp, row: &PlannedRow) {
-    let Ok(base) = app.data_dir() else {
-        app.log("get_account_usage_refresh_record",
-            &format!("profile={} app_data_dir_unavailable", row.profile_id),
-        );
-        return;
-    };
-    let profile_id = row.profile_id.clone();
-    let rejected_at = Utc::now().to_rfc3339();
-    let result = tokio::task::spawn_blocking(move || {
-        crate::cli_accounts::record_refresh_rejection(&base, &profile_id, rejected_at)
-    })
-    .await;
-    if let Err(error) = result.unwrap_or_else(|error| Err(error.to_string())) {
-        app.log("get_account_usage_refresh_record",
-            &format!("profile={} {error}", row.profile_id),
-        );
-    }
-}
-
 async fn refresh_failure(
     app: &UsageApp,
     state: &UsageState,
     row: &PlannedRow,
     cooldown_key: &str,
+    sent: &str,
     error: refresh::RefreshError,
 ) -> FetchResult {
     // Name the row: without it the log says only that "a refresh was refused",
@@ -2435,7 +2418,9 @@ async fn refresh_failure(
                     ),
                 };
             }
-            remember_refresh_rejection(app, row).await;
+            if !renewal::remember_rejection(app, row, sent).await {
+                return FetchResult { usage: profile_usage(row, UsageRowState::Error, Some(ERROR_SNAPSHOT_CONFLICT), None) };
+            }
             // A user can finish re-login after the first live check but before
             // the registry write. Re-capture once more so that race cannot put
             // a stale rejection marker back onto freshly captured tokens.

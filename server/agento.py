@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from kinou import ai_shurui as AS
-from typing import Any
+from typing import Any, Iterator
 
 import psutil
 
@@ -31,6 +31,11 @@ SHIZUKA = 900                                    # 道具を動かしていな�
 NAGAI = 2 * 3600
 HAJIME = 180                                     # CLI は、動き出してからこの秒数の間に記録を作る
 ATAI = {"-p", "--profile", "-c", "--config", "-m", "--model", "-s", "--sandbox", "-a", "--ask-for-approval", "-C", "--cd", "--add-dir", "--local-provider", "--enable", "--disable", "-i", "--image"}
+EXEC_ATAI = ATAI | {"-o", "--output-last-message", "--output-schema", "--color", "--remote", "--remote-auth-token-env"}
+CLAUDE_ATAI = {"--tools", "--allowed-tools", "--allowedTools", "--disallowed-tools", "--disallowedTools", "--model", "--fallback-model", "--effort", "--agent", "--agents",
+               "--system-prompt", "--system-prompt-file", "--append-system-prompt", "--append-system-prompt-file", "--prompt", "--prompt-file", "--prompt-json",
+               "--input-format", "--output-format", "--json-schema", "--settings", "--setting-sources", "--mcp-config", "--permission-mode", "--permission-prompt-tool",
+               "--add-dir", "--plugin-dir", "--session-id", "--max-turns", "--max-budget-usd", "--debug-file", "--name", "-n", "--file", "--betas"}
 KAIWA_NO = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 KIRI = {"-p", "--print", "--exec", "--single", "--prompt", "--prompt-file", "--prompt-json"}      # 1 回だけ答えて終わる起動の印
 FUTSUU = {"作業している", "コマンドを動かしている", "タスクの一覧を更新している"}      # 中身の分からない言い方。AI が自分で言った言葉があれば、そちらを出す
@@ -52,16 +57,50 @@ class Ko(Y.Kaiwa):
             self.aki.clear()
 
 
-def ura(ai: str, a: list[str]) -> bool:
-    """画面を持たずに動く起動か"""
+def _hikisuu(a: list[str], atai: set[str]) -> Iterator[tuple[str, str | None]]:
+    """-- より前の引数。値がない物 (None) と、空の値を区別する"""
+    it = iter(a[1:])
+    for x in it:
+        if x == "--":
+            break
+        if x in atai:
+            v = next(it, None)
+            if v == "--":
+                break
+            yield x, v
+        elif x.startswith("-") and "=" in x:
+            k, w = x.split("=", 1)
+            yield k, w
+        else:
+            yield x, None
+
+
+def ura(ai: str, a: list[str], *, toi_mo: bool = False) -> bool:
+    """裏で動く CLI か。親をたどるときだけ、問い合わせも含める"""
+    if AS.claude_gata(ai):
+        kiri = False
+        for k, v in _hikisuu(a, CLAUDE_ATAI):
+            if not toi_mo and k == "--tools" and v == "":
+                return False
+            if k in KIRI:
+                kiri = True
+        return kiri
     if ai != "Codex":
         return any(x.split("=")[0] in KIRI for x in a[1:])
-    i = 1
-    while i < len(a):
-        if not a[i].startswith("-"):
-            return a[i] in ("exec", "e", "review")
-        i += 2 if a[i] in ATAI else 1
-    return False
+    jikkou = kari = False
+    mode = None
+    for k, v in _hikisuu(a, EXEC_ATAI):
+        if not jikkou and not k.startswith("-"):
+            if k not in ("exec", "e"):
+                return k == "review"
+            jikkou = True
+        elif k == "--ephemeral" and v is None:
+            kari = True
+        elif k in ("--sandbox", "-s"):
+            mode = v
+        elif k in ("-c", "--config") and v and v.startswith("sandbox_mode="):
+            mode = v.removeprefix("sandbox_mode=")
+    return jikkou and (toi_mo or not (kari and mode in ("read-only", '"read-only"')))
 
 
 def tanomi_arg(ai: str, a: list[str]) -> str:
@@ -160,7 +199,7 @@ class Mimawari:
         ima = {x["pid"]: x for x in mi.values() if x}
         r: dict[str, list[dict[str, Any]]] = {}
         for x in sorted(ima.values(), key=lambda x: x["t"]):
-            if not any(i in ima for i in self.sosen(oya, x["pid"])):      # CLI が自分で動かした分は、その CLI の仕事
+            if not x.get("toi") and not any(i in ima for i in self.sosen(oya, x["pid"])):      # CLI が自分で動かした分は、その CLI の仕事
                 r.setdefault(x["seki"], []).append({**x, "ko": [i for i in oya if i == x["pid"] or x["pid"] in self.sosen(oya, i)]})
         return r
 
@@ -174,10 +213,12 @@ class Mimawari:
     @staticmethod
     def shiraberu(p: psutil.Process, ai: str, t: float) -> dict[str, Any] | None:
         a = p.cmdline()
-        if not ura(ai, a):
+        if not ura(ai, a, toi_mo=True):
             return None
         e = p.environ()
         s = SEKI(e.get("GOALDESK_SEKI") or "") or e.get("MYCMUX_PANE_SESSION_ID") or ""
+        if s and not ura(ai, a):                 # 問い合わせの下の CLI が、1 体で出ないようにする
+            return {"pid": p.pid, "t": t, "toi": True}
         return {"pid": p.pid, "t": t, "ai": ai, "a": a, "home": e.get("CODEX_HOME") or "", "seki": s} if s else None
 
 

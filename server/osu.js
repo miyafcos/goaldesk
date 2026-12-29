@@ -92,7 +92,7 @@ addEventListener('keydown', e => {
 
 /* ---------- 書く欄の裁定ボタン。中身を作り直さずに操作だけ切り替える ---------- */
 function saiteiKaku(){
-  const b = $('#saitei'), a = $('#zoom').open ? '#zoom .zz' : okiku ? '' : '#naka,#nara';
+  const b = $('#saitei'), a = $('#zoom').open ? '#zoom .zz' : okiku ? '' : '#naka,.np>.naka';
   b.disabled = !a || !$(`:is(${a}) :is([data-pin],iframe,video,audio):not(.nao *)`);
   b.setAttribute('aria-pressed', S.shusei);
   $$('.penb').forEach(x => { x.disabled = b.disabled; x.setAttribute('aria-pressed', !!S.shusei); });
@@ -125,8 +125,15 @@ const tateru = (r = document) => { let l = [...r.querySelectorAll('.an table')].
   l.forEach(t => { if (t.style.getPropertyValue('--mi')) return; const m = [...(t.tHead?.querySelectorAll('th>div') ?? [])]; t.style.setProperty('--mi', Math.min(8, Math.max(2, ...m.map(jisu))) * 13 + 2 + 'px');
     m.forEach((d, i) => [...t.tBodies[0].rows].forEach(r => { const c = r.cells[i]; if (!c) return; c.dataset.h = d.textContent.trim(); c.classList.toggle('ori', d.classList.contains('ori')); })); }); };
 document.addEventListener('toggle', e => { if (e.target.open) tateru(e.target); }, true);
-const NARA = '<section class="nara" aria-label="前提"></section>', KATA = IP ? {gk2:'<section class="mono" aria-label="中身"></section><aside class="kimeru" aria-label="決める"></aside>', gk1:'<div class="gp"></div>', zen:'<div class="zen1"></div>'} : {gk2:'<div class="gk"><nav class="ki" aria-label="一覧"></nav><div class="dai"><section class="mono" aria-label="中身"></section>' + NARA + '<aside class="kimeru" aria-label="決める"></aside></div></div>', gk1:'<div class="gk"><nav class="ki" aria-label="ゴール"></nav><div class="gp"></div></div>', zen:'<div class="zen1"></div>'};
-let mae = '', MK = 'new', ICHI = 0, LOGT = 0; const SHITA = {}, OKUTTERU = new Map(), mkey = () => { const m = muki(); return m ? m.t + ':' + (m.k && m.k !== 's-' + m.id ? m.k : m.id) : 'new'; };   // 書きかけは、宛先ごとに分けて残す。同じ席なら、「あなたの番」と席の画面で同じ書きかけを出す
+const NARA = '<section class="nara" aria-label="前提"></section>', KATA = IP ? {gk2:'<section class="mono" aria-label="中身"></section><aside class="kimeru" aria-label="決める"></aside>', gk1:'<div class="gp"></div>', zen:'<div class="zen1"></div>'} : {gk2:'<div class="gk"><nav class="ki" aria-label="ゴール"></nav><div class="dai"><section class="mono" aria-label="中身"></section>' + NARA + '<aside class="kimeru" aria-label="決める"></aside></div></div>', gk1:'<div class="gk"><nav class="ki" aria-label="ゴール"></nav><div class="gp"></div></div>', zen:'<div class="zen1"></div>'};
+let mae = '', MK = 'new', ICHI = 0, LOGT = 0; const SHITA = {}, OKUTTERU = new Map(), mkey = () => {
+  const m = muki();
+  if (!m) return 'new';
+  // 宛先が同じゴールでも、子タスクへの新しい頼みは別の下書きにする。
+  const task = m.t === 'goal' && !m.k && R().v === 'goal' && tkHa();
+  if (task) return 'goal-task:' + JSON.stringify([m.id, task]);
+  return m.t + ':' + (m.k && m.k !== 's-' + m.id ? m.k : m.id);
+};   // 書きかけは、宛先ごとに分けて残す。同じ席なら、「あなたの番」と席の画面で同じ書きかけを出す
 /* いま見せている物の印。押したときに、画面に出ている物と中身が食い違っていないかを確かめる */
 const fudaIma = () => { const k = cur(), z = sekiN(I[k]?.seki); return [k, z?.st, z?.toi?.id, SHOU[z?.id]?.i, SHOU[z?.id]?.b, SHOU[z?.id]?.ci, OKURI.has(k)].join(); };
 /* MOTO = 稼働中へ移る直前に開いていた、要確認の件。一覧に点線の枠で残す */
@@ -150,30 +157,39 @@ function draw(same){
   if (r.v === 'seki' && SK_.has(r.a) && !I['s-' + r.a]) I['s-' + r.a] = imaKoto(SK_.get(r.a));
   if (r.v === 'kaiwa' && SK[r.a]) I['s-' + r.a] = SK_.has(r.a) ? imaKoto(SK_.get(r.a)) : owaKoto(SK[r.a]);
   if (r.v === 'ban' && okuK(r.a)) { const i = kaiwaNo(r.a); if (!I['s-' + i] && (SK_.has(i) || SK[i])) I['s-' + i] = SK_.has(i) ? imaKoto(SK_.get(i)) : owaKoto(SK[i]); }
-  /* PC で稼働中を開いたときも、要確認の一覧を残す。欄の位置と幅が動かないように、並べ方 (data-v) も要確認と同じ物を使う */
-  const nokosu = !IP && r.v === 'seki' && SK_.has(r.a) && JUN.length > 0; if (r.v === 'ban') MOTO = r.a; else if (r.v !== 'seki') MOTO = '';
+  if (r.v === 'ban') MOTO = r.a; else if (r.v !== 'seki') MOTO = ''; if (!IP && kawaru) baKimeru();
   /* bot の画面は #men の外 (#bzmen) に、bot/ga/ のファイルが描く。body の bz の間は #men と書く欄を隠す (bot/ga/bot.css) */
   if (r.v === 'bot' && kawaru) { if (DG.on) dgTojiru(); document.body.classList.add('bz'); }
   else if (r.v !== 'bot' && document.body.classList.contains('bz')) { window.BZ?.leave(); document.body.classList.remove('bz', 'bz-app'); }
-  document.body.dataset.v = nokosu ? 'ban' : r.v; document.body.classList.toggle('seichu', seiIma()); document.body.classList.toggle('nashi1', r.v === 'ban' && !JUN.length && !okuK(r.a)); document.body.classList.toggle('task', r.v === 'goal' && !!I[r.b]);
+  /* PC: ゴールの画面から開いた会話には、ゴールの一覧を残す (gonaka)。欄の位置と幅が動かないように、並べ方 (data-v) もゴールと同じ物を使う。要確認の一覧は左の欄にあるので、要確認と稼働中の並べ方は同じ */
+  const gn = !IP && BA === 'goal' && r.v !== 'goal' && !!cur() && (r.v !== 'seki' || SK_.has(r.a)); document.body.classList.toggle('gonaka', gn);
+  document.body.dataset.v = gn ? 'goal' : !IP && r.v === 'ban' && cur() ? 'seki' : r.v; document.body.classList.toggle('seichu', seiIma()); document.body.classList.toggle('nashi1', r.v === 'ban' && !JUN.length && !okuK(r.a)); document.body.classList.toggle('task', r.v === 'goal' && !!I[r.b]);
   const k = cur(), fu = fudaIma(); if (fu !== FUDA) { const betsu = fu.split(',')[0] !== FUDA.split(',')[0]; FUDA = fu; if (Date.now() - ERANDA > 400) { KAWATTA = Date.now(); if (betsu) KAWARIS = KAWATTA; } }
-  const kata = (r.v === 'ban' || (r.v === 'seki' && SK_.has(r.a)) || (r.v === 'kaiwa' && SK[r.a])) && k ? 'gk2' : r.v === 'goal' ? I[r.b] ? 'gk2' : 'gk1' : 'zen'; if (m.dataset.kata !== kata) { m.innerHTML = KATA[kata]; m.dataset.kata = kata; }
+  const kata = (r.v === 'ban' || (r.v === 'seki' && SK_.has(r.a)) || (r.v === 'kaiwa' && SK[r.a])) && k ? 'gk2' : r.v === 'goal' ? I[r.b] ? 'gk2' : 'gk1' : 'zen'; if (m.dataset.kata !== kata) { const ki = IP ? null : $('#men .gk>.ki'), y = ki?.scrollTop; m.innerHTML = KATA[kata]; m.dataset.kata = kata; const n = ki && $('#men .gk>.ki'); if (n) { n.replaceWith(ki); ki.scrollTop = y; } }      // ゴールの一覧は、同じ物を使い続ける (スクロールの位置を保つ)
   const sa = (q, h) => { const e = $('#men ' + q); if (!e) return; const sb = (q === '.ki' || (IP && q === '.zen1' && r.v === 'ban')) && e._h && e._h !== h ? suberu(e) : null, c = irekae(e, h); if (sb) sb(); if (c === 2) NOBIL.forEach(x => { setsu(x); egaku(x, 1); }); else if (c) { setsu(e); fvZenbu(e); egaku(e, 1); tateru(e); } if (kawaru && q !== '.ki') e.scrollTop = 0; if (q === '.gp' && c) ksMigi(); };
   /* 中身 (#naka) が同じなら、上の題とタブだけを差し替える。読んでいる所・流れている動画・開いた HTML を、はじめに戻さないため */
   const saMono = h => { const e = $('#men .mono'), i = h.indexOf('<div class="naka"'), a = h.slice(0, i), b = h.slice(i), n = $('#naka'), mada = !!n && e._b !== b && naoNaka(n);
     if (!mada && (e._b !== b || !n)) { if (!kawaru) kwNokosu(); fvNokosu(); e.innerHTML = h; setsu(e); fvZenbu(e); egaku(e, 1); tateru(e); setPins(); }
     else if (e._a !== a) { while (n.previousSibling) n.previousSibling.remove(); n.insertAdjacentHTML('beforebegin', a); setsu(e); egaku(e, 1); }
     e._a = a; if (!mada) e._b = b; if (kawaru) e.scrollTop = 0;
-    if (!mada) { const b = e.querySelector('.ftab [aria-selected=true]'); if (b && b.parentElement.scrollWidth > b.parentElement.clientWidth) { const t = b.parentElement, a = t.firstElementChild; t.scrollLeft = b.offsetLeft - t.offsetLeft - 8 - (IP || a === b ? 0 : a.offsetWidth + 20); } }
+    if (!mada) {
+      const b = e.querySelector('.ftab [aria-selected=true]');
+      if (IP && !GD_LAYOUT.tablet) ipTabView(b);
+      else if (b && b.parentElement.scrollWidth > b.parentElement.clientWidth) {
+        const t = b.parentElement, a = t.firstElementChild;
+        t.scrollLeft = b.offsetLeft - t.offsetLeft - 8 - (IP || a === b ? 0 : a.offsetWidth + 20);
+      }
+    }
     hiroTab(); saiteiKaku(); };
+  if (!IP) youKaku(kawaru);
   if (kata === 'zen') { const h = r.v === 'bot' ? '' : r.v === 'settei' ? sttHtml(r) : r.v === 'log' ? r.a === 'hi' ? hiHtml(r.b, r.c) : r.a === 'kime' ? kimeHtml(r.b) : r.a === 'kai' ? kaiHtml(r.b) : logHtml() : r.v === 'kaiwa' ? `<div class="kara"><${IP ? 'h2' : 'h1'}>この会話は、ログに無い</${IP ? 'h2' : 'h1'}></div>` : r.v === 'seki' ? tojitaHtml(r.a) : r.v === 'sagasu' ? sagasuHtml(r.a) : r.v === 'ima' ? '' : IP && JUN.length ? ichiHtml() : karaHtml(); sa('.zen1', h); LOGT = Date.now(); }
-  else { sa('.ki', r.v === 'ban' || nokosu ? retsuHtml() : ['seki', 'kaiwa'].includes(r.v) ? '' : kiHtml(gid(), r.b)); if (kata === 'gk1') sa('.gp', goalHtml(gid())); else { if (xkNaka()) xkNakaKaku(r.a, saMono); else { saMono(monoHtml(k)); kwKaku(k); } const ok = r.v === 'ban' && okuK(k), oi = ok ? kaiwaNo(k) : r.a, ki = (r.v === 'ban' && !ok) || JUN.includes(k), n = !!S.nara; sa('.kimeru', (h => IP && I[k]?.seki ? h.replace(/(?=<section class="yk">)|$/, () => teiHtml(I[k].seki)) : h)(ki ? toiDai(kimeruHtml(k)).replace(/(?=<section class="yk">)|$/, () => I[k]?.seki ? '<section id="shai"></section>' : '') : ok || ['seki', 'kaiwa'].includes(r.v) ? SK_.has(oi) ? imaRan(SK_.get(oi)) : owaRan(SK[oi]) : atoHtml(gid(), k))); $('.kimeru').classList.toggle('ato2', !ki && !IP); if (!naoNaka($('#men .nara'))) sa('.nara', naraHtml()); if (document.body.classList.contains('narabe') !== n) { document.body.classList.toggle('narabe', n); tatamu(); tateru(); chijimeru(); takasa(); setPins(); } } }
+  else { if (!IP) sa('.ki', gn || r.v === 'goal' ? kiHtml() : ''); if (kata === 'gk1') sa('.gp', goalHtml(gid())); else { if (xkNaka()) xkNakaKaku(r.a, saMono); else { saMono(monoHtml(k)); kwKaku(k); } const ok = r.v === 'ban' && okuK(k), oi = ok ? kaiwaNo(k) : r.a, ki = (r.v === 'ban' && !ok) || JUN.includes(k), n = !!S.nara; sa('.kimeru', (h => IP && I[k]?.seki ? h.replace(/(?=<section class="yk">)|$/, () => teiHtml(I[k].seki)) : h)(ki ? toiDai(kimeruHtml(k)).replace(/(?=<section class="yk">)|$/, () => I[k]?.seki ? '<section id="shai"></section>' : '') : ok || ['seki', 'kaiwa'].includes(r.v) ? SK_.has(oi) ? imaRan(SK_.get(oi)) : owaRan(SK[oi]) : atoHtml(gid(), k))); $('.kimeru').classList.toggle('ato2', !ki && !IP); hnNaraKaku(); if (document.body.classList.contains('narabe') !== n) { document.body.classList.toggle('narabe', n); tatamu(); tateru(); chijimeru(); takasa(); setPins(); } } }
   sttAwase(r, kawaru);
   if (kata !== 'gk2') document.body.classList.remove('narabe'); taskEgaku();
-  if (kawaru) { m.scrollTop = 0; $('.ki [aria-current]')?.scrollIntoView({block:'nearest'}); }
-  if (f && document.activeElement?.dataset?.f !== f) $(`[data-f="${CSS.escape(f)}"]`)?.focus({preventScroll:true});
-  mae = key; kakoIru(); if (r.v === 'kaiwa') kakoRep(r.a); nobasuYotei(); drawBar(); drawKaku(); drawNote(); egaku(m, 1); xkEgaku(); nagare(); if (kawaru && r.v === 'bot') window.BZ?.draw(); if (!TANT && $('[data-tan]')) tanMawaru();
-  $$('.se').forEach(e => e.classList.toggle('mite', (r.v === 'seki' && e.dataset.li === r.a) || (r.v === 'ban' && okuK(r.a) && e.dataset.li === kaiwaNo(r.a)) || (r.v === 'goal' && !!I[r.b] && liveOf(r.b)?.id === e.dataset.li)));
+  if (kawaru) { m.scrollTop = 0; $('#men .ki [aria-current]')?.scrollIntoView({block:'nearest'}); }
+  if (f && document.activeElement?.dataset?.f !== f) yrMieru($(`[data-f="${CSS.escape(f)}"]`))?.focus({preventScroll:true});
+  mae = key; hnShitaKaku(); kakoIru(); if (r.v === 'kaiwa') kakoRep(r.a); nobasuYotei(); drawBar(); drawKaku(); drawNote(); egaku(m, 1); xkEgaku(); nagare(); if (kawaru && r.v === 'bot') window.BZ?.draw(); if (!TANT && $('[data-tan]')) tanMawaru();
+  $$('#seki .se').forEach(e => e.classList.toggle('mite', ((r.v === 'seki' || (!IP && r.v === 'kaiwa')) && e.dataset.li === r.a) || (r.v === 'ban' && okuK(r.a) && e.dataset.li === kaiwaNo(r.a)) || (r.v === 'goal' && !!I[r.b] && liveOf(r.b)?.id === e.dataset.li))); if (!IP) hidariKaku(kawaru);
 }
 /* ---------- コピー。折り返しのために入れた見えない字は混ぜない ---------- */
 const nuku = s => s.replace(/[\u200b\u2060]/g, '').replace(/\u00a0|&nbsp;/g, ' ');
@@ -191,7 +207,7 @@ const ACT = {
   atarashi(){ muki2(true); }, modosu(){ muki2(false); }, motto(b){ S.motto[b.dataset.m] = 1; draw(1); },
   toizen(b){ b.classList.toggle('zen'); }, yonda(){ yonda(cur()); }, sunda(){ sunda(cur()); }, tomeru(b){ const id = b.dataset.sid; if (id === kaiwaNo(cur()) && SK_.has(id)) tomeru(id); }, tsuzukeru(b){ const id = b.dataset.sid; if (id === kaiwaNo(cur()) && SK_.has(id)) todokeru(sekiMuki(id, R().v === 'seki' ? undefined : cur()), 'api/okuru', {s:id, w:'続けて'}, '続けて', null); },
   kotaeru(){ const z = sekiN(I[cur()].seki); kotaeOkuru(z.id, z.toi.q.map((_, n) => [n, kotaeNow(z)[n]])); },
-  dougu(){ DG.on ? dgTojiru() : dgAkeru(); }, henmiru(){ HS.i = K.dg.hen.i; DG.hi = 'hen'; DG.on ? drawDg() : dgAkeru(); }, henhazusu(){ K.dg = K.dg.k === 'hen' ? null : {...K.dg, hen:undefined}; drawKaku(); $('#bun').focus(); }, dghazusu(){ K.dg = K.dg.hen ? {k:'hen', n:'', na:K.dg.hen.n, s:'この編成に頼むことを書く', hen:K.dg.hen} : null; drawKaku(); $('#bun').focus(); }, dgna(){ naKaeru(); }, tanmatsu(b){ tanmatsu(b.dataset.tm); }, narayame(){ S.nara = null; draw(1); }, saigo(){ const e = kwHako(), y = e.scrollHeight - e.clientHeight; KWSAWA = true; if (y - e.scrollTop > 2400) e.scrollTop = y - 1200; e.scrollTo({top:e.scrollHeight, behavior:YURU.matches ? 'auto' : 'smooth'}); },
+  dougu(){ DG.on ? dgTojiru() : dgAkeru(); }, henmiru(){ HS.i = K.dg.hen.i; DG.hi = 'hen'; DG.on ? drawDg() : dgAkeru(); }, henhazusu(){ K.dg = K.dg.k === 'hen' ? null : {...K.dg, hen:undefined}; drawKaku(); $('#bun').focus(); }, dghazusu(){ K.dg = K.dg.hen ? {k:'hen', n:'', na:K.dg.hen.n, s:'この編成に頼むことを書く', hen:K.dg.hen} : null; drawKaku(); $('#bun').focus(); }, dgna(){ naKaeru(); }, tanmatsu(b){ tanmatsu(b.dataset.tm); }, narayame(b){ hnYame(b?.dataset.i); }, saigo(){ const e = kwHako(), y = e.scrollHeight - e.clientHeight; KWSAWA = true; if (y - e.scrollTop > 2400) e.scrollTop = y - 1200; e.scrollTo({top:e.scrollHeight, behavior:YURU.matches ? 'auto' : 'smooth'}); },
   hirogeru(b){ hiroKaeru(b); },
   saitei(){ if (!$('#saitei').disabled) akaKaeru(!S.shusei); },
   vpin(b){ if (!akaOn(b)) return; const v = vOf(b); v.pause(); const p = pinTasu({k:`${akaMae(b)}v${S.pins.length}_${Date.now() % 1e6}`, v:v.currentTime}, b); if (p) bamenUtsusu(v, p).catch(() => {}); },
@@ -203,7 +219,7 @@ function erande(b){ const [n, i] = b.dataset.ko.split(':').map(Number), z = seki
 /* 「止める」は急ぐので、同じセッションの様子が替わっただけなら受ける。断るのは、別のセッションに替わった直後 (KAWARIS) と、送った直後の 0.5 秒 (送るボタンの 2 度押しが当たる) だけ */
 let KAWARIS = 0; const tomeHayai = b => Date.now() - KAWARIS < 500 || imaS() - (OKURI.get('s-' + b.dataset.sid)?.[0] || 0) < .5;
 /* 答える・送る・外すボタンは、続けて 2 回押したときの 2 回目と、見ている物がひとりでに替わってから 0.5 秒の間は受けない。2 回目は、替わって出てきた次の物に当たる */
-const IKKAI = '[data-ko],[data-kotae],[data-era],' + ['tsuzukeru', 'kotaeru', 'yonda', 'sunda', 'tomeru'].map(a => `[data-act=${a}]`).join(); let FUDA = '', KAWATTA = 0, ERANDA = 0;
+const IKKAI = '[data-hn],[data-hnr],[data-ko],[data-kotae],[data-era],' + ['tsuzukeru', 'kotaeru', 'yonda', 'sunda', 'tomeru'].map(a => `[data-act=${a}]`).join(); let FUDA = '', KAWATTA = 0, ERANDA = 0;
 document.addEventListener('click', async e => {
   const q = s => e.target.closest(s); let b; if (q('a[href^="#"]')) ERANDA = Date.now(); const tm = q('[data-act=tomeru]'); if (q(IKKAI) && (e.detail > 1 || (tm ? tomeHayai(tm) : Date.now() - KAWATTA < 500))) { e.preventDefault(); return; } if (!tm && q(IKKAI) && FUDA !== fudaIma()) { e.preventDefault(); kawattaN(); return; }
   if (b = q('[data-act]')) { e.preventDefault(); ACT[b.dataset.act](b); }
@@ -222,7 +238,7 @@ document.addEventListener('click', async e => {
   else if (b = q('[data-z]')) b.dataset.z && zoomu(zm[0], b.dataset.z);
   else if (b = q('[data-sheet]')) { const [j, i] = b.dataset.sheet.split(':'), k = ofK(j); FM[k].i = +i; ofKaku(k, 1); }
   else if (b = q('[data-basho]')) bashoUtsusu(b);
-  else if (b = q('[data-hiraku]')) fairuHiraku(ofK(b.dataset.hiraku));
+  else if (b = q('[data-fhiraku]')) fairuHiraku(ofK(b.dataset.fhiraku));
   else if (b = q('.bd[data-ban]')) pinKesu(+b.dataset.ban);
   else if ((b = q(`:is(${AKABA}) [data-pin]`)) && akaOn(b) && !q('a,select,summary,button,input,textarea') && !String(getSelection()) && Date.now() - KAKOT > 300 && !b.closest('.nao')) pinSuru(b, e);
   else if (b = q('.tl[data-lane]')) { const r = b.getBoundingClientRect(), [D0, D1] = HABA(); go(`log/hi/${Math.min(D1 / 1440 - 1, Math.floor((D0 + (e.clientX - r.left) / r.width * (D1 - D0)) / 1440))}/${b.dataset.lane}`); }
@@ -237,7 +253,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.closest?.('#kaku') && !e.isComposing && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!e.repeat) okuru(); }
   else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-pin]') && akaOn(e.target) && !e.target.closest('.nao')) { e.preventDefault(); pinSuru(e.target); }
   else if (['ArrowDown','ArrowUp'].includes(e.key) && e.target.matches?.('[data-pin]') && akaOn(e.target) && !e.target.closest('.nao')) { const l = [...e.target.closest(AKABA).querySelectorAll('[data-pin][role=button]')].filter(x => x.getClientRects().length), n = l[l.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); e.target.tabIndex = -1; n.tabIndex = 0; n.focus(); } }
-  else if (['ArrowDown','ArrowUp'].includes(e.key) && e.target.matches?.('.ki a')) { const l = $$('.ki a'), n = l[l.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); n.focus(); } }
+  else if (['ArrowDown','ArrowUp'].includes(e.key) && e.target.matches?.('.ki a')) { const l = [...e.target.closest('.ki').querySelectorAll('a')].filter(x => x.offsetWidth), n = l[l.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); n.focus(); } }
   else if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); $('#sagasu').focus(); }
   else if ($('#zoom').open && !NAO && !e.target.closest?.('textarea,input,select') && ['ArrowLeft','ArrowRight'].includes(e.key)) {
     const b = $$('#zoom .ya')[e.key === 'ArrowLeft' ? 0 : 1]; if (b) { e.preventDefault(); b.click(); }
@@ -247,7 +263,7 @@ document.addEventListener('pointerdown', e => { if (e.target.closest('#kura')) $
 document.addEventListener('keydown', e => { if (e.target.id === 'kura' && e.key === ' ') { e.preventDefault(); $('.zz').classList.add('kura'); } }); document.addEventListener('keyup', () => $('.zz')?.classList.remove('kura'));
 document.addEventListener('input', e => { const n = e.target.dataset?.hoka; if (n === undefined) return; const z = sekiN(I[cur()].seki); kotaeNow(z)[n] = e.target.value.trim() || undefined; const c = e.target.selectionStart; draw(1); const i = $(`[data-hoka="${n}"]`); if (i) { i.focus(); i.setSelectionRange(c, c); } });
 $('#bun').addEventListener('input', e => { OSUTOKI = 0; nobiru(); awaseru(); const m = /^[/／]([^\s　]*)$/.exec(e.target.value); if (m) dgAkeru(m[1], true); else if (DG.sura) dgTojiru(); drawKaku(); }); $('#kaku').addEventListener('focusin', tatamu); $('#kaku').addEventListener('focusout', () => setTimeout(tatamu, 60)); $('#kaku').addEventListener('submit', e => { e.preventDefault(); okuru(); });
-let haba = innerWidth; addEventListener('resize', () => { hiroHaba(); tatamu(); takasa(); tateru(); chijimeru(); paintPins(); if (okiku) drawOki(); if (haba !== innerWidth && R().v === 'log') draw(1); haba = innerWidth; });
+let haba = innerWidth; addEventListener('resize', () => { hiroHaba(); tatamu(); takasa(); yrTakasa(); tateru(); chijimeru(); paintPins(); if (okiku) drawOki(); if (haba !== innerWidth && R().v === 'log') draw(1); haba = innerWidth; });
 $('#sagasu').addEventListener('input', e => { const q = e.target.value.trim(); clearTimeout(S.tm); S.tm = setTimeout(() => { if (q || R().v === 'sagasu') { history[R().v === 'sagasu' ? 'replaceState' : 'pushState'](null, '', '#sagasu/' + encodeURIComponent(q)); draw(); } }, 220); });
 const zoomShimau = () => {
   if (!$('#zoom').firstChild) return;
@@ -255,24 +271,26 @@ const zoomShimau = () => {
   kakiKae(() => { taba = ''; ZS = ''; shitaHe(); $('#zoom').innerHTML = ''; fileModosu(); }); setPins();
 };
 $('#oki').addEventListener('close', () => { if (okiku || $('#oki').contains($('#shita'))) kakiKae(() => { okiku = false; shitaHe(); }); }); $('#zoom').addEventListener('close', () => { if (!$('#zoom').open) zoomShimau(); }); addEventListener('hashchange', () => { if ($('#zoom').open) ACT.zx(); if (okiku) { okiku = false; drawOki(); } const q = $('#sagasu'); if (R().v !== 'sagasu') q.value = ''; else if (q !== document.activeElement) q.value = R().a || ''; draw(); if (R().v === 'kaiwa') repSaki([R().a]).catch(() => {}); });
-/* PC: 左の「稼働中」・2 列目の一覧・右の欄を、閉じる・開く・幅を変える。どれも端末ごとに残す */
-const RAN = IP ? {} : {hidari:['hidarib', '稼働中の欄', '#ima', 200, 480], ichiran:['ichib', '一覧', '.gk>.ki', 180, 460], migi:['migib', '右の欄', '.kimeru,#mzM', 240, 620]};
+/* PC: 左の欄 (稼働中と要確認)・ゴールの一覧・右の欄を、閉じる・開く・幅を変える。どれも端末ごとに残す。要確認の欄は、両方を並べたときの幅だけを変えられる */
+const RAN = IP ? {} : {hidari:['hidarib', '左の欄', '#ima', 200, 480], you:['', '要確認の欄', '#you', 180, 460], ichiran:['ichib', 'ゴールの一覧', '.gk>.ki', 180, 460], migi:['migib', '右の欄', '.kimeru,#mzM', 240, 620]};
+/* いま出ている欄。左に片方だけを出しているときの幅は、稼働中でも要確認でも同じ物を使う */
+const ranE = k => $(k === 'hidari' && !HD.ryou && HD.g === 'you' ? '#you' : RAN[k][2]);
 const ranOku = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* 残せない設定でも、開いている間は変わる */ } }, ranYomu = k => { try { return localStorage.getItem(k); } catch { return null; } };
-/* 一覧と右の欄の幅は、画面ごとに合う幅が違うので、ゴールとほかで分けて残す */
-const ranMei = k => k === 'hidari' ? k : k + (R().v === 'goal' ? '-goal' : ''), ranKagi = Object.keys(RAN).flatMap(k => k === 'hidari' ? [k] : [k, k + '-goal']);
+/* ゴールの一覧と右の欄の幅は、画面ごとに合う幅が違うので、ゴールとほかで分け、ゴールは左が 1 列のときと 2 列のときでも分けて残す。'ichiran' は要確認の一覧の幅 */
+const ranMei = k => k === 'hidari' ? k : k === 'you' ? 'ichiran' : k + (document.body.dataset.v === 'goal' ? hdYoko() ? '-goal2' : '-goal' : ''), ranKagi = IP ? [] : ['hidari', 'ichiran', 'ichiran-goal', 'ichiran-goal2', 'migi', 'migi-goal', 'migi-goal2'];
 const ranHaba = (n, w) => { document.body.classList.toggle('u-' + n, !!w); w ? document.body.style.setProperty('--u-' + n, w + 'px') : document.body.style.removeProperty('--u-' + n); };
-const ranKaku = k => { const [i, n] = RAN[k], s = (!!hiroMae && k !== 'hidari') || document.body.classList.contains('t-' + k), b = $('#' + i); b.setAttribute('aria-expanded', !s); b.title = `${n}を${s ? '開く' : '閉じる'}`; b.setAttribute('aria-label', b.title); };
+const ranKaku = k => { const [i, n] = RAN[k], s = (!!hiroMae && k !== 'hidari') || document.body.classList.contains('t-' + k), b = i && $('#' + i); if (!b) return; b.setAttribute('aria-expanded', !s); b.title = `${n}を${s ? '開く' : '閉じる'}`; b.setAttribute('aria-label', b.title); };
 const ranSoroe = () => { draw(1); dispatchEvent(new Event('resize')); ranIchi(); };
-const ranToji = (k, s) => { document.body.classList.toggle('t-' + k, s); ranOku('ran:' + k, s ? '1' : '0'); ranKaku(k); ranSoroe(); if (!s && ugokuka()) $$(k === 'hidari' ? '#seki' : RAN[k][2]).filter(e => e.offsetWidth).forEach(e => e.animate([{opacity:0, transform:`translateX(${k === 'migi' ? 12 : -12}px)`, offset:0}], {duration:200, easing:'ease-out'})); };
+const ranToji = (k, s) => { document.body.classList.toggle('t-' + k, s); ranOku('ran:' + k, s ? '1' : '0'); ranKaku(k); ranSoroe(); if (!s && ugokuka()) $$(k === 'hidari' ? '#seki,#you>.ki' : RAN[k][2]).filter(e => e.offsetWidth).forEach(e => e.animate([{opacity:0, transform:`translateX(${k === 'migi' ? 12 : -12}px)`, offset:0}], {duration:200, easing:'ease-out'})); };
 /* つまみを、いま出ている欄の境目に重ねる */
 function ranIchi(){
-  if (IP || document.body.classList.contains('u-hiku')) return; const m = $('#migi').getBoundingClientRect();
-  $$('.tsumami').forEach(e => { const k = e.dataset.ran, p = $(RAN[k][2]), r = p?.getBoundingClientRect(), ok = !!r?.width && !document.body.classList.contains('t-' + k); e.hidden = !ok; if (!ok) return;
-    e.style.left = Math.round((k === 'migi' ? r.left : r.right) - m.left) + 'px'; e.style.top = Math.max(k === 'hidari' ? 0 : $('#bar').offsetHeight, Math.round(r.top)) + 'px'; e.setAttribute('aria-valuenow', Math.round(r.width)); });
+  if (IP || document.body.classList.contains('u-hiku')) return; const m = $('#migi').getBoundingClientRect(); hdKazu();
+  $$('.tsumami').forEach(e => { const k = e.dataset.ran, p = ranE(k), r = p?.getBoundingClientRect(), ok = !!r?.width && !document.body.classList.contains('t-' + k) && (k !== 'you' || (hdYoko() && !document.body.classList.contains('t-hidari'))); e.hidden = !ok; if (!ok) return;
+    e.style.left = Math.round((k === 'migi' ? r.left : r.right) - m.left) + 'px'; e.style.top = Math.max(['hidari', 'you'].includes(k) ? 0 : $('#bar').offsetHeight, Math.round(r.top)) + 'px'; e.setAttribute('aria-valuenow', Math.round(r.width)); });
 }
 if (!IP) {
-  const saiHaba = (k, w) => { const [, , , a, b] = RAN[k], ima = $(RAN[k][2]).getBoundingClientRect().width, naka = ($('.mono') || $('#mzT') || $('.gp') || $('#men'))?.getBoundingClientRect().width || 0; return Math.round(Math.max(a, Math.min(b, ima + Math.max(0, naka - 400), w))); };   // 中央は 400px より狭くしない
-  for (const k in RAN) { document.body.classList.toggle('t-' + k, ranYomu('ran:' + k) === '1'); ranKaku(k); ACT[k] = () => {
+  const saiHaba = (k, w) => { const [, , , a, b] = RAN[k], ima = ranE(k).getBoundingClientRect().width, naka = ($('.mono') || $('#mzT') || $('.gp') || $('#men'))?.getBoundingClientRect().width || 0; return Math.round(Math.max(a, Math.min(b, ima + Math.max(0, naka - 400), w))); };   // 中央は 400px より狭くしない
+  for (const k in RAN) if (RAN[k][0]) { document.body.classList.toggle('t-' + k, ranYomu('ran:' + k) === '1'); ranKaku(k); ACT[k] = () => {
       const h = !!hiroMae; if (h) hiroModosu();
       if (fileMae && k !== 'hidari') ACT.zx();
       if (!h || document.body.classList.contains('t-' + k)) ranToji(k, !h && !document.body.classList.contains('t-' + k));
@@ -281,12 +299,12 @@ if (!IP) {
   $$('.tsumami').forEach(e => {
     const k = e.dataset.ran, muki = k === 'migi' ? -1 : 1; let x0 = null, w0 = 0, w = 0; e.setAttribute('aria-valuemin', RAN[k][3]); e.setAttribute('aria-valuemax', RAN[k][4]);
     const kaeru = v => { w = saiHaba(k, v); ranHaba(ranMei(k), w); };
-    e.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); e.setPointerCapture(ev.pointerId); x0 = ev.clientX; w = w0 = $(RAN[k][2]).getBoundingClientRect().width; document.body.classList.add('u-hiku'); e.classList.add('on'); });
-    e.addEventListener('pointermove', ev => { if (x0 === null || ev.clientX === x0) return; kaeru(w0 + (ev.clientX - x0) * muki); const r = $(RAN[k][2]).getBoundingClientRect(); e.style.left = Math.round((k === 'migi' ? r.left : r.right) - $('#migi').getBoundingClientRect().left) + 'px'; });
+    e.addEventListener('pointerdown', ev => { if (ev.button) return; ev.preventDefault(); e.setPointerCapture(ev.pointerId); x0 = ev.clientX; w = w0 = ranE(k).getBoundingClientRect().width; document.body.classList.add('u-hiku'); e.classList.add('on'); });
+    e.addEventListener('pointermove', ev => { if (x0 === null || ev.clientX === x0) return; kaeru(w0 + (ev.clientX - x0) * muki); const r = ranE(k).getBoundingClientRect(); e.style.left = Math.round((k === 'migi' ? r.left : r.right) - $('#migi').getBoundingClientRect().left) + 'px'; });
     const owari = () => { if (x0 === null) return; x0 = null; document.body.classList.remove('u-hiku'); e.classList.remove('on'); if (w !== w0) { ranOku('haba:' + ranMei(k), w); ranSoroe(); } };
     e.addEventListener('pointerup', owari); e.addEventListener('pointercancel', owari); e.addEventListener('lostpointercapture', owari);
     e.addEventListener('dblclick', () => { ranHaba(ranMei(k), 0); ranOku('haba:' + ranMei(k), null); ranSoroe(); });
-    e.addEventListener('keydown', ev => { const d = {ArrowLeft:-16, ArrowRight:16}[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); kaeru($(RAN[k][2]).getBoundingClientRect().width + d * muki); ranOku('haba:' + ranMei(k), w); ranSoroe(); });
+    e.addEventListener('keydown', ev => { const d = {ArrowLeft:-16, ArrowRight:16}[ev.key]; if (!d) return; ev.preventDefault(); ev.stopPropagation(); kaeru(ranE(k).getBoundingClientRect().width + d * muki); ranOku('haba:' + ranMei(k), w); ranSoroe(); });
   });
   /* 右の欄を閉じたままタスクを選んだら、中身が見えるように開く */
   addEventListener('hashchange', () => { if (/^#goal\/[^/]+\/t-/.test(location.hash) && document.body.classList.contains('t-migi')) ranToji('migi', false); });

@@ -57,13 +57,13 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     kaeru("a1")
     c = ura()
     miru("アプリが、入れてあるサーバーを起動する", c == 0 and han() == "a1", (c, han(), yomu(deta / "kidou.log")[-1500:], yomu(server / f"data/log_{PORT}.txt")[-1500:]))
-    l = [p for p in ugoku(ne) if "python" in p.name()]
-    miru("動いている Python は、全部アプリに入れてある物", l and all(p.exe().startswith(str(app)) for p in l), [p.exe() for p in l])
+    l = [p for p in ugoku(ne) if "python" in p.na]
+    miru("動いている Python は、全部アプリに入れてある物", l and all(p.exe.startswith(str(app)) for p in l), [p.exe for p in l])
     s, b = ko("/api/hajime")
     miru("画面のデータが返り、会話もゴールも無い", s == 200 and not json.loads(b).get("kaiwa"), (s, b[:300]))
     ko("/api/settei/waku?kiku=hiraita")          # 設定の画面を開いたとき
     w = matsu(lambda: (r := json.loads(ko("/api/settei/waku")[1] or b"{}")).get("mycmux") == 2 and r, 30)
-    miru("アプリに入れてあるアカウントの部品につながる", w and any(p.name() == "goaldesk-accounts" for p in ugoku(ne)), ko("/api/settei/waku")[1][:500])
+    miru("アプリに入れてあるアカウントの部品につながる", w and any(p.na == "goaldesk-accounts" for p in ugoku(ne)), ko("/api/settei/waku")[1][:500])
     miru("bot のサーバーも起動する", matsu(lambda: "http://" in yomu(server / f"bot/data/log_{BOT}.txt"), 40), yomu(server / f"bot/data/log_{BOT}.txt")[-1500:])
     time.sleep(12)                               # 裏の処理が 1 回りするのを待つ
     w = yomu(server / f"data/log_{PORT}.txt")
@@ -82,7 +82,7 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
         p.send_signal(signal.SIGTERM)
         p.wait(20)
     c = subprocess.run([str(exe), "--tomeru"], env=env, timeout=100).returncode
-    miru("--tomeru で、サーバーが止まる", c == 0 and matsu(lambda: ko("/ping")[0] == 0, 20) and matsu(lambda: not ugoku(ne), 20), (c, [p.cmdline() for p in ugoku(ne)]))
+    miru("--tomeru で、サーバーが止まる", c == 0 and matsu(lambda: ko("/ping")[0] == 0, 20) and matsu(lambda: not ugoku(ne), 20), (c, [p.cmd for p in ugoku(ne)]))
     kaita = {x[0].split("/python/", 1)[1] for x in mae ^ python_no_naka()}
     miru("アプリの中には、何も書き込んでいない。書き込むと、署名が合わなくなる", not kaita and not list(s0.rglob("__pycache__")), (len(kaita), sorted(kaita)[:6]))
 

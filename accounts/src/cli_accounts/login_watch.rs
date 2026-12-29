@@ -468,6 +468,11 @@ async fn run(app: &AppHandle, base: &Path, watch: &LoginWatch) {
                             super::token_owner::claude_token_owner(&state.http, &token)).await;
                     }
                 }
+                if !crate::gate::open() {
+                    staging::cleanup_staging(&watch.dir);
+                    emit_failed(app, &watch.login_id, crate::commands::accounts::ERR_MYCMUX_RUNNING);
+                    return;
+                }
                 let base = base.to_path_buf();
                 let dir = watch.dir.clone();
                 let provider = watch.provider;

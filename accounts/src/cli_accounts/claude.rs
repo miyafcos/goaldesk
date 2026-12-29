@@ -172,7 +172,7 @@ fn read_keychain_credentials(service: &str) -> CredentialsRead {
             CredentialsRead::Unavailable
         };
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let text = super::keychain::decode(String::from_utf8_lossy(&output.stdout).trim());
     if text.is_empty() {
         // An item that exists but holds nothing is not a logged-out keychain;
         // report it as a store we could not get an answer out of.
@@ -195,71 +195,8 @@ where
 {
     match &paths.store {
         CredentialStore::File => writer(&paths.credentials, text.as_bytes()),
-        CredentialStore::Keychain { service } => write_keychain_credentials(service, text),
+        CredentialStore::Keychain { service } => super::keychain::write(service, text),
     }
-}
-
-#[cfg(target_os = "macos")]
-fn write_keychain_credentials(service: &str, text: &str) -> Result<(), String> {
-    use std::io::Write;
-
-    let account = std::env::var("USER").unwrap_or_else(|_| "default".to_string());
-    // The credential goes in over stdin, never as an argument. `security -h`
-    // says so itself: "Use of the -p or -w options is insecure. Specify -w as
-    // the last option to be prompted." An argument would sit in this process's
-    // argv, readable by anything running as the same user for as long as the
-    // call takes.
-    //
-    // The prompt reads a line at a time and asks twice to confirm, so the value
-    // has to be one line. Re-serialising compact guarantees that without
-    // changing what the JSON means — and it is JSON that Claude Code parses
-    // back, not a byte-exact blob.
-    let one_line = serde_json::from_str::<Value>(text)
-        .ok()
-        .and_then(|value| serde_json::to_string(&value).ok())
-        .ok_or_else(|| ERR_SNAPSHOT_INVALID.to_string())?;
-
-    // -U replaces the existing item rather than failing on a duplicate, which is
-    // what switching between two accounts does every time.
-    let mut child = std::process::Command::new("/usr/bin/security")
-        .args([
-            "add-generic-password",
-            "-U",
-            "-s",
-            service,
-            "-a",
-            &account,
-            "-w",
-        ])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
-    {
-        let stdin = child
-            .stdin
-            .as_mut()
-            .ok_or_else(|| ERR_RESTORE_FAILED.to_string())?;
-        for _ in 0..2 {
-            stdin
-                .write_all(one_line.as_bytes())
-                .and_then(|()| stdin.write_all(b"
-"))
-                .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
-        }
-    }
-    let status = child.wait().map_err(|_| ERR_RESTORE_FAILED.to_string())?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(ERR_RESTORE_FAILED.to_string())
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn write_keychain_credentials(_service: &str, _text: &str) -> Result<(), String> {
-    Err(ERR_RESTORE_FAILED.to_string())
 }
 
 /// Removes the credentials, used to undo a half-finished restore.
@@ -406,13 +343,19 @@ where
 {
     serde_json::from_str::<Value>(&snapshot.credentials_text)
         .map_err(|_| ERR_SNAPSHOT_INVALID.to_string())?;
-    let live =
-        fs::read_to_string(&paths.claude_json).map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+    let live = match fs::read_to_string(&paths.claude_json) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+        read => read.map_err(|_| ERR_RESTORE_FAILED.to_string())?,
+    };
     let replaced = replace_top_level_member(&live, "oauthAccount", &snapshot.oauth_account_text)
         .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
     let original_credentials = read_credentials(paths);
-    write_credentials(paths, &snapshot.credentials_text, &mut writer)
+    let credentials = super::keep::with_shared_members(&snapshot.credentials_text, original_credentials.as_deref());
+    write_credentials(paths, &credentials, &mut writer)
         .map_err(|_| ERR_RESTORE_FAILED.to_string())?;
+    let replaced = fs::read_to_string(&paths.claude_json).ok()
+        .and_then(|live| replace_top_level_member(&live, "oauthAccount", &snapshot.oauth_account_text).ok())
+        .unwrap_or(replaced);
     if writer(&paths.claude_json, replaced.as_bytes()).is_err() {
         match original_credentials {
             Some(text) => {

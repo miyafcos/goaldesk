@@ -12,11 +12,13 @@ import jimae as JM
 import soto as SO
 
 MEIREI = {AS.CLAUDE: ["claude", "auth", "login"], "Codex": ["codex", "login"], "Grok": ["grok", "login"]}
+OKIBA = {AS.CLAUDE: "CLAUDE_CONFIG_DIR", "Codex": "CODEX_HOME", "Grok": "GROK_HOME"}
 KIRETA = "ログインの画面が閉じている。もう一度開く"
 DAME = "ログインの画面を開けなかった。PC に CLI が入っているか確かめる"
 MOJI = "コードを貼る欄が出ていない。ログインの画面を確かめる"
 TOJITA = "ログインが終わる前に、ログインの画面が閉じた。もう一度ログインする"
 CHIGAU = "選んだアカウントとは別のアカウントでログインしていた。ログインのページでアカウントを替えて、もう一度ログインする"
+TOMATTA = "ログインが終わる前に、GoalDesk のアカウントの部品が止まったので、登録していない。もう一度ログインする"
 MACHI = 20       # CLI が閉じてから、部品が登録し終えるまで待つ秒
 
 
@@ -29,8 +31,13 @@ class Cli:
     w = ""                                       # ログインできなかった理由
     kawaru = True                                # 使用中のログインが替わるか
 
-    def __init__(self, ai, o=None):
-        self.ai, o = ai, o or {"command": MEIREI[ai][0], "args": MEIREI[ai][1:]}
+    def __init__(self, ai, o):
+        # 部品から専用フォルダが渡らなければ起動しない。使用中のログインを上書きしないため。
+        env = o.get("env")
+        d = env.get(OKIBA[ai]) if isinstance(env, dict) else None
+        if not isinstance(d, str) or not d.strip() or o.get("command") != MEIREI[ai][0]:
+            raise RuntimeError(DAME)
+        self.ai = ai
         self.k = SO.Kawari()
         self.pid = JM.hajimeru({"commandArgv": [o["command"], *o["args"]], "env": o.get("env"), "unset": o.get("unset"), "ura": 1, "label": "login"})
         self.t = JM.D[self.pid]["t"]
@@ -88,6 +95,7 @@ class Tsuika(Cli):
 
     def __init__(self, ai, b, o):
         self.b, self.li, self.shimatta, self.profile = b, o["login_id"], 0.0, {}
+        self.moto, self.tomatta = b.p, 0.0        # ログインを見ている部品のプロセスと、それが終わった時刻
         try:
             super().__init__(ai, o)
         except Exception:
@@ -106,6 +114,10 @@ class Tsuika(Cli):
         if na:
             import kirikae as KR
             self.w = CHIGAU if na == "identity-mismatch" else KR.riyuu(x.get("code"))
+        elif self.moto and self.moto.poll() is not None:
+            self.tomatta = self.tomatta or time.monotonic()
+            if time.monotonic() - self.tomatta > 2:      # 終わる直前の知らせが届くのを待ってから決める
+                self.w = self.b.naze() or TOMATTA
         elif super().owari():
             self.shimatta = self.shimatta or time.monotonic()
             if time.monotonic() - self.shimatta > MACHI:

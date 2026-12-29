@@ -27,12 +27,27 @@ class Nise:
         self.ken: dict[str, int] = defaultdict(int)
         self.kotowaru: set[str] = set()                       # 更新を断るアカウント
         self.osoi: dict[str, float] = {}                      # 更新の返事を遅らせる秒
+        self.osoi_get: dict[str, float] = {}                  # 読み取りの返事を遅らせる秒
         self.mukou: set[str] = set()                          # 期限の切れたトークン (401 を返す)
         self.kita: list[tuple[str, str, str]] = []            # (どこへ, だれのトークンで, 結果)
+        self.todoita: list[str] = []                          # 返事を待たせている頼みの名前
 
     def shirusu(self, doko: str, dare: str, kekka: str) -> None:
         with self.jou:
             self.kita.append((doko, dare, kekka))
+
+    def matasu(self, na: str, byou: float) -> None:
+        with self.jou:
+            self.todoita.append(na)
+        time.sleep(byou)
+
+    def matsu(self, *na: str) -> None:
+        """na のどれかの、返事を待たせている頼みが届くまで待つ。場面は並べて流すので、ほかの場面の分は残す"""
+        t = time.monotonic()
+        while time.monotonic() - t < 20 and not set(na) & set(self.todoita):
+            time.sleep(.02)
+        with self.jou:
+            self.todoita = [x for x in self.todoita if x not in na]
 
     def dasu(self, doko: str) -> list[tuple[str, str, str]]:
         with self.jou:
@@ -52,13 +67,13 @@ def dare(token: str) -> str:
     return token.split("-")[1] if token.count("-") == 2 else ""
 
 
-def jwt(na: str, ban: int, kireru: int) -> str:
+def jwt(na: str, ban: int, kireru: int, kaisha: str = "") -> str:
     import base64
 
     def b(o: Any) -> str:
         return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
     return ".".join([b({"alg": "none"}), b({"email": f"{na}@example.test", "exp": kireru, "ban": ban,
-                                            "https://api.openai.com/auth": {"chatgpt_account_id": na, "chatgpt_plan_type": "pro"}}), "x"])
+                                            "https://api.openai.com/auth": {"chatgpt_account_id": kaisha or na, "chatgpt_plan_type": "pro"}}), "x"])
 
 
 class Uke(BaseHTTPRequestHandler):
@@ -88,6 +103,8 @@ class Uke(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         p, t = self.path.split("?")[0].strip("/"), self.token()
         d = dare(t)
+        if d in N.osoi_get:
+            N.matasu(d, N.osoi_get[d])
         if t in N.mukou:
             N.shirusu("401", t, p)
             return self.kaesu(401, {"error": {"type": "authentication_error", "message": "expired"}})
@@ -117,7 +134,8 @@ class Uke(BaseHTTPRequestHandler):
         if p in ("platform.claude.com/v1/oauth/token", "auth.openai.com/oauth/token", "auth.x.ai/oauth2/token"):
             r = str(o.get("refresh_token") or "")
             _, na, ban = (r.split("-") + ["", "", ""])[:3]
-            time.sleep(N.osoi.get(na, 0))
+            if na in N.osoi:
+                N.matasu(na, N.osoi[na])
             with N.jou:
                 if na in N.kotowaru or ban != str(N.ban[na]):
                     N.shirusu("refresh", r, "invalid_grant")

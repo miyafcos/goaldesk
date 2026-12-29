@@ -112,18 +112,26 @@ def mita(dai: Dai, h: str, n: str) -> None:
             return
 
 
-def kiri(dai: Dai, u: Ugokasu, h: str) -> str:
+def kiri_last(log: list[Obj]) -> Obj | None:
+    """外した区切りとスレッドを飛ばし、会話の末尾で止まる。直近 60 行が返信だけでも判別できる。"""
+    return next((x for x in reversed(log) if not x.get("oya") and hy.aru(x)), None)
+
+
+def kiri(dai: Dai, u: Ugokasu, h: str, n: str = "") -> str:
     """ここから新しい話。最後の行がもう区切りなら、外す。"""
     if dai.is_heya(h):
         raise ValueError("グループでは、新しく書いた文がいつも新しい話になる")
     dai.bot(h)
     if (h, "") in u.hanashi.wa or h in u.chuu:      # 前の話の返事や仕事の結果が、新しい話の側に入ってしまう
         raise ValueError("いま動いている分が終わってから、新しい話を始めてほしい")
-    l = [x for x in dai.log[h] if hy.aru(x) and not x.get("oya")]
-    if not l:
+    last = kiri_last(dai.log[h])
+    if last is None:
         raise ValueError("まだ何も話していない")
-    if "kiri" in l[-1]:
-        dai.kiroku(h, {"kae": l[-1]["id"], "kiri": 0})
+    # 旧画面だけは n を送らない。別の端末や連打で末尾が変わっていたら、区切りの追加と解除を取り違えない。
+    if n and n != last["id"]:
+        raise ValueError("会話が変わったので、区切りを変えていない。会話を読み直してほしい")
+    if "kiri" in last:
+        dai.kiroku(h, {"kae": last["id"], "kiri": 0})
         return "区切りを外した"
     dai.kiroku(h, {"id": bango(), "bot": h, "t": jidai(), "jibun": True, "w": "", "kiri": 1})
     return "ここから新しい話"

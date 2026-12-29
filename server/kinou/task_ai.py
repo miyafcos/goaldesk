@@ -21,6 +21,7 @@ import ai_shurui as AS
 from typing import Any
 
 import ai_yobu as AY
+import gowiki as GW
 import yaku_bun as YB
 import kiku as K
 import kotoba as KO
@@ -162,7 +163,7 @@ def wakeru(z: Zai, g: str, era: K.Era, iu: str = "") -> None:
         TK.goru(g, lambda d: TK.toriire(d, a, moto))
     mae = SR.yomu_kakunin(TK.task_p()).get(g)
     mo = [f"{k} {x['name']} ({x['st']})" for k, x in h["ki"]["items"].items() if x.get("g") == g]
-    q = f"\n\nゴール: {go['name']}\n期日: {go.get('due') or 'なし'}\nまえに書いた成果物: {'、'.join(mo) or 'なし'}{_mae(mae)}{f'{chr(10) * 2}持ち主の指示。分け方・数・名前は、これに合わせる (上の決まりより優先): {iu}' if iu else ''}\n\n会話 {len(l)} 件:\n" + "\n\n".join(_kaiwa(h, rep, s, ima.get(s["id"])) for s in l)
+    q = f"\n\nゴール: {go['name']}\n期日: {go.get('due') or 'なし'}\nまえに書いた成果物: {'、'.join(mo) or 'なし'}{_mae(mae)}{f'{chr(10) * 2}持ち主の指示。分け方・数・名前は、これに合わせる (上の決まりより優先): {iu}' if iu else ''}{GW.tanomi(g, l)}\n\n会話 {len(l)} 件:\n" + "\n\n".join(_kaiwa(h, rep, s, ima.get(s["id"])) for s in l)
     r = AY.kiku(3, era, lambda e: YB.bun("task_ai.WAKE", e) + q, 600,
                 lambda a: isinstance(a, dict) and isinstance(a.get("tasks"), list)
                 and any(isinstance(x, dict) and str(x.get("n") or "").strip() for x in a["tasks"]))
@@ -184,6 +185,10 @@ def wakeru(z: Zai, g: str, era: K.Era, iu: str = "") -> None:
         d.update(x)
         return f"{len(x['tasks'])} のタスクに分けた"
     x = TK.goru(g, ireru)
+    try:
+        GW.uketoru(g, r.get("wiki"), l)
+    except Exception as e:  # noqa: BLE001  分けるのは済んでいる。前提が前のまま残るだけ
+        print("前提を残せなかった", g, repr(e)[:300], flush=True)
     with TK.JOU:
         TK.OWATTA[g] = x["r"]
     try:

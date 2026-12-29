@@ -7,6 +7,7 @@ data/neru.json   {会話の番号: {ai, na, cwd, mo, ef, ken, env, t: 止めた�
                  oko = 決めた時刻に動く予約があるので、頼まれなくても起動し直す。0 = 予約が残っているかを、まだ調べていない。1 から = 起動を試した回数 + 1
                  dame = 3 回試しても起動できないと分かった時刻
                  ma  = mycmux のタブが、まだあるかもしれない (hikkoshi.py)。1 = まだ mycmux の物。2・3 = 閉じるように頼んだ
+                 pro = 本人のターミナルで、終わるように頼んだプロセスの [番号, 始まった時刻] (hikkoshi_hoka.py)
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ import kura as KU
 import moderu as MO
 import okuri as OK
 import psutil
+import soto_shita as SS
 import todokeru as TO
 import ugoku_seki as US
 import yomu as Y
@@ -46,8 +48,8 @@ YOYAKU_DAME = "決めた時刻に動く予約があるが、セッションを�
 N = Hikae(lambda: P, str, lambda: JM.YOMUDAKE)
 
 
-def ireru(l: dict[str, dict[str, Any]], **shirushi: int) -> None:
-    """会話 l (会話の番号 → HIKITSUGU の中身) を、休んでいる物に足す。shirushi = oko・ma"""
+def ireru(l: dict[str, dict[str, Any]], **shirushi: Any) -> None:
+    """会話 l (会話の番号 → HIKITSUGU の中身) を、休んでいる物に足す。shirushi = oko・ma・pro"""
     with JM.JOU:
         N.yominaosu()
         N.update({i: {k: x[k] for k in HIKITSUGU if x.get(k)} | {"t": time.time()} | shirushi for i, x in l.items()})
@@ -117,7 +119,7 @@ def narabe(iru: set[str]) -> list[dict[str, Any]]:
         for s, x in [*N.items(), *((s, JM.D[i]) for s, i in okita.items() if s not in N)]:      # 後の方は、動いているのに、どの会話を開いているかを確かめられなかった物
             if s not in iru:
                 i = okita.get(s)
-                r.append({"session_id": f"soto:{i}:{JM.D[i]['t']}" if i else f"neru:{s}:{round(x['t'])}", "agent_kind": x["ai"], "agent_session_id": s, "lifecycle": "alive", "ui_state": "idle" if s in N else "", "attention": "", "na": x.get("na") or "",
+                r.append({"session_id": f"soto:{i}:{JM.D[i]['t']}" if i else f"neru:{s}:{round(x['t'])}", "agent_kind": x["ai"], "agent_session_id": s, "lifecycle": "alive", "ui_state": "idle" if s in N and not x.get("ma") else "", "attention": "", "na": x.get("na") or "",
                           "cwd": str(x.get("cwd") or "").replace("\\", "/"), "workspace": {"name": ""}, "soto": JM.NA, "tsu": f"ji:{s}", "yomu": 0, "utsu": 0, "ji": 1, **({} if i else {"ne": 1})})
         return r
 
@@ -129,9 +131,9 @@ def tomatta(gb: Genba, s: US.Seki) -> None:
         return
     k.hai.clear()
     if not k.owatta and not k.toi_hiraki():
-        k.owatta, k.tometa = True, False
+        k.owatta, k.tometa = True, bool((N.get(s.sid) or {}).get("tome"))      # tome = 本人が、Mac のほかのターミナルの会話を「止める」で終わらせた
         k.aki.clear()
-        if z:
+        if z and not k.tometa:
             with gb.jou:
                 n = len(z["rep"])
                 z["rep"].append([round(KU.mi(k.saigo), 1), TOCHUU, 1])
@@ -214,11 +216,12 @@ def sabu_saigo(p: Path) -> float:
     return max((x.stat().st_mtime for x in sabu(p)), default=0.0)
 
 
-def ko_iru(pid: int) -> bool:
-    """Claude の下で、コマンドや、ほかのプログラムが動いているか。ターミナルの本体 (conhost) と、Claude が自分で使う検索のプロセスと、起動したときに一緒に始まる物 (MCP サーバーなど) は数えない"""
+def ko_iru(pid: int, kara: float = 90) -> bool:
+    """Claude の下で、コマンドや、ほかのプログラムが動いているか。ターミナルの本体 (conhost) と、Claude が自分で使う検索のプロセスと、起動したときに一緒に始まる物 (MCP サーバーなど) は数えない。
+    kara = 起動してからこの秒のあとに始まった物だけを数える"""
     try:
         p = psutil.Process(pid)
-        return any(x.name().lower() != "conhost.exe" and x.create_time() - p.create_time() > 90 and "--ant-search-server" not in x.cmdline() for x in p.children())
+        return any(x.name().lower() != "conhost.exe" and x.create_time() - p.create_time() > kara and "--ant-search-server" not in x.cmdline() for x in p.children())
     except psutil.Error:
         return True
 
@@ -315,6 +318,8 @@ class Nemuri:
         self.gb.b.mae(s.sid)                     # mycmux とのやりとりと、下の待ちは、一覧を止めないように、鍵の外でする
         if AS.claude_gata(s.ai):
             JM.matsu_tojiru(s.sid)               # 止めたばかりのプロセスが、まだ終わっていないことがある
+        elif s.ai == "Codex":
+            SS.matsu_codex(s.sid)
         with JM.JOU:
             N.yominaosu()
             x = N.get(s.sid)
@@ -395,7 +400,7 @@ class Nemuri:
             self.gb.yomi(i, float(o["at"]))
             return {"ok": True}
         if p == "/api/tojiru":
-            return td.tojiru(i)
+            return td.tojiru(i, o.get("mada"))
         if p == "/api/nazukeru":
             return td.nazukeru(i, str(o["n"]))
         if p == "/api/tomeru":
@@ -403,7 +408,7 @@ class Nemuri:
         if p == "/api/kaeru":
             return self.kaeru(s, str(o["mo"]), str(o.get("ef") or ""))
         if p == "/api/kotaeru":
-            if not s.k or not s.k.toi or s.k.toi["id"] != str(o["toi"]):
+            if not s.k or not s.k.toi or s.k.toi.get("view_id", s.k.toi["id"]) != str(o["toi"]):
                 return {"ok": False, "w": TO.TOJITA}
             w = KO.kotae_bun(s.k.toi["q"], o["k"])
             return td.okuru(i, w) if w else {"ok": False, "w": "選んだ番号が、選択肢に無い"}

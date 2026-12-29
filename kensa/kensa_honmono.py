@@ -203,7 +203,7 @@ def tooshi(d: Dai) -> None:
         miru("AI が、終わったセッションを閉じられる", matsu(lambda: c not in ima(), 30), w)
 
     r = [tanomu("/api/tojiru", s=x) for x in (i, ta(d, "ターミナル", 1, False), ta(d, "昔からのコンソール", 2, True))]
-    miru("画面から閉じると、プロセスも終わる", all(x["ok"] for x in r) and matsu(lambda: not [p for p in ugoku(d.ne) if "claude" in p.name().lower()], 30), (r, [p.cmdline() for p in ugoku(d.ne)]))
+    miru("画面から閉じると、プロセスも終わる", all(x["ok"] for x in r) and matsu(lambda: not [p for p in ugoku(d.ne) if "claude" in p.na], 30), (r, [p.cmd for p in ugoku(d.ne)]))
 
 
 def main() -> int:

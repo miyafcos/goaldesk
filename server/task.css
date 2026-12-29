@@ -847,9 +847,7 @@ body:not(.ip).mz-hiro[data-v=goal]:not(.task){--kiw:0px}
 .mz-tob{position:fixed;z-index:65;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;background:#fff;color:var(--sumi);font-size:14px;line-height:1.4;box-shadow:0 0 0 1px var(--sen2),0 6px 16px rgba(10,18,28,.18);pointer-events:none}
 .mz-tob b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 /* 稼働中の仮の行。本物の行と同じ高さにして、替わるときに下の行が動かないようにする */
-body:not(.ip) #ima #seki:not([data-mitsu="9"]) .kari>div{min-height:0;height:calc(var(--sh,64px) - 1px)}
-body:not(.ip) #ima #seki.hiku .kari .na b{-webkit-line-clamp:1}
-.kari .aki3{animation:mz-machi 1.8s ease-in-out infinite}
+:root:not(.tomeu) .kari .aki3{animation:mz-machi 1.8s ease-in-out infinite}
 @keyframes mz-machi{50%{opacity:.6}}
 /* ゴールの並びの一番上。付けるタスクを選んでいる会話 */
 .mz-tsk>li{overflow:hidden}
@@ -863,3 +861,82 @@ body:not(.ip) .mz-tsk>li>div{padding:7px 0;min-height:40px}
 body:not(.ip) .mz-tsk>li>div>span{display:grid;grid-template-columns:minmax(0,1fr) var(--ta);column-gap:12px;align-items:center;align-content:center}
 body:not(.ip) .mz-tsk>li>div>span>:not(.m){grid-column:1}
 body:not(.ip) .mz-tsk{margin-bottom:4px}
+
+
+/* ========== ゴールの「稼働中」と、このゴールのこと (goruhyou.js の後ろ) ========== */
+/* 稼働中。紺の面 = 動いている。会社ごとにアイコン 1 つと数 */
+.gw-kd,.gw-ur{display:inline-flex;align-items:center;gap:8px;font-size:var(--j1,12px);line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gw-kd{height:22px;padding:0 9px;border-radius:11px;background:var(--kon);color:#fff;font-weight:700}
+.gw-kd>span,.gw-ur>span{display:inline-flex;align-items:center;gap:3px}
+.gw-ur{color:var(--sub)}
+.gw-ur b{color:var(--sumi)}
+/* 左の一覧。範囲は上のタブと同じ下線、分野は見出しと細い線で分ける */
+body .mz-ha:not(.sg){display:flex;gap:20px;margin:0;padding:6px 18px 0;border-bottom:1px solid var(--sen)}
+body .mz-ha:not(.sg) button{flex:none;min-height:36px;padding:0 1px;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--sub);font-size:var(--j3,13px);font-weight:700}
+.mz-ha:not(.sg) button:hover{color:var(--sumi)}
+.mz-ha:not(.sg) [aria-pressed=true]{color:var(--sumi);border-bottom-color:var(--navy)}
+.mz-bu{border-bottom:1px solid var(--sen);padding-bottom:6px}
+.mz-bu h3{margin-top:0}
+.mz-bu h3 button{min-height:36px;padding:6px 16px 0 18px;gap:8px;color:var(--sumi);font-size:var(--j3,13px)}
+.mz-bu h3 button>.ic{order:9;color:var(--sub)}
+.mz-bu h3 button>span:first-of-type{flex:1;min-width:0}
+.mz-bu h3 [aria-expanded=false]{padding-bottom:0}
+body .mz-g>a{padding:7px 16px 8px 18px;border-top:0}
+.mz-g .n1 b{font-weight:500}
+.mz-g>a[aria-current] .n1 b,.mz-g:has(.gw-kd) .n1 b{font-weight:700}
+.mz-g .n2{gap:10px;margin-top:4px;color:var(--sub);font-size:var(--j2,12px)}
+.mz-g .n2 .iso{gap:4px;font-weight:700}
+.mz-ko{padding-left:18px}
+/* 頭 */
+.gw-dw{display:flex;align-items:flex-start;gap:8px 20px;margin-top:4px}
+.gw-dl{flex:1;min-width:0;display:grid;gap:2px}
+.gw-dl>div{display:grid;grid-template-columns:6.4em minmax(0,1fr);align-items:baseline}
+.gw-dl dt{color:var(--sub);font-size:var(--j2,12px)}
+.gw-dl dd{margin:0;line-height:1.6;overflow-wrap:anywhere}
+.gw-dl dt small{margin-left:8px;font-size:inherit}
+.gw-sj{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;min-height:24px}
+.gw-tk{color:var(--sub);font-size:var(--j2,12px);white-space:nowrap}
+.gw-tk b{color:var(--sumi);font-size:var(--j3,13px);font-variant-numeric:tabular-nums}
+body:not(.ip) #mzH:has(.mzi-hd){padding-bottom:10px;border-bottom:1px solid var(--sen)}
+/* 中身 */
+.gw-s h3{font-size:var(--j3,13px);line-height:1.5;margin-bottom:4px;color:var(--sumi)}
+.gw-s h4{font-size:var(--j2,12px);color:var(--sub);margin:12px 0 4px}
+.gw-l>li{line-height:1.55;font-size:var(--j3,13px)}
+.gw-l>li>:is(a,button,span){display:flex;width:100%;gap:10px;padding:4px 0;align-items:baseline}
+.gw-l>li+li{border-top:1px solid var(--haku2)}
+.gw-l span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gw-l>li>span{display:block}
+.gw-l small{display:block;color:var(--sub);font-size:var(--j2,12px);line-height:1.5}
+.gw-l time{flex:none;color:var(--sub);font-size:var(--j2,12px)}
+.gw-l :is(a,button):hover span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--sen2)}
+.gw-mo{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px 12px;margin-top:2px}
+.gw-mo button{display:block;width:100%}
+.gw-mo .cb{display:block;width:100%;border-radius:7px}
+.gw-mo span:not([class]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:5px;font-size:var(--j2,12px);line-height:1.45;word-break:break-all}
+.gw-mo time{display:block;color:var(--sub);font-size:var(--j2,12px)}
+.gw-mo button:hover span:not([class]){text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--sen2)}
+.gw-s>.lk{margin-top:6px;font-size:var(--j2,12px);min-height:28px}
+.gw-sk{display:flex;flex-wrap:wrap;gap:6px}
+.gw-sk button{padding:3px 10px;border:1px solid var(--sen2);border-radius:7px;font-size:var(--j2,12px);color:var(--navy)}
+.gw-sk button:hover{border-color:var(--navy)}
+/* PC の右の欄と、iPhone の切り替えた先 */
+.gw-b{display:grid;gap:18px;padding-top:2px}
+.gw-b .gw-mo{grid-template-columns:1fr 1fr}
+.gw-b+.mz-ts{margin-top:22px;padding-top:14px;border-top:1px solid var(--sen)}
+/* iPhone */
+.ip .gw-dw{display:block}
+.ip .gw-dl{gap:6px}
+.ip .gw-dl>div{display:block}
+.ip .gw-b .gw-s+.gw-s{margin-top:16px}
+.ip .gw-l>li>:is(a,button){min-height:44px;padding:10px 0;align-items:flex-start}
+.ip .gw-l>li>span{padding:10px 0}
+.ip .gw-l>li{font-size:var(--j4)}
+.ip .gw-mo{grid-template-columns:1fr 1fr}
+.ip .gw-sk button,.ip .gw-s>.lk{min-height:44px;font-size:var(--j3)}
+.ip .gw-ip{display:flex;margin:4px 0 12px}
+.ip .gw-ip button{flex:1;min-height:44px;text-align:center}
+.ip .mz-ha:not(.sg){margin:0;padding:0 16px}
+.ip .mz-ha:not(.sg) button{min-height:44px;padding:0 4px}
+.ip .mz-bu h3 button{min-height:44px;padding:4px 16px 0}
+body.ip .mz-g>a{padding:10px 16px 12px}
+.ip .mz-g .n2{margin-top:6px}

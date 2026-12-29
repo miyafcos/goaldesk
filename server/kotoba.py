@@ -47,7 +47,7 @@ def kakikake(w: str) -> str:
 
 # ---------- 返事に書いてあるファイル ----------
 MIERU = MIRU | {".md", ".txt", ".csv", ".json", ".py", ".js", ".ts", ".tsx", ".css", ".rs", ".swift", ".yaml", ".yml", ".tsv"}
-DAME_BASHO = re.compile(r"(?:^|[\\/])(?:\.env[^\\/]*|[^\\/]*credential[^\\/]*|tokens?|\.ssh|id_(?:rsa|ed25519)[^\\/]*|[^\\/]*\.(?:pem|key|p12|pfx|enc|token)|auth\.json|\.credentials[^\\/]*|cookies\.json|[^\\/]*token[^\\/]*\.json|[^\\/]*secret[^\\/]*|hosts\.yml|access_tokens\.db|storage_state\.json|mcp-auth\.json|\.config|\.tauri|\.docker|\.railway|\.clasprc[^\\/]*|\.codex|\.gemini|\.grok|\.notebooklm|gcloud|GitHub CLI|service_token[^\\/]*)(?:$|[\\/])", re.I)
+DAME_BASHO = re.compile(r"(?:^|[\\/])(?:cli_account_snapshots|cli_account_backups|cli_accounts\.json|cli_login_staging|\.claude\.json[^\\/]*|gemini_account_snapshots|gemini_accounts\.json|\.env[^\\/]*|[^\\/]*credential[^\\/]*|tokens?|\.ssh|id_(?:rsa|ed25519)[^\\/]*|[^\\/]*\.(?:pem|key|p12|pfx|enc|token)|auth\.json|\.credentials[^\\/]*|cookies\.json|[^\\/]*token[^\\/]*\.json|[^\\/]*secret[^\\/]*|hosts\.yml|access_tokens\.db|storage_state\.json|mcp-auth\.json|\.config|\.tauri|\.docker|\.railway|\.clasprc[^\\/]*|\.codex|\.gemini|\.grok|\.notebooklm|gcloud|GitHub CLI|service_token[^\\/]*)(?:$|[\\/])", re.I)
 FAIRU: dict[str, str] = {}                      # 番号 (10 字) → 場所。画面には番号だけを渡す
 
 

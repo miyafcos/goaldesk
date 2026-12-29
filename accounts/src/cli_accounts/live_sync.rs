@@ -410,6 +410,9 @@ pub(super) fn sync_provider_with_grok(
         Some(stored) => snapshot::StoredSnapshot::Claude(stored),
         None => single_file_copy.expect("a present login comes with its copy"),
     };
+    if let Err(error) = super::keep::same_person(base, &profile_id, &stored) {
+        return SyncOutcome::Failed(error);
+    }
     // The first tick after a start sees every file as changed, a renewed login's
     // predecessor included. Claude's name file changes all the time.
     if file.profiles.iter().find(|profile| profile.id == profile_id)

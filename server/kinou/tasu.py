@@ -47,8 +47,9 @@ def hyouji(gyou: list[str]) -> tuple[str, int]:
 class Miharu:
     """20 秒より長く記録が増えていないセッションだけ、ターミナルを 6 秒ごとに見る。画面を開いている間しか動かない"""
 
-    def __init__(self, moto: str) -> None:
-        self.moto, self.saigo, self.toki = moto, 0.0, 0.0
+    def __init__(self, moto: str, hoka: Any = None) -> None:
+        """moto = mycmux のセッションの分を配るアドレス。hoka = (GoalDesk の側のセッションの一覧を返す関数, その画面を返す関数)"""
+        self.moto, self.hoka, self.saigo, self.toki = moto, hoka or (lambda: [], lambda i: None), 0.0, 0.0
         self.jou: dict[str, list[Any]] = {}          # 番号 → [印, 始まりの秒]
         threading.Thread(target=self.mawaru, daemon=True).start()
 
@@ -59,11 +60,11 @@ class Miharu:
     def ichido(self) -> None:
         o = self.toru("ima?v=0")
         now, r = o["now"], {}
-        for z in o["seki"]:
+        for z in [*o["seki"], *self.hoka[0]()]:
             if z["st"] != "ugo" or now - z["s"] < 20 or not (z.get("kan") or now - z["s"] > 300):
                 continue
             try:
-                k, s = hyouji(["".join(y[1] for y in x) for x in self.toru("gamen?s=" + z["id"])["l"]])
+                k, s = hyouji(["".join(y[1] for y in x) for x in (self.hoka[1](z["id"]) or self.toru("gamen?s=" + z["id"]))["l"]])
             except (OSError, ValueError, KeyError):
                 continue
             if k:

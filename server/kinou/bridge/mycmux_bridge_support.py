@@ -1280,6 +1280,15 @@ def _answer_result(record, block, expected):
     return "different"
 
 
+def _ask_stop_ok(message):
+    """GPT models under claude-codex record a pending Ask with end_turn or no stop_reason."""
+    stop = message.get("stop_reason")
+    if stop == "tool_use":
+        return True
+    model = message.get("model")
+    return isinstance(model, str) and model.startswith("gpt-") and stop in ("end_turn", None)
+
+
 def _ask_tail(path, tool_id, expected):
     # Never skip broken records at the end. Discard only a clipped *first* line.
     limit = 2 * 1024 * 1024
@@ -1319,7 +1328,7 @@ def _ask_tail(path, tool_id, expected):
                  and b.get("name") == "AskUserQuestion"]
         if calls:
             if not seen_message:
-                if len(calls) != 1 or message.get("stop_reason") != "tool_use":
+                if len(calls) != 1 or not _ask_stop_ok(message):
                     raise ValueError("ambiguous Ask")
                 tid = calls[0]["id"]
                 if not isinstance(tid, str) or not tid.strip():

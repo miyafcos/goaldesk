@@ -112,13 +112,17 @@ function sttSaigo(x){
 function sttYakumeL(x){
   const l = x.l.map(a=>{
     const e = STT.era[a.y] || a.era;
-    const status = sttKakikake(a.y) ? '保存していない' : a.naoshita ? 'プロンプトを直した' : '';
+    const draft = sttKakikake(a.y);
+    const status = draft ? '保存していない' : a.naoshita ? 'プロンプトを直した' : '';
+    const mode = a.jidou ? '自動' : '押したとき';
+    const change = status ? `<small class="stt-change${!draft ? '' : ' stt-draft'}">${status}</small>` : '';
     return `<li><a class="stt-yaku" href="#settei/ai/${a.y}">
-      <span class="stt-yna"><b>${esc(a.na)}</b><small>${a.jidou?'自動':'押したとき'}${status?'・'+status:''}</small></span>
-      <span class="stt-ym"><span>${sttAi(e[0], 'yaku-'+a.y+'-'+e[0], false)}</span>${esc(sttMoNa(x,e))}・${esc(e[2]||'effort なし')}</span>
+      <span class="stt-yna"><b>${esc(a.na)}</b><small>${mode}</small>${change}</span>
+      <span class="stt-ym"><span>${sttAi(e[0], 'yaku-'+a.y+'-'+e[0], false)}</span><em>${esc(sttMoNa(x,e))}・${esc(e[2]||'effort なし')}</em></span>
       <span>${sttSaigo(a)}${sttHojo(a.kawari)}</span>${IC.next}</a></li>`;
   });
-  return `<ul class="stt-ylist">${l.join('')}</ul>
+  return `<div class="stt-ylabel" aria-hidden="true"><span>役目</span><span>AI とモデル</span><span>前回の結果</span></div>
+    <ul class="stt-ylist" aria-label="役目ごとの設定">${l.join('')}</ul>
     <a class="stt-kimari" href="#goal/seiri" data-yact="kimari">ゴールの付け方の決まり ${x.kimari} 件${IC.next}</a>`;
 }
 

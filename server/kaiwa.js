@@ -18,7 +18,7 @@ const kwKumi = k => { const s = SK[kaiwaNo(k)], L = s.say.length; return s.say.m
     ko = (s.kota || []).filter(y => y[0] >= x[0] - 1 && y[0] < t1 - 1), e = okeOf(kaiwaNo(k), n), me = `${esHtml(e)}${x[2] && !e.length ? `<small>画像 ${x[2]} 枚</small>` : ''}${x[3] ? `<small>${x[3]} 行の貼り付け</small>` : ''}${kwSay(x)}`;
   const xk = xkDeki(kaiwaNo(k), x[0], t1, rs.at(-1)?.[0]);              // 子に頼んだ・返ってきた
   return `<li data-n="${n}">${d ? `<p class="kwd">${dd(x[0])}(${wd(x[0])})</p>` : ''}${me || !ko.length ? `<div class="me" data-hk="y${x[0]}">${me || '<p>選択肢か画像で答えた</p>'}<time>${dt(x[0])}</time></div>` : ''}${w ? `<p class="kws">作業 ${naga(w)}</p>` : ''}${rs.length > 1 ? `<details class="tochu"><summary>途中の報告 ${rs.length - 1} 件</summary>${rs.slice(0, -1).map(kwRep).join('')}</details>` : ''}${ko.map(([t, l]) => `<div class="me">${l.map(([q, b]) => `<small class="q">${esc(q)}</small><p>${esc(osuN(b))}</p>`).join('')}<time>${dt(t)}</time></div>`).join('')}${xk[0]}${rs.length ? kwRep(rs.at(-1)) : n === L - 1 && !REPOK ? '<p class="nai">報告を読み込んでいる</p>' : ''}${kr ? `<p class="nai">${esc(kr[1])}　${hm(kr[0])}</p>` : ''}${xk[1]}</li>`; }); };
-const kaiwaNaka = k => `<div class="kwn" data-kw="${k}" data-id="${kaiwaNo(k)}"><ol></ol><div class="kwz"></div><button class="bt saigo" data-act="saigo" hidden>${IC.back}最新へ</button></div>`;
+const kaiwaNaka = k => `<div class="kwn" data-kw="${k}" data-id="${kaiwaNo(k)}"><ol></ol><div class="kwz"></div><button class="bt saigo" data-act="saigo" hidden>${IC.back}${IP && !GD_LAYOUT.tablet ? '<span class="vh">最新へ</span>' : '最新へ'}</button></div>`;
 /* KW = いま開いている会話。KWSUE = いちばん下を見ている。KWSAWA = 開いてから、人が画面に触った */
 let KW = '', KWSUE = false, KWSAWA = false, KWO = null;
 /* 報告の中の赤字の番号は、報告の時刻と、その中の何番目か。会話が増えても、付けた所がずれない */

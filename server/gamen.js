@@ -1,3 +1,9 @@
+/* どの端末も同じゴール、会話、成果物、入力欄を使う。画面幅で変えるのは同時に見せる欄。 */
+const GD_LAYOUT = (() => {
+  const tablet = IP && (/\biPad\b/.test(navigator.userAgent) || (/\bMacintosh\b/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  const room = matchMedia('(min-width:744px)');
+  return {tablet, room, split: () => tablet && room.matches, inPlace: () => !IP || (tablet && room.matches)};
+})();
 /* 画面の共通部分と「要確認」。どの画面かは URL の # で決まる。
    #ban/番号  #goal/ゴール/成果物  #log  #log/hi/日/ゴール  #log/kai/ゴール  #log/kime/ゴール  #kaiwa/会話/時刻  #seki/席  #sagasu/言葉  #settei/分類/役目  #bot/bot の番号 (中身は bot/ga/) */
 const S = {pins:[], ten:[], motto:{}, tab:{}, kotae:{}, shusei:false, nara:null};      // nara = 中身の横に並べている前提 {i:番号, n:名前}
@@ -21,9 +27,9 @@ const itsu = k => { const x = I[k]; if (!x) return ''; if (x.seki) return maekar
   return t < Infinity ? (d === 0 ? '今日' : d === 1 ? '明日' : `${dd(t)}(${wd(t)})`) + (h ? ' ' + h[0] : '') : KUSARI[k]?.length ? maekara(KUSARI[k].at(-1)[1]) : ''; };
 const isogu = k => !I[k].seki && kigen(I[k].when) <= HI0(NOW()) + 1440;
 
-/* ---------- 上の帯 ---------- */
-function drawBar(){ const v = R().v, log = ['log','kaiwa','sagasu'].includes(v);
-  const bzKazu = $('#bzcount'); if (irekae($('#tabs'), `<a href="#ban"${v === 'ban' ? ' aria-current="page"' : ''} id="tban">${IC.you}要確認<b${JUN.length ? '' : ' class="zero"'}>${JUN.length}</b></a><a href="#goal"${v === 'goal' || karaIma() ? ' aria-current="page"' : ''}>${IC.goal}ゴール</a><a href="#bot" class="bz-tab"${v === 'bot' ? ' aria-current="page"' : ''}>${IC.bot}bot</a><a href="#log"${log ? ' aria-current="page"' : ''}>${IC.lognote}ログ</a><a href="#settei"${v === 'settei' ? ' aria-current="page"' : ''}>${IC.settei}設定</a>`)) $('#tabs .bz-tab').append(bzKazu); kazuKita(); }
+/* ---------- 上の帯。どのタブの中にいるかは BA (gorupc.js) が決める。稼働中と要確認は、左の欄の見出しで切り替える ---------- */
+function drawBar(){ const on = b => b === BA ? ' aria-current="page"' : '';
+  const bzKazu = $('#bzcount'); if (irekae($('#tabs'), `<a href="#${sekiSaki()}" data-ba="seki"${on('seki')}>${IC.talk}セッション</a><a href="#${goalSaki()}"${on('goal')}>${IC.goal}ゴール</a><a href="#bot" class="bz-tab"${on('bot')}>${IC.bot}bot</a><a href="#log"${on('log')}>${IC.lognote}ログ</a><a href="#settei"${on('settei')}>${IC.settei}設定</a>`)) $('#tabs .bz-tab').append(bzKazu); }
 
 /* ---------- 縮小の絵と言葉 ---------- */
 const kaoOf = k => { const x = I[k]; if (x.seki) { const f = mieruJun(sekiN(x.seki)?.fs || [])[0], w = honRep(SK[x.seki]); return f && seika(f) ? ['f', ...f] : ['b', w || x.q || x.name]; } return kusariOf(k).findLast(e => e[0] === 'v')?.[3]; };
@@ -70,17 +76,124 @@ function kumu(t, zen, m){
 const honbun = w => String(w || '').replace(/^\s*『?区切りのよい所で[^\n]*\n+/, '');
 
 /* ---------- 要確認: 左の一覧 ---------- */
-/* その件を受け持つセッション。題の頭に会社のアイコン、下の行にモデルと effort を出す */
+/* その件を受け持つセッション。一覧の行 (yrGyou) に、会社のアイコンとモデルを出す */
 const uke = k => { const i = I[k].seki || kaiwaOf(k); return SK_.get(i) || SK[i]; };
-const ukeAi = k => { const z = uke(k); return z ? ai(z.ai, 15) : ''; }, ukeMo = k => { const z = uke(k); return z ? `<span class="mo">${esc(z.mo || z.ai)}${z.ef ? ' ' + esc(z.ef) : ''}</span>` : ''; };
-const KUMI = [['許可するか決める', shouS], ['質問に答える', k => I[k].seki && !['hou', 'kire'].includes(I[k].st0)], ['続けるか決める', k => I[k].st0 === 'kire'], ['報告を読む', k => I[k].seki], ['今日までに済ませる', isogu], ['あとで済ませる', () => true]];
-const blRow = k => `<li class="ke j-you${k === MOTO && k !== cur() ? ' moto' : ''}"><a href="#ban/${k}" data-f="r-${k}"${k === cur() ? ' aria-current="true"' : k === MOTO ? ' title="直前に見ていた件"' : ''}><span class="eb">${chibi(kaoOf(k) || ['b', I[k].name])}${ukeAi(k)}</span><span class="na">${mei(I[k].name)}</span><small class="ma">${ukeMo(k)}<span>${esc(short(I[k].g))}</span><time data-itsu="${k}"${isogu(k) ? ' class="iso"' : ''}></time></small></a></li>`;
-const retsuHtml = () => { const u = new Set(); return KUMI.map(([w, f]) => { const l = JUN.filter(k => !u.has(k) && f(k)); l.forEach(k => u.add(k)); return l.length ? `<section class="on"><h2><span>${w}</span><b>${l.length}</b></h2><ul>${l.map(blRow).join('')}</ul></section>` : ''; }).join(''); };
+/* PC は「本人が何かしないと先へ進まないか」で分ける (henji.js の hnMatsu)。iPhone は前の分け方のまま */
+const KUMI = IP ? [['許可するか決める', shouS], ['質問に答える', k => I[k].seki && !['hou', 'kire'].includes(I[k].st0)], ['続けるか決める', k => I[k].st0 === 'kire'], ['報告を読む', k => I[k].seki], ['今日までに済ませる', isogu], ['あとで済ませる', () => true]]
+  : [['質問に答える', k => hnMatsu(k)], ['今日までに済ませる', k => !I[k].seki && isogu(k)], ['報告を読む', k => I[k].seki && !hnPinDake(k)], ['ピン止め', k => hnPinDake(k)], ['あとで済ませる', () => true]];
+/* いま中央に開いている件。ゴールやログの一覧を見ているときは、どれも選んでいない */
+const hirakiK = () => { const r = R(); return IP || ['ban', 'seki', 'kaiwa'].includes(r.v) || (r.v === 'goal' && I[r.b]) ? (!IP && youNo(cur())) || cur() : ''; };
+/* 要確認の一覧。行と見出しは、稼働中 (ugoki.js の seki と nbMida) と同じ部品と CSS (totonoe.css の .nb-*) で描く。
+   PC は左の欄 #you、iPhone は要確認のタブの .ichi に、どちらも <ul id="yr"> を置く */
+/* 種類ごとの件。上の種類に入った件は、下の種類には入れない */
+const yrKumi = (keys = JUN) => { const u = new Set(); return KUMI.map(([w, f]) => [w, keys.filter(k => !u.has(k) && f(k) && u.add(k))]).filter(x => x[1].length); };
+/* 行の文。質問・許可・続けるかは、聞かれている文。報告の行は「報告が届いた」が見出しと重なるので、稼働中と同じ「何の件か」を出す */
+const yrBun = k => {
+  const x = I[k], hb = !x.mata && hnBun(k); if (hb) return hb;
+  if (x.st0 === 'hou' && !x.mata) {
+    const [w, y] = nbKen(sekiN(x.seki) || {id:x.seki, g:x.g, t:x.name});
+    if (w) return y ? `「${w}」` : w;
+  }
+  return String(toiOf(k) || '').replace(/\s+/g, ' ').trim();
+};
+const yrGyou = (k, w) => {
+  const x = I[k], z = uke(k), ima = k === hirakiK(), moto = !ima && k === MOTO, id = x.seki || kaiwaOf(k), g = nbG(x.g === 'cho' ? '' : x.g, id), an = g ? '' : anmei({id, g:x.g, t:x.name}), bun = yrBun(k), model = z ? nbModel(z) || z.ai : '';
+  const tip = IP ? '' : ` title="${esc([moto && '直前に見ていた件', x.name, g ? GN[g].name : an, bun, model].filter(Boolean).join('\n'))}"`;
+  return `<li class="se${moto ? ' moto' : ''}" data-yr="${w}"><a href="#ban/${k}" data-f="r-${k}"${ima ? ' aria-current="true"' : ''}${tip}>` +
+    `<span class="nb-d">${z ? `${nbAi(z.ai, 'y-' + k)}<span class="vh">${esc(z.ai || '')}　</span>` : ''}<b>${mei(x.name)}</b></span>` +
+    `<span class="nb-l">${chibi(kaoOf(k) || ['b', x.name], 'sc')}<time data-itsu="${k}"${isogu(k) ? ' class="iso"' : ''}></time></span>` +
+    `<span class="nb-w">${an ? `<span class="nb-j"><span class="nb-g">${esc(an)}</span><span class="nb-mo">${esc(model)}</span></span>` : nbKenHtml('', model, g)}<span class="nb-s">${hnShu(k)}${esc(bun)}</span></span></a>${hnPinHtml(id, 'r-' + k)}</li>`;
+};
+/* 種類の見出し。PC では、押すとその種類を開閉する (yrTakasa) */
+const yrMida = (w, n) => { const t = IP ? 'span' : 'button'; return `<li class="nb-m" data-yr="${w}"><h3><${t}${IP ? '' : ` type="button" data-yrk="${w}" data-f="yr-${w}"`}>${IP ? '' : IC.go}<span class="nb-n">${w}</span><b>${n}</b></${t}></h3></li>`; };
+/* iPhone の段は、稼働中と同じ本数で決める (nbTakasa) */
+const retsuHtml = () => {
+  const l = yrKumi(), n = JUN.length;
+  return l.length ? `<ul id="yr"${IP ? ` data-dan="${n > 10 ? 1 : n > 3 ? 2 : 3}"` : ''}>${l.map(([w, ks]) => yrMida(w, ks.length) + ks.map(k => yrGyou(k, w)).join('')).join('')}</ul>` : '';
+};
+
+/* ---------- カードの高さ (PC) ----------
+   画面に収める: YR_DAN の段を上から試し、全部の行が入る所で止める。どの段でも入らないときは、いちばん上の種類だけに文を残し、
+   ほかの種類は下から順に、題だけ (.nb-dake) → 見出しと件数だけ (.tatamu) に縮める。それでも入らない分は、いちばん上の種類の下の行を題だけにし、残りはスクロールする。
+   スクロール: 縮めない。
+   どちらでも、見出しを押すと、その種類だけを開閉する。ほかの種類は動かさず、入らない分はスクロールする */
+const YR_DAN = [[3, ''], [2, ''], [1, ''], [0, 4], [0, 3], [0, 2], [0, 1]];
+const YRS = new Map();      // 見出しを押して変えた種類。true = 開いた、false = 閉じた
+let YRM = '';      // 最後に測ったときに開いていた件
+function yrTakasa(){
+  const u = $('#yr'), ki = $('#you>.ki');
+  if (IP || !ki) return;
+  nbSentaku($('#ybr'), ['you']);
+  $('#ybr').hidden = !u;
+  if (!u || !ki.clientHeight) return;
+  const li = [...u.children], gyou = w => li.filter(e => e.matches('.se') && e.dataset.yr === w), mida = li.filter(e => e.matches('.nb-m')), kumi = mida.map(e => e.dataset.yr);
+  const aki = () => ki.clientHeight - u.offsetHeight - 1, dan = ([d, g]) => { u.dataset.dan = d; u.dataset.gyo = g; return aki() >= 0; };
+  const kaihei = (w, a) => { gyou(w).forEach(e => { e.hidden = !a; if (a) e.classList.remove('nb-dake'); }); mida[kumi.indexOf(w)].classList.toggle('tatamu', !a); };
+  const chijimeru = () => {
+    const [ue, ...hoka] = kumi;
+    for (const w of hoka.reverse()) { gyou(w).forEach(e => e.classList.add('nb-dake')); if (aki() >= 0) return; }
+    for (const w of hoka) { kaihei(w, false); if (aki() >= 0) return; }
+    for (const e of gyou(ue).reverse()) { e.classList.add('nb-dake'); if (aki() >= 0) return; }
+  };
+  kumi.forEach(w => kaihei(w, true));
+  u.style.setProperty('--nb-ya', '0px');
+  if (nbEra('you')) dan(YR_DAN[0]);
+  else {
+    if (!YR_DAN.some(dan)) chijimeru();
+    nbYa(u, Math.max(0, aki()), li.filter(e => e.matches('.se') && !e.hidden).length);
+  }
+  for (const [w, a] of YRS) { const n = kumi.indexOf(w); if (n >= 0 && a === mida[n].matches('.tatamu')) kaihei(w, a); }
+  // 見ている件が閉じた種類にあるときは、その種類を開く。見出しを押して自分で閉じた分は、別の件を開くまで戻さない
+  const ima = u.querySelector('[aria-current]'), k = ima?.dataset.f || '', w = ima?.closest('.se[hidden]')?.dataset.yr, hiraku = w && (k !== YRM || YRS.get(w) !== false);
+  YRM = k;
+  if (hiraku) { YRS.set(w, true); yrTakasa(); return; }
+  mida.forEach(e => { const a = !e.matches('.tatamu'), b = e.querySelector('button'); b.setAttribute('aria-expanded', a); b.title = a ? '閉じる' : '開く'; });
+  const f = document.activeElement; if (yrMieru(f) !== f) yrMieru(f).focus({preventScroll:true});
+}
+/* 閉じた種類の行なら、代わりに、その種類の見出し */
+const yrMieru = e => { const w = e?.closest?.('#yr>li[hidden]')?.dataset.yr; return w ? $('#yr .nb-m[data-yr="' + CSS.escape(w) + '"] button') : e; };
+/* 種類 w を開閉する。自動の形と同じになるときは記録しない。残すと、件数や高さの選び方が変わっても閉じたままになる */
+function yrOsu(w){
+  const m = $('#yr .nb-m[data-yr="' + CSS.escape(w) + '"]'), a = m.matches('.tatamu');
+  YRS.delete(w); yrTakasa();
+  if (m.matches('.tatamu') === a) { YRS.set(w, a); yrTakasa(); }
+}
+if (!IP) {
+  document.addEventListener('click', e => {
+    const w = e.target.closest?.('[data-yrk]')?.dataset.yrk;
+    if (!w) return;
+    yrOsu(w);
+    const l = $$('#yr>li').filter(x => x.dataset.yr === w && !x.hidden);
+    l.at(-1).scrollIntoView({block:'nearest'}); l[0].scrollIntoView({block:'nearest'});      // 開いた行が見える所まで動かし、見出しは残す
+  });
+  new ResizeObserver(() => { if (!document.body.classList.contains('u-hiku')) yrTakasa(); }).observe($('#you'), {box:'border-box'});
+}
 /* 「要確認」が 0 件のときの画面 */
 const karaHtml = () => { const h = IP ? 'h2' : 'h1'; return `<div class="kara haj"><${h}>確認するものは、いまは無い</${h}><p>${SE.length ? `${IP ? '' : '左で'}「${esc(SE[0].t)}」${SE.length > 1 ? `など ${SE.length} つ` : ''}が動いている。${IP ? '<br>' : ''}終わると、ここに出る。` : '下の欄に頼むことを書くと、新しいセッションが始まる。'}</p></div>`; };
 
 /* ---------- 要確認: 中央。実物か、報告の文 ---------- */
 const dareHtml = z => `<span class="dare">${ai(z.ai)}${esc(z.mo || z.ai)}${z.ef ? `<span>effort ${esc(z.ef)}</span>` : ''}</span>`;
+/* ---------- CTX と総額。題の下の、モデルと effort の隣に出す。中身は ryouKaku が 1 秒ごとに入れる (題の行の HTML に入れると、数が変わるたびに題とタブを描き直すことになる) ----------
+   RYOU = 会話 → サーバーが数えた物 {bu:CTX の %, gaku:ドル, tok:トークン数, mada:まだ数えている, z:開いている会話か, t:数えたときの、最後に動いた時刻, at:聞いた時刻, dame:聞けなかったときに待つ秒数}。動いている間の CTX は、席の様子 (z.bu) の方が新しい */
+const RYOU = new Map(), RYOUM = new Set();      // RYOUM = いま聞いている会話
+const ryouAi = i => (SK_.get(i) || SK[i])?.ai;
+const ryouHtml = i => { const r = RYOU.get(i) || {}, b = SK_.get(i)?.bu ?? r.bu, d = r.gaku;
+  return (b == null ? '' : `<span class="${b >= 80 ? 'iso' : ''}" title="コンテキストの使用量。100% に近づくと、自動で圧縮される">CTX ${b}%</span>`)
+    + (d != null ? `<span title="この会話の始めから今までの合計。サブエージェントの分も入る。API の単価で計算した目安で、請求される額ではない">総額 ${d < .01 ? '$0.01 未満' : '$' + (d < 100 ? d.toFixed(2) : Math.round(d).toLocaleString())}</span>`
+      : r.tok ? `<span title="この会話の始めから今までに、新しく読んだ分と書いた分。キャッシュの読み直しは入っていない">総トークン ${gwMan(r.tok)}</span>`
+      : r.mada ? `<span>${ryouAi(i) === 'Claude' ? '総額' : '総トークン'} 計算中</span>` : ''); };
+async function ryouYomu(i){
+  if (RYOUM.has(i) || document.hidden || !['Claude', 'claude-codex', 'Codex'].includes(ryouAi(i))) return;      // ほかの AI の記録には、量が無い
+  const z = SK_.get(i), r = RYOU.get(i), t = z?.s || 0, now = Date.now() / 1000;
+  /* 前に聞いてから待つ秒数。数えている途中は続けて、聞けなかったときは dame 秒、閉じた・開いたときはすぐ、動いた分は 10 秒おき、サブエージェントだけが動いている間は 60 秒おき */
+  if (r && now - r.at < (r.mada ? .9 : r.dame ? r.dame : !z !== !r.z ? 0 : t > r.t ? 10 : z && ugoki(z) ? 60 : 1e9)) return;
+  RYOUM.add(i);
+  try { const n = await totte('api/ryou?s=' + i, {signal:AbortSignal.timeout(2e4)}); RYOU.set(i, {...(n.mada ? r : {}), ...n, z:!!z, t, at:now, dame:0}); }      // まだ数えている間は、前の額を残し、次の 1 秒でまた聞く
+  catch (e) { RYOU.set(i, {...r, mada:0, at:now, dame:e.message === '404' ? 60 : 15}); }
+  RYOUM.delete(i); ryouIre();
+}
+function ryouIre(){ const e = $('.mono>.ue [data-ryou]'), i = e?.dataset.ryou; if (i) irekae(e, ryouHtml(i)); return i; }
+function ryouKaku(){ const i = ryouIre(); if (i) ryouYomu(i); }
 /* 見る物の並び [['f', 番号, 名前], ['b']]。b = 報告の文 */
 const miru = k => { const x = I[k], z0 = x.seki && SK_.get(x.seki); if (z0?.st === 'kaku') return [...(SHOU[x.seki]?.c ? [['c', x.seki]] : []), ['t', x.seki]]; if (x.ima && z0 && (ugoki(z0) || !houkoku(k))) return [['s', x.seki], ...mieruJun((z0.sa || []).map(f => [f[0], f[1]])).filter(f => seika(f) || BUNSHO.test(f[1])).slice(0, IP ? 3 : 6).map(f => ['f', ...f]), ...(kaiwaAru(k) ? [['b']] : [])]; if (x.seki) { const l = mieruJun(sekiN(x.seki)?.fs || []).slice(0, 7), a = l.map(f => ['f', ...f]); return a.length && seika(l[0]) ? [...a, ['b']] : [['b'], ...a]; }
   const v = kusariOf(k).findLast(e => e[0] === 'v'), w = houkoku(k), f = v?.[3], hoka = mieruJun(fairuOf(w)).filter(y => y[0] !== f?.[1]).slice(0, 5).map(y => ['f', ...y]); return [...(f && f[0] !== 'b' ? [f] : []), ...(w || kaiwaAru(k) ? [['b']] : f?.[0] === 'b' ? [f] : []), ...hoka]; };
@@ -98,7 +211,7 @@ function tabHiraku(i, na){
   const k = cur(); if (!I[k]) return false;
   const l = miruN(k)[0]; let n = l.findIndex(f => f[0] === 'f' && f[1] === i);
   if (n < 0) {
-    if (IP) return false;
+    if (!GD_LAYOUT.inPlace()) return false;
     tabTsuika.push(['f', i, na]); if (tabTsuika.length > 4) tabTsuika.shift();
     n = miruN(k)[0].findIndex(f => f[0] === 'f' && f[1] === i);
   }
@@ -115,16 +228,16 @@ const miruN = k => {
 };
 const tabEra = (k, n) => { const l = miruN(k)[0], f = l[n]; if (f) S.tab[k] = {i:tabId(k, f), f, s:new Set(l.map(x => tabId(k, x))), era:1, hk:houkoku(k)}; };
 const mieruHtml = (k, f) => f[0] === 'c' ? shouNaka(f[1]) : f[0] === 's' ? imaNaka(SK_.get(f[1])) : f[0] === 't' ? `<div class="tan" data-tan="${f[1]}" tabindex="0" aria-label="ターミナル。キーボードの矢印・Enter・Esc・数字は、そのままセッションに送られる"><p class="nai">ターミナルを読み込んでいる</p></div>` : f[0] === 'f' ? fvWaku(f[1], f[2]) : f[0] === 'g' ? fvTane('g' + f[1], `<div class="pg" data-pin data-img="g${f[1]}"><img src="g/${f[1]}.jpg" alt=""></div>`) : f[0] === 'ok' ? `<p class="nai">済んでいる</p>` : kaiwaAru(k) ? kaiwaNaka(k) : f[1] ? `<div class="an yomu">${osMd(kumu(f[1], 1))}</div>` : REPOK || houkoku(k) ? `<div class="an yomu">${osMd(kumu(houkoku(k), 1)) || `<p class="nai">${SK_.get(I[k].seki)?.yomenai ? yomenaiN(SK_.get(I[k].seki)) : '報告の文が無い'}</p>`}</div>` : '<p class="nai">報告を読み込んでいる</p>';
-const tabsHtml = (k, l, n, m) => l.length < 2 ? '' : `<div class="ftab" role="tablist" aria-label="見る物">${l.map((f, i) => `<button role="tab" aria-selected="${i === n}" data-tab="${k}:${i}" data-f="tab-${i}" title="${esc(f[0] === 'f' ? f[2] : tabNa(f))}">${m[i] || f[0] === 'f' ? `<i>${m[i] ? `<b>${m[i]}</b> ` : ''}${f[0] === 'f' ? shu(f[2]) : ''}</i>` : ''}<span>${esc(tabNa(f))}</span></button>`).join('')}</div>`;
+const tabsHtml = (k, l, n, m) => l.length < 2 ? '' : `<div class="ftab" role="tablist" aria-label="見る物">${l.map((f, i) => `<button role="tab" aria-selected="${i === n}" data-tab="${k}:${i}" data-f="tab-${i}" title="${esc(f[0] === 'f' ? f[2] : tabNa(f))}">${m[i] || f[0] === 'f' ? `<i>${m[i] ? `<b>${m[i]}</b> ` : ''}${f[0] === 'f' ? (IP && !GD_LAYOUT.tablet ? ipFKind(f[2]) : shu(f[2])) : ''}</i>` : ''}<span>${esc(tabNa(f))}</span></button>`).join('')}</div>`;
 /* その件で決めること。決める欄の見出しと同じ文 */
 const owariN = z => z.yomenai ? '動きが止まった' : z.mita ? '読み終えた報告' : '報告が届いた';
 const toiOf = k => { const x = I[k], z = x.seki && sekiN(x.seki); if (x.mata) return 'このセッションは、また動き出した'; if (z) return z.st === 'toi' ? z.toi.q[0].q : ['kire', 'kaku'].includes(z.st) || (z.st === 'mon' && z.q) ? zi(z.q) : owariN(z); return x.steps.find(s => s[0] === 'you')?.[1] || kusariOf(k).findLast(e => e[0] === 'v')?.[2] || x.name; };
 function monoHtml(k){
   const x = I[k], [l, n, m] = miruN(k), z = x.seki ? sekiN(x.seki) : SK_.get(kaiwaOf(k)), i = x.seki || kaiwaOf(k), mada = !REPOK && !x.seki && SK[i] && !SK[i].rep.length, v = x.seki || mada ? null : kusariOf(k).findLast(e => e[0] === 'v'),   // mada = 席の返事が、まだ届いていない。前の版を、いまの版のように見せない
-    g = GN[x.g]?.log ? '' : `<a href="#goal/${x.g}${x.seki ? '' : '/' + k}">${mei(short(x.g))}</a>`;
+    g = GN[x.g]?.log ? '' : `<a href="#goal/${x.g}${x.seki ? '' : '/' + k}" title="${esc(short(x.g))}">${mei(short(x.g))}</a>`;
   /* 実物は、赤いペンも操作の行 (fvBar) に入っている。会話などは、タブの行の右端に置く。タブが無ければ、題の下の行に置く */
   const tab = mada ? '' : tabsHtml(k, l, n, m), pen = mada || !l.length || ['f', 'g'].includes(l[n][0]) ? '' : penHtml();
-  return `<div class="ue">${IP ? '' : karaL() || xkOyaL(i)}<header><h1>${mei(x.name)}</h1><p>${R().v === 'goal' ? '' : (g || `<span>${esc(short(x.g))}</span>`) + (x.seki && !mitei(x.seki) ? `<button class="lk kaeg" data-kaeg="${x.seki}" aria-expanded="${S.kaeg === x.seki}">変える</button>` : '')}${v ? `<span>${hanKazu(k)} 版</span>` : ''}${z || SK[x.seki] ? dareHtml(z || SK[x.seki]) : ''}${x.ima && sagyou(z) ? `<span>動き始めて <b data-kei="${z.id}"></b></span>` : x.seki || v ? `<time>${dt(x.seki ? x.at : v[1])}</time>` : ''}${z ? sotoHtml(z) : ''}${z && !z.utsu && !z.toji ? `<button class="lk" data-act="tanmatsu" data-tm="${i}">ターミナルを見る</button>` : ''}${tab ? '' : pen}</p></header>${IP && JUN.includes(k) && !['報告が届いた', '読み終えた報告'].includes(toiOf(k)) ? (w => `<button class="toi1${w.length > 60 ? ' nagai' : ''}" data-act="toizen"><b>${(w.length > 60 ? esc : hi)(w)}</b></button>`)(toiOf(k)) : ''}${x.seki ? teiHtml(i) : ''}${tab && pen ? `<div class="gyou">${tab}${pen}</div>` : tab}</div><div class="naka" id="naka" data-k="${k}">${mada ? '<p class="nai">報告を読み込んでいる</p>' : l.length ? mieruHtml(k, l[n]) : `<p class="nai">まだ作り始めていない</p>`}</div>`;
+  return `<div class="ue">${IP ? '' : karaL() || xkOyaL(i)}<header><h1>${mei(x.name)}</h1><p>${R().v === 'goal' ? '' : (g || `<span>${esc(short(x.g))}</span>`) + (x.seki && !mitei(x.seki) ? `<button class="lk kaeg" data-kaeg="${x.seki}" aria-expanded="${S.kaeg === x.seki}">変える</button>` : '')}${v ? `<span>${hanKazu(k)} 版</span>` : ''}${z || SK[i] ? `${dareHtml(z || SK[i])}<span class="ryou" data-ryou="${i}"></span>` : ''}${x.ima && sagyou(z) ? `<span>動き始めて <b data-kei="${z.id}"></b></span>` : x.seki || v ? `<time>${dt(x.seki ? x.at : v[1])}</time>` : ''}${z ? sotoHtml(z) : ''}${z && !z.utsu && !z.toji ? `<button class="lk" data-act="tanmatsu" data-tm="${i}">ターミナルを見る</button>` : ''}${tab ? '' : pen}</p></header>${IP && JUN.includes(k) && !['報告が届いた', '読み終えた報告'].includes(toiOf(k)) ? (w => `<button class="toi1${w.length > 60 ? ' nagai' : ''}" data-act="toizen"><b>${(w.length > 60 ? esc : hi)(w)}</b></button>`)(toiOf(k)) : ''}${x.seki ? teiHtml(i, IP && !GD_LAYOUT.tablet) : ''}${tab && pen ? `<div class="gyou">${tab}${pen}</div>` : tab}</div><div class="naka" id="naka" data-k="${k}">${mada ? '<p class="nai">報告を読み込んでいる</p>' : l.length ? mieruHtml(k, l[n]) : `<p class="nai">まだ作り始めていない</p>`}</div>`;
 }
 
 /* ---------- 要確認: 右。決める ---------- */
@@ -226,17 +339,18 @@ const toiDai = h => IP ? h : h.replace(/^[\s\S]*?(?=<section class="yk">|$)/, w 
 function kimeruHtml(k){
   const x = I[k], z = sekiN(x.seki), [l, n] = miruN(k), b = l[n]?.[0] === 'b', w = houkoku(k), ii = iikata(w), tj = z?.toji ? '<p class="miru">この会話は閉じている。答えると、続きが始まる</p>' : '';
   if (x.mata) return `<h2>このセッションは、また動き出した</h2><div class="opts"><a class="op" href="#seki/${x.seki}"><b>動いている様子を見る</b></a></div>${yokoHtml(k, b)}`;
-  if (z?.st === 'toi') return `${toiHtml(z)}${tj}${tj && IP ? `<div class="opts"><button class="op" data-act="yonda"><b>答えずに、要確認から外す</b></button></div>` : ''}${yokoHtml(k, b)}`;
+  if (z?.st === 'toi') return `${toiHtml(z)}${hnHtml(k)}${tj}${tj && IP ? `<div class="opts"><button class="op" data-act="yonda"><b>答えずに、要確認から外す</b></button></div>` : ''}${yokoHtml(k, b)}`;
   if (z?.st === 'kaku' && SHOU[z.id] && !SHOU[z.id].x) return shouHtml(z) + yokoHtml(k, b);
   if (z?.st === 'kaku') return `<h2>${hi(z.q)}</h2><div class="opts tane" data-tane="${z.id}" data-tk="${z.id}">${tanEraHtml(z.id)}</div><p class="miru">${IP ? 'ターミナル' : '左の画面'}を見て、番号かキーで選ぶ</p>${kagiHtml(z.id)}${yokoHtml(k, b)}`;
   if (z?.st === 'kire') return `<h2>${hi(z.q)}</h2><div class="opts"><button class="op fill" data-act="tsuzukeru" data-sid="${z.id}"><b>続ける</b></button>${IP ? '<button class="op" data-act="yonda"><b>続けずに、要確認から外す</b></button>' : ''}</div>${yokoHtml(k, b)}`;
+  if (z && !IP) return hnKimeru(k, z, tj, b);
   if (z) return `<h2${z.st === 'mon' && zi(z.q).length > 60 ? ' class="nagai"' : ''}>${z.st === 'mon' && z.q ? (w => (w.length > 60 ? esc : hi)(w))(zi(z.q)) : owariN(z)}</h2>${tj}${ktHtml(k)}${iiHtml(ii.filter(w => !kotaeL(k).some(x => x[0] === w)))}${IP ? `<div class="opts"><button class="op${ii.length || z.st === 'mon' ? '' : ' fill'}" data-act="yonda"><b>${z.st === 'mon' ? '答えずに' : '読んだので'}、要確認から外す</b></button></div>` : ''}${yokoHtml(k, b)}`;
   const st = x.steps.filter(s => s[0] === 'you').slice(0, 4);
   return `<h2>${st.length ? hi(st[0][1]) : hi(kusariOf(k).findLast(e => e[0] === 'v')?.[2] || x.name)}</h2>${st.length && st[0][2] ? `<p class="miru">${hi(st[0][2])} まで</p>` : ''}${st.length > 1 ? `<ul class="st">${st.slice(1).map(s => `<li class="s-you">${IC.you}<span>${hi(s[1])}</span><time>${hi(s[2] || '')}</time></li>`).join('')}</ul>` : ''}${iiHtml(ii)}${IP ? `<div class="opts"><button class="op${ii.length || kaiwaOf(k) ? '' : ' fill'}" data-act="sunda"><b>済んだので、要確認から外す</b></button></div>` : ''}${yokoHtml(k, b)}`;
 }
 /* 要確認から外すボタンと、動いているセッションを止めるボタン。右の欄を閉じていても、iPhone で決める面を開かなくても押せるように、書く欄の中 (#hazu) に出す。2 つは同時には出ない。
    PC の右の欄には置かない (同じボタンを 2 か所に出さない)。omo = 読むだけの報告で、ほかにすることが無い物 */
-const hazusuHtml = k => { const x = I[k], z = sekiN(x?.seki), st = z?.st; if (!x || x.mata || !JUN.includes(k) || okuK(k) || (['toi', 'kaku'].includes(st) && !z.toji)) return ''; return `<button type="button"${st === 'hou' || !x.seki && !kaiwaOf(k) ? ' class="omo"' : ''} data-act="${x.seki ? 'yonda' : 'sunda'}" aria-label="${!x.seki ? '済んだので' : ['toi', 'mon'].includes(st) ? '答えずに' : st === 'kire' ? '続けずに' : '読んだので'}、要確認から外す">${IP ? '' : IC.ok}要確認から外す</button>`; };
+const hazusuHtml = k => { const x = I[k], z = sekiN(x?.seki), st = z?.st; if (!x || x.mata || !JUN.includes(k) || (!IP && hnPinDake(k)) || okuK(k) || (['toi', 'kaku'].includes(st) && !z.toji)) return ''; return `<button type="button"${st === 'hou' || !x.seki && !kaiwaOf(k) ? ' class="omo"' : ''} data-act="${x.seki ? 'yonda' : 'sunda'}" aria-label="${!x.seki ? '済んだので' : ['toi', 'mon'].includes(st) ? '答えずに' : st === 'kire' ? '続けずに' : '読んだので'}、要確認から外す">${IP ? '要確認から外す' : IC.ok + '<span><span class="c-you">要確認</span>から外す</span>'}</button>`; };
 const tomeHtml = k => { const z = SK_.get(kaiwaNo(k)); return tomerareru(z) ? `<button type="button" class="tomeb" data-act="tomeru" data-sid="${z.id}">${IC.stop}止める</button>` : ''; };
 function hazuDraw(){ const k = cur(), e = $('#hazu'); irekae(e, k && !okiku && !DG.on && !$('#zoom').open && $('#men .mono') ? tomeHtml(k) || hazusuHtml(k) : ''); $('#kaku').style.setProperty('--hzw', e.firstChild ? e.offsetWidth + 12 + 'px' : '0px'); }
 /* ---------- 知らせ ---------- */

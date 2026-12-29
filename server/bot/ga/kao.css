@@ -4,7 +4,10 @@
 .bz-kd:focus{outline:0}
 .bz-kd::backdrop{background:#1425364f}
 .bz-kd>header,.bz-kd>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px 10px 20px}
-.bz-kd>header{position:relative;padding:8px 8px 8px 18px}.bz-kd>header b{font-size:var(--d)}
+.bz-kd>header{position:relative;padding:8px 8px 8px 18px}.bz-kd>header b{font-size:var(--d);flex:none}
+.bz-kd>header .kd-owner{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);font-size:var(--b)}
+.bz-kd>header>.bt,.bz-kd>footer>.teib{flex:none}
+.bz-kd>footer>.teib{min-width:84px}
 .bz-kd>footer{border-top:1px solid var(--sen)}.bz-kd>footer>.bz-shizu{margin-left:-14px}
 .bz-kd [hidden]{display:none!important}
 .kd-n{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:0}
@@ -17,7 +20,7 @@
 .kd-t{display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;gap:12px;min-height:0;padding:14px 20px;overflow:auto;overscroll-behavior:contain}
 /* 選ぶ帯は、モデルの面の effort と同じ形にする */
 .kd-g{display:flex;padding:3px;border-radius:12px;background:var(--haku2);justify-self:start}
-.kd-g button{min-height:36px;padding:0 16px;text-align:center;border-radius:9px;font-size:var(--b)}
+.kd-g button{min-height:36px;padding:0 12px;text-align:center;border-radius:9px;font-size:var(--b);line-height:1.35}
 .kd-g [aria-selected=true]{background:#fff;box-shadow:0 1px 4px rgba(15,28,42,.16)}
 .kd-t>[data-p=w]{display:grid;grid-template-rows:auto minmax(150px,1fr);gap:10px;height:100%}
 .kd-w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -50,7 +53,7 @@
 .kd-x{padding:9px 20px;color:var(--aka);font-size:var(--b)}
 @media (max-width:560px){
 .bz-kd{width:100vw;max-width:none;height:min(720px,calc(100dvh - env(safe-area-inset-top,0px) - 12px));margin:auto 0 0;border-width:1px 0 0;border-radius:22px 22px 0 0}
-.bz-kd>header .bt,.bz-kd>footer .bt{min-height:44px}
+.bz-kd>header .bt,.bz-kd>footer .bt{min-height:44px;padding-inline:9px}
 .bz-kd>footer{padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 10px)}
 /* キーボードが出ている間は、見本を小さい 1 つだけにし、書いている間に使わない物をしまって、探した絵文字に場所を空ける */
 .bz-kd.kd-kb{height:calc(var(--vv) - env(safe-area-inset-top,0px) - 8px)}.kd-kb>footer{padding-bottom:10px}
@@ -61,7 +64,7 @@
 .kd-z .kd-m .bz-kao{--s:88px!important}
 .kd-gazou .kd-z canvas:not(.bz-kao){width:208px;height:208px}
 .kd-t{padding:12px 16px}
-.kd-g{justify-self:stretch}.kd-g button{flex:1;min-height:40px}
+.kd-g{justify-self:stretch}.kd-g button{flex:1 1 auto;min-height:44px;padding:0 5px}
 #bzmen .kd-w input{min-height:44px;font-size:16px}
 .kd-e>div{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}.kd-e button{height:44px;font-size:27px}
 .kd-i2{position:relative;display:block}.kd-r{gap:9px;justify-content:space-between}.kd-r>span{flex-basis:100%;line-height:44px}
@@ -73,3 +76,8 @@
 }
 @media (max-width:560px) and (max-height:740px){.kd-gazou .kd-z canvas:not(.bz-kao){width:176px;height:176px}}
 @media (max-width:374px){.kd-z{gap:14px}.kd-gazou .kd-z canvas:not(.bz-kao){width:168px;height:168px}.kd-r[role=group]{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:561px) and (max-width:700px){
+  .kd-gazou .kd-n{grid-template-columns:232px minmax(0,1fr)}
+  .kd-gazou .kd-z canvas:not(.bz-kao){width:208px;height:208px}
+  .kd-g button{padding-inline:6px}
+}

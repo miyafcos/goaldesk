@@ -30,8 +30,8 @@ IRU = re.compile(r"""
   | (?:agento|bunrui|claude_toi|cmd_yomi|dougu|fumi|fusekata|goaldesk_seki|haishin|hensei|ki_yomu|kidou|kinou_tsunagu|kishu|kitei|ko_hitokoto|ko_nagare|ko_yomu|kotoba|kura
       |mitodoke|moderu|mono_e|mycmux_yomu|naosu|naosu_ji|naosu_xl|noko|nyuuryoku|office|okuri|okuri_arau|okuri_erabu|okuri_ji|okuri_kiroku|okuri_kotoba|okuri_moto
       |seki_kagi|tanomi_ban|todokeru|tsuchi|tsunagari|ugoku_seki|yomu|yomu_hoka|zentei)\.py
-  | kinou/\w+\.py | kinou/bridge/\w+\.py | kinou/mycmux_kuchi/(?:mycmux_agent_cli\.py|_moto\.txt)
-  | bot/bot_(?:kidou|sv)\.py | bot/ga/\w+\.(?:js|css|json) | bot/sv/\w+\.py
+  | kinou/\w+\.py | kinou/henji_prompt\.txt | kinou/bridge/\w+\.py | kinou/mycmux_kuchi/(?:mycmux_agent_cli\.py|_moto\.txt)
+  | bot/bot_(?:kidou|sv)\.py | bot/ga/\w+\.(?:js|css|json) | bot/ga/pets/[\w-]+\.webp | bot/sv/\w+\.py
 """, re.X)
 # 開発で使う物。検査・調べもの・使い方のページを作るスクリプト・前の版の CSS
 IRANAI = re.compile(r"""
@@ -46,6 +46,7 @@ KAERU: list[tuple[str, str, str]] = [
     ("ki_yomu.py", r're:^FAIRU_KAWARI = \{.*?\}.*$', "FAIRU_KAWARI: dict[str, str] = {}                    # 木の中だけで通じる絵の名前 → ファイル"),
     ("gamen.js", r"re:\n   直したら [A-Z]:/\S+ で、過去の質問に当てて見る \*/", " */"),
     ("kinou/task_ai.py", r"re:(?<=kasanaru にその名前を書く): 窓口 bot .*$", ""),
+    ("kinou/henji.py", r're:^# .*返事 \d+ 通の方向.*\nKATAYORI = ".*"$', 'KATAYORI = ""                                       # 使う人の、返事の書き方の偏り。1 文で書くと、返信文の提案が寄る'),
 ]
 # 場所・アドレス・API キー。1 行ずつ当てる。例に使う名前 (example など) は通す
 DAME = [
@@ -55,7 +56,7 @@ DAME = [
     ("API キー", re.compile(r"xox[abprs]-\d|sk-(?:ant-|proj-)?[\w-]{20}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_\w{20}|AIza[\w-]{30}|ya29\.[\w-]{20}|AKIA[A-Z0-9]{12}|^\s*-----BEGIN [A-Z ]*PRIVATE KEY-----\s*$")),
     ("電話番号", re.compile(r"(?<![\d-])0\d{1,3}-\d{2,4}-\d{4}(?![\d-])")),
 ]
-YOMANAI = re.compile(r"\.(?:png|ico)$|(?:^|/)emoji\.json$")      # 字を調べない物。emoji.json は、絵文字の名前の一覧
+YOMANAI = re.compile(r"\.(?:png|ico|webp)$|(?:^|/)emoji\.json$")      # 字を調べない物。emoji.json は、絵文字の名前の一覧
 
 
 def kinshi(moto: Path) -> re.Pattern[str]:
@@ -78,7 +79,7 @@ def kaeru(l: dict[str, bytes], hyou: list[tuple[str, str, str]]) -> list[str]:
     for f, a, b in hyou:
         n = 0
         for k in (l if f == "*" else [f]):
-            if k not in l or k.endswith((".png", ".ico")):
+            if k not in l or k.endswith((".png", ".ico", ".webp")):
                 continue
             w = l[k].decode("utf-8")
             w, c = re.subn(a[3:], lambda _: b, w, flags=re.M) if a.startswith("re:") else (w.replace(a, b), w.count(a))

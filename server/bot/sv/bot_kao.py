@@ -3,16 +3,21 @@
 ""                          名前の 1 文字目を出す
 w/<地の色>/<字の色>/<文字>   絵文字か文字を 1〜3 個。色は 16 進 6 桁
 e/<番号>.<webp|png|jpg>     画面で切り抜いた画像。本体は data/kao/ に置く
+p/<ID>                      カタログのペット。画像は ga/pets/ に置く
 """
 from __future__ import annotations
 
 import base64
 import binascii
 import hashlib
+import json
 import re
 import unicodedata
 from pathlib import Path
 
+_GA = Path(__file__).resolve().parents[1] / "ga"
+_PET_ID = re.compile(r"[a-z0-9-]{1,48}")
+_PET_HEADER = b"// pet-ids "
 GAZOU = re.compile(r"[0-9a-f]{16}\.(?:webp|png|jpg)")
 MOJI = re.compile(r"w/[0-9a-f]{6}/[0-9a-f]{6}/(.{1,40})", re.S)
 MUKASHI = re.compile(r"(?:ren|mado|news|nippo|shippitsu|kosei|keiji|hikae)(?:\.webp)?")  # 前にあった、用意した絵の名前。いまは名前の 1 文字目を出す
@@ -53,12 +58,36 @@ def moji_ok(w: str) -> bool:
                         and not "\U0001F300" <= c <= "\U0001FAFF" for c in w))
 
 
+def _pet(i: str, *, zenbu: bool) -> bytes | None:
+    """配布中の絵だけを読む。選択時は先頭 12 バイトで形式を確かめ、全体を読むのは画像の表示時だけ。"""
+    if not _PET_ID.fullmatch(i):
+        return None
+    try:
+        with (_GA / "bot_pet_catalog.js").open("rb") as f:
+            line = f.readline(65537)
+        if len(line) > 65536 or not line.startswith(_PET_HEADER):
+            return None
+        ids = json.loads(line[len(_PET_HEADER):].decode("utf-8"))
+        if not isinstance(ids, list) or i not in ids:
+            return None
+        p = _GA / "pets" / (i + ".webp")
+        if p.resolve(strict=True) != p or not p.is_file():
+            return None
+        with p.open("rb") as f:
+            b = f.read() if zenbu else f.read(12)
+        return b if _shurui(b) == "webp" else None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
 def kao_ok(x: object, ne: Path | None) -> str:
-    """ne は画像の置き場。無いとき (案と検査) は画像を認めない。"""
+    """ne は利用者の画像の置き場。無いとき (案と検査) は利用者の画像を認めない。"""
     if type(x) is str:
         if x == "" or MUKASHI.fullmatch(x):
             return ""
         if (m := MOJI.fullmatch(x)) and moji_ok(m[1]):
+            return x
+        if x.startswith("p/") and _pet(x[2:], zenbu=False) is not None:
             return x
         if x.startswith("e/") and GAZOU.fullmatch(x[2:]) and ne is not None and (ne / x[2:]).is_file():
             return x
@@ -102,6 +131,9 @@ def ireru(ne: Path, e: object) -> str:
 
 
 def yomu(ne: Path, na: str) -> tuple[bytes, str] | None:
+    if na.startswith("pets/") and na.endswith(".webp"):
+        b = _pet(na[5:-5], zenbu=True)
+        return (b, SHURUI["webp"]) if b is not None else None
     if not GAZOU.fullmatch(na) or not (ne / na).is_file():
         return None
     return (ne / na).read_bytes(), SHURUI[na.rsplit(".", 1)[1]]

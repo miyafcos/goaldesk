@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import psutil
 
@@ -107,7 +107,7 @@ def kakikaeru(saki: Path) -> None:
     for f, l in {"kishu.py": [("(8987, 8988) if MAC else (8997, 8998)", f"({PORT}, {PORT + 1})"), ('"/opt/homebrew/bin", "/usr/local/bin", ', "")], "haishin.py": [("else 8975 if", f"else {BOT} if")], "bot/bot_kidou.py": [("default=8975", f"default={BOT}")],
                  "bot/bot_sv.py": [("default=8975", f"default={BOT}"), ("x.port != 8975", f"x.port != {BOT}")], "tsuchi.py": [('AUMID = "GoalDesk.Tsuchi"', 'AUMID = "GoalDesk.Kensa"')],
                  "kinou/soto.py": [('    return any(_na(x[1]) == "mycmux" for x in _hitotoori().values())\n', '    return (HOME / "mycmux_ga_ugoiteiru").exists()\n')],
-                 "kinou/akaunto_buhin.py": [('"--shared", str(shared)]', '"--shared", str(shared), "--home", str(Path.home())]')]}.items():
+                 "kinou/akaunto_buhin.py": [('"--shared", str(kyuu)]', '"--shared", str(kyuu), "--home", str(Path.home())]')]}.items():
         p = saki / f
         w = p.read_text(encoding="utf-8")
         for a, b in l:
@@ -121,16 +121,28 @@ def utsusu(saki: Path) -> None:
     kakikaeru(saki)
 
 
-def ugoku(ne: Path, shita: bool = False) -> list[psutil.Process]:
-    """フォルダ ne の中のプログラムか、そこを指すコマンドのプロセス。shita = その下で動いている物も
+class Proc(NamedTuple):
+    """見つけたときのプロセス。このあと終わっても、名前とコマンドは読める"""
+    pid: int
+    p: psutil.Process
+    na: str = ""                                 # 小文字の名前
+    exe: str = ""
+    cmd: tuple[str, ...] = ()
+
+
+def ugoku(ne: Path, shita: bool = False) -> list[Proc]:
+    """フォルダ ne の中のプログラムか、そこを指すコマンドのプロセス。shita = その下で動いている物も (止めるために使う。名前は入れない)
 
     process_iter は前に見たプロセスを覚えていて、番号を別のプログラムが使い回すと、exe() は前の物の場所を返す。is_running で、同じプロセスかを見る。
     """
-    r: dict[int, psutil.Process] = {}
+    r: dict[int, Proc] = {}
     for p in psutil.process_iter():
         with contextlib.suppress(psutil.Error, OSError):
-            if str(ne).lower() in " ".join([p.exe(), *p.cmdline()]).lower() and p.pid != os.getpid() and p.is_running():
-                r.update({x.pid: x for x in [p, *(p.children(recursive=True) if shita else [])]})
+            e, c = p.exe(), tuple(p.cmdline())
+            if str(ne).lower() in " ".join([e, *c]).lower() and p.pid != os.getpid() and p.is_running():
+                r[p.pid] = Proc(p.pid, p, p.name().lower(), e, c)
+                for x in p.children(recursive=True) if shita else []:
+                    r.setdefault(x.pid, Proc(x.pid, x))
     return list(r.values())
 
 
@@ -138,7 +150,7 @@ def katazuke(ne: Path) -> None:
     """一時フォルダから起動した物だけを止めて、フォルダを消す"""
     for p in ugoku(ne, shita=True):
         with contextlib.suppress(psutil.Error):
-            p.kill()
+            p.p.kill()
     if WIN:
         subprocess.run(["reg", "delete", r"HKCU\Software\Classes\AppUserModelId\GoalDesk.Kensa", "/f"], capture_output=True, check=False)
     time.sleep(.7)
@@ -182,6 +194,15 @@ def ima() -> dict[str, dict[str, Any]]:
 def rep(i: str) -> list[str]:
     """動いているセッションの返事"""
     return [x[1] for x in ((zenbu().get("rep") or {}).get(i) or [0, []])[1]]
+
+
+def ryou(i: str) -> dict[str, Any]:
+    """会話 i の CTX (bu) と総額 (gaku)。サーバーが数え終わるまで待つ"""
+    def kiku() -> dict[str, Any] | None:
+        s, b = ko(f"/api/ryou?s={i}")
+        o = json.loads(b) if s == 200 else {"mada": s != 404}
+        return None if o.get("mada") else o
+    return matsu(kiku, 10) or {}
 
 
 # ---------- 偽の Claude で通しで動かす ----------

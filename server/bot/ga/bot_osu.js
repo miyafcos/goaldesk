@@ -52,9 +52,16 @@
     });
   }
   function click(el) {
-    if (BZ.teOsu(el) || BZ.osuT(el)) return;
+    if (BZ.nrAction(el) || BZ.teOsu(el) || BZ.osuT(el)) return;
     const {a,i,n,v,k,j,kind} = el.dataset, b = tokoro();
     switch (a) {
+      case 'replyHere': q('.bz-rb',el.closest('.bz-kw'))?.focus({preventScroll:true}); return;
+      case 'threadTop': {
+        const lo = q('.bz-lo[data-sc^="th"]');
+        if (lo) lo.scrollTop = 0;
+        return;
+      }
+      case 'storage': BZ.storageAction(v); return;
       case 'retry':
         for (const [key,item] of S.mono) if (item === false) S.mono.delete(key);
         el.disabled = true; el.textContent = 'つないでいる';
@@ -207,10 +214,35 @@
       mae = {t:e.timeStamp,x,y,k:betsu ? mae.k : k};
       return betsu;
     }
+    // タップとリンクの行き先を揃える。長押し、範囲選択、横スクロール、内部の操作は奪わない。
+    let press;
+    men.addEventListener('pointerdown',e => {
+      const row = e.target.closest('.tk-m[data-thread]');
+      press = row && e.isPrimary && e.button === 0 ? {row,x:e.clientX,y:e.clientY,t:e.timeStamp,selected:!getSelection()?.isCollapsed} : null;
+    },{passive:true});
+    men.addEventListener('pointercancel',() => { press = null; },{passive:true});
+    function threadTap(e) {
+      const row = e.target.closest('.tk-m[data-thread]'), start = press;
+      press = null;
+      if (!row || e.defaultPrevented || e.button !== 0 || e.detail > 1 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || S.ime || zure()) return;
+      if (e.target.closest('a,button,input,textarea,select,summary,details,video,audio,pre,code,table,[role=button],[contenteditable],[data-act],.bz-te,.bz-to,.tk-ax')) return;
+      if (!getSelection()?.isCollapsed || e.detail && (!start || start.row !== row || start.selected || e.timeStamp-start.t > 550 || Math.hypot(e.clientX-start.x,e.clientY-start.y) > 9)) return;
+      const p = tokoro(), key = BZ.id(row.dataset.thread);
+      if (!p || !key) return;
+      S.pressing = false;
+      S.fokasu = true;
+      if (row.dataset.r !== key) S.hikaru = row.dataset.r;
+      go(`bot/${p.id}/s/${key}`);
+    }
     men.addEventListener('click',e => {
       const el = e.target.closest('[data-a]');
       if (nido(e) || el && e.detail && BZ.ugoita(el)) { S.pressing = false; e.preventDefault(); e.stopPropagation(); return; }
-      if (!el || el.disabled) return;
+      if (!el) { threadTap(e); return; }
+      if (el.disabled) return;
+      if (el.matches('a[data-a="mitsuke"]')) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();  // 古い発言の読み込みを待ってから、対象を開く。
+      }
       e.stopPropagation();
       if (zure() || S.ime) return;
       S.pressing = false;

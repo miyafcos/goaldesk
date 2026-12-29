@@ -9,6 +9,8 @@ pub(crate) mod live_sync;
 pub(crate) mod login_watch;
 pub(crate) mod launch_tokens;
 pub(crate) mod account_homes;
+pub(crate) mod keep;
+mod keychain;
 mod registry;
 mod snapshot;
 pub(crate) mod staging;
@@ -273,7 +275,7 @@ fn match_live(mut live: CliLiveLogin, profiles: &[CliAccountProfile]) -> CliLive
     if let Some(key) = live.identity_key.as_deref() {
         live.matched_profile_id = profiles
             .iter()
-            .find(|profile| profile.provider == live.provider && profile.identity_key == key)
+            .find(|profile| profile.provider == live.provider && profile.identity_key == key && keep::same_mail(profile, &live))
             .map(|profile| profile.id.clone());
     }
     live
@@ -586,9 +588,11 @@ pub(super) fn save_captured_account(
         refresh_rejected_at: None,
         foreign_token_owner: None,
     };
+    keep::same_person(base, &id, &stored)?;
+    keep::remember_replaced(base, &id, &stored);
     snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
     registry::upsert_by_identity_key(&mut file, profile.clone());
-    registry::save(base, &file).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+    registry::save(base, &file).map_err(|_| keep::not_listed(base, &id))?;
     Ok(profile)
 }
 
@@ -654,7 +658,7 @@ fn switch_account_locked(
     let mut warnings = Vec::new();
     let mut wrote_back_to = None;
     let mut cleared_live_rejection = false;
-    if live.present {
+    if keep::has_login_to_file(base, &live, single_file_copy.as_ref(), claude_paths)? {
         let current = match single_file_copy {
             Some(copy) => copy,
             None => snapshot::StoredSnapshot::Claude(claude::capture(claude_paths)?.0),
@@ -671,6 +675,7 @@ fn switch_account_locked(
                 ClaudeLiveFiling::Claimed => {
                     if let Some(profile) = file.profiles.iter_mut()
                         .find(|profile| profile.provider == provider && profile.identity_key == identity) {
+                        keep::same_person(base, &profile.id, &current)?;
                         // A login renewed for the account in use waits in its saved copy for
                         // this switch; the live file still holds the one it replaces.
                         if !snapshot::saved_login_is_newer(base, profile, &current,
@@ -685,9 +690,7 @@ fn switch_account_locked(
                         // Also tells the caller which account was in use until now.
                         wrote_back_to = Some(profile.id.clone());
                     } else {
-                        snapshot::save_orphan(base, provider, &current)
-                            .map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
-                        warnings.push(WARN_UNREGISTERED_LIVE_LOGIN_SAVED.to_string());
+                        wrote_back_to = Some(keep::register_live(base, &mut file, live.clone(), current.clone(), lookup)?);
                     }
                 }
                 ClaudeLiveFiling::ToOwner { profile_id, owner } => {
@@ -702,13 +705,16 @@ fn switch_account_locked(
                         }
                         // Nothing was saved and nothing failed; still say who was in use.
                         Ok(OwnerFiling::KeptNewer) => wrote_back_to = Some(profile_id),
-                        Err(_) => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+                        Err(_) => warnings.extend(keep::unfiled(base, &current, None, ERR_REGISTRY_SAVE_FAILED, WARN_LIVE_TOKEN_NOT_SAVED)?),
                     }
                 }
                 ClaudeLiveFiling::ForeignUnregistered(_) => {
-                    warnings.push(WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED.to_string());
+                    warnings.extend(keep::unfiled(base, &current, None, keep::ERR_LIVE_LOGIN_UNREGISTERED, WARN_LIVE_TOKEN_FOREIGN_UNREGISTERED)?);
                 }
-                ClaudeLiveFiling::Unverified => warnings.push(WARN_LIVE_TOKEN_NOT_SAVED.to_string()),
+                ClaudeLiveFiling::Unverified => {
+                    let named = file.profiles.iter().find(|profile| profile.provider == provider && profile.identity_key == identity);
+                    warnings.extend(keep::unfiled(base, &current, named, keep::ERR_LIVE_LOGIN_UNSAVED, WARN_LIVE_TOKEN_NOT_SAVED)?);
+                }
             }
         }
     }
@@ -781,6 +787,7 @@ fn switch_account_locked(
 
     let backup = snapshot::backup_live_files(base, &paths_for(provider, claude_paths, codex_paths, grok_paths))
         .map_err(|_| ERR_BACKUP_FAILED.to_string())?;
+    keep::back_up_keychain(&backup, provider, claude_paths)?;
     match stored {
         snapshot::StoredSnapshot::Claude(stored) => claude::restore(claude_paths, &stored)?,
         snapshot::StoredSnapshot::Codex(stored) => codex::restore(codex_paths, &stored)?,

@@ -4,23 +4,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import sys
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import akaunto_buhin as AB
 import kishu
-import soto
 import waku_jibun as WJ
 
 _KIRIKAE = "account.switch"
 _KEN = "account.use_reset_ticket"
-_CODEX_KEN = "account/rateLimitResetCredit/consume"
+_CODEX_KEN = "codex_ken"     # 旧版の検査用データでだけ使う
 _LOGIN, _NOZOKU, _NAMAE = "account.login_begin", "account.remove", "account.rename"
-MYCMUX, BUHIN = 1, 2      # アカウントの一覧と切り替えを扱う相手。iru() の答えと、画面に渡す "mycmux" の値。0 は、使用中の 1 件だけ
+IMA_DAME = "いまは切り替えられない。枠を更新してから、もう一度押す"
+MYCMUX, BUHIN = 1, 2      # 1 は旧版の控えと検査用データの識別にだけ使う。本番では専用部品の 2 または未接続の 0。
 _JOU = threading.Lock()
 
 
@@ -29,20 +30,16 @@ class KakenaiError(RuntimeError):
 
 
 class InaiError(ConnectionError):
-    def __init__(self) -> None:
-        super().__init__("mycmux が動いていない")
+    def __init__(self, riyuu: str = "") -> None:
+        super().__init__(riyuu or "アカウントの一覧を取得できない")
 
 
-def _cli():
-    # 一覧と送信で使う同名の CLI と混ぜない。足りないときも他の版で代用しない。
-    try:
-        from mycmux_kuchi import mycmux_agent_cli
-        p = Path(__file__).parent / "mycmux_kuchi/mycmux_agent_cli.py"
-        if not p.is_file() or Path(mycmux_agent_cli.__file__).resolve() != p.resolve():
-            raise InaiError()
-        return mycmux_agent_cli
-    except (ImportError, OSError, SyntaxError):
-        raise InaiError() from None
+# 従来の画面検査が send_request に呼び出し検知用の関数を置く。通信手段は持たない。
+_kensa = SimpleNamespace()
+
+
+def _cli() -> SimpleNamespace:
+    return _kensa
 
 
 def _tsukau(kyoka: Any) -> None:
@@ -59,6 +56,10 @@ class Kuchi:
 
     def waku(self, provider: str) -> dict:
         raise NotImplementedError
+
+    def waku_jidou(self, provider: str) -> dict:
+        """切り替え直前に使う。検査の返事は waku と同じ並びから順に取る。"""
+        return self.waku(provider)
 
     def codex_yomu(self) -> dict:
         raise NotImplementedError
@@ -80,14 +81,19 @@ class Kuchi:
         """mycmux の登録をそのまま使っているか"""
         return False
 
+    def naze(self) -> str:
+        """アカウントの一覧を出せない理由。画面に出す文。分からなければ空"""
+        return ""
+
     def tomeru(self) -> None:
         """サーバーが終わるとき"""
 
     def _kaku(self, kyoka: Any, cmd: str, args: dict) -> dict:
         raise KakenaiError("検査用なので、切り替えていない")
 
-    def kirikaeru(self, kyoka: Any, provider: str, profile_id: str) -> dict:
-        return self._kaku(kyoka, _KIRIKAE, dict(provider=provider, profile_id=profile_id))
+    def kirikaeru(self, kyoka: Any, provider: str, profile_id: str, hajimete: bool = False) -> dict:
+        """hajimete = 使用中のログインが無いときだけ替える。あるかは、部品が書く直前に確かめる"""
+        return self._kaku(kyoka, _KIRIKAE, dict(provider=provider, profile_id=profile_id, **({"only_if_signed_out": True} if hajimete else {})))
 
     def ken(self, kyoka: Any, provider: str, profile_id: str, rid: str, mail: str) -> dict:
         return self._kaku(kyoka, _KEN, dict(provider=provider, profile_id=profile_id,
@@ -107,17 +113,54 @@ class Kuchi:
 
 
 class Yomu(Kuchi):
-    def __init__(self) -> None:
-        self._mishiri = False
+    """検査用。枠を読むだけでも裏でログインの更新が起こるので、部品と CLI は起動しない。"""
+    def iru(self) -> int:
+        return 0
+
+    def haitteru(self, ai: str) -> bool:
+        return False
+
+    def _account(self, cmd: str, args: dict, kyoka: Any = None) -> dict:
+        if cmd == "account.usage":
+            raise InaiError()
+        raise KakenaiError("検査用なので、切り替えていない")
+
+    def waku(self, provider: str) -> dict:
+        return self._account("account.usage", {"provider": provider})
+
+    def codex_yomu(self) -> dict:
+        raise InaiError()
+
+    def cli_waku(self, ai: str) -> WJ.Gyou | None:
+        return None
+
+
+class Honmono(Yomu):
+    """登録簿の操作は GoalDesk の部品だけに頼む。枠の更新と切り替えの排他も部品が行う。
+    部品に頼めない間 (mycmux が動いている・部品が無い) も、使用中のアカウントの枠だけは公式の CLI から読む。Codex の枠を確かめられないと、有料クレジットを守るために送信が止まる"""
+    def __init__(self, b: AB.Buhin | None = None) -> None:
+        self.b = b or AB.Buhin()
 
     def iru(self) -> int:
-        try:
-            return MYCMUX if not self._mishiri and _cli() is not None and soto.mycmux_iru() else 0
-        except InaiError:
-            return 0
+        return BUHIN if self.b.iru() else 0
 
     def haitteru(self, ai: str) -> bool:
         return WJ.kikeru(ai)
+
+    def kyouyuu(self) -> bool:
+        return self.b.kyouyuu
+
+    def naze(self) -> str:
+        return self.b.naze()
+
+    def tomeru(self) -> None:
+        self.b.tomeru()
+
+    def cli_waku(self, ai: str) -> WJ.Gyou | None:
+        if not WJ.kikeru(ai) or time.time() < WJ.DAME.get(ai, 0):      # ログインが切れている CLI は、起動するたびにブラウザを開くことがある
+            return None
+        with WJ.DOUJI:
+            return WJ.KIKU[ai][1]()
 
     def claude_na(self) -> str:
         # 状態の答えの名前だけを使う。本人の認証ファイルには触れない。
@@ -132,93 +175,48 @@ class Yomu(Kuchi):
             return ""
 
     def _account(self, cmd: str, args: dict, kyoka: Any = None) -> dict:
-        if cmd != "account.usage":
-            if type(self) is not Honmono or cmd not in (_KIRIKAE, _KEN, _NOZOKU, _NAMAE):
-                raise KakenaiError("検査用なので、切り替えていない")
+        yomu = cmd in ("account.usage", "account.list")
+        if type(self) is not Honmono:
+            raise KakenaiError("検査用なので、切り替えていない")
+        if not yomu:
+            if cmd not in (_KIRIKAE, _KEN, _NOZOKU, _NAMAE, _LOGIN):
+                raise KakenaiError("この操作にはアカウントの登録が必要")
             _tsukau(kyoka)
-        return self._okuru(cmd, args)
-
-    def _okuru(self, cmd: str, args: dict) -> dict:
         try:
-            r = _cli().send_request(cmd, args)
-        except InaiError:
-            raise
-        except (RuntimeError, OSError) as e:
-            w = str(e).lower()
-            if any(x in w for x in ("unknown command", "unknown socket command", "unsupported command", "unknown cmd")):
-                self._mishiri = True
-                raise InaiError() from None
-            if "timed out" in w or "timeout" in w:
-                raise TimeoutError("mycmux の返事が間に合わない") from None
-            raise ConnectionError("mycmux から結果を受け取れなかった") from None
-        if not isinstance(r, dict):
-            raise ValueError("mycmux の返事を読み取れない")
-        return r
+            if cmd == _LOGIN:
+                return self.b.tanomu(cmd, args, 30)
+            return self.b.tanomu(cmd, args)
+        except (AB.Okurenai, RuntimeError) as e:
+            if isinstance(e, RuntimeError) and str(e) != AB.MYCMUX_IRU:
+                raise
+            if yomu:
+                raise InaiError(self.naze()) from None
+            raise KakenaiError(self.naze() or IMA_DAME) from None
 
-    def waku(self, provider: str) -> dict:
-        return self._account("account.usage", {"provider": provider})
+    def waku_jidou(self, provider: str) -> dict:
+        # 部品が再取得しても、取得元の制限中は控えが返る。時刻と状態は呼び出し側でも調べる。
+        return self._account("account.usage", {"provider": provider, "refresh": True})
 
     def codex_yomu(self) -> dict:
+        """使用中のアカウントの枠と、有料クレジットの残高。部品に頼めない間も読む"""
         with WJ.app_server() as kiku:
             r = kiku(2, "account/rateLimits/read")
             a = kiku(3, "account/read", refreshToken=False).get("account") or {}
             return {**r, "account": a, "name": a.get("name") or a.get("email", ""),
                     "credits": (r.get("rateLimits") or {}).get("credits")}
 
-    def cli_waku(self, ai: str) -> WJ.Gyou | None:
-        if not WJ.kikeru(ai):
-            return None
-        with WJ.DOUJI:
-            return WJ.KIKU[ai][1]()
-
-
-class Honmono(Yomu):
-    """本番。mycmux が動いていれば mycmux に、動いていなければ GoalDesk のアカウントの部品に頼む"""
-    def __init__(self, b: AB.Buhin | None = None) -> None:
-        super().__init__()
-        self.b = b or AB.Buhin()
-
-    def iru(self) -> int:
-        if super().iru():
-            self.b.tomeru()                       # 同じログインのトークンを、2 つのプログラムで更新しない
-            return MYCMUX
-        return BUHIN if self.b.iru() else 0
-
-    def kyouyuu(self) -> bool:
-        return self.b.kyouyuu
-
-    def tomeru(self) -> None:
-        self.b.tomeru()
-
-    def _okuru(self, cmd: str, args: dict) -> dict:
-        if soto.mycmux_iru():
-            return super()._okuru(cmd, args)
-        try:
-            return self.b.tanomu(cmd, args)
-        except (AB.Okurenai, RuntimeError) as e:
-            if isinstance(e, RuntimeError) and str(e) != AB.MYCMUX_IRU:
-                raise
-            if cmd == "account.usage":
-                raise InaiError() from None
-            raise KakenaiError("いまは切り替えられない。枠を更新してから、もう一度押す") from None
-
     def login(self, kyoka: Any, ai: str, provider: str = "", profile_id: str = "") -> dict:
-        """provider があれば、使用中のログインを残したまま足す (profile_id があれば、そのアカウントでログインし直す)。無ければ、使用中のログインを替える"""
-        _tsukau(kyoka)
+        """登録と再ログインは、部品が用意する専用フォルダだけで行う。"""
         import login_gamen as LG
-        if not provider:
-            return {"cli": LG.Cli(ai)}
-        o = self.b.tanomu(_LOGIN, {"provider": provider, **({"profile_id": profile_id} if profile_id else {})}, 30)
+        if not provider or ai not in LG.MEIREI or provider != LG.MEIREI[ai][0]:
+            raise KakenaiError("追加するアカウントを選び直す")
+        o = self._account(_LOGIN, {"provider": provider, **({"profile_id": profile_id} if profile_id else {})}, kyoka)
         return {"cli": LG.Tsuika(ai, self.b, o)}
 
     def _kaku(self, kyoka: Any, cmd: str, args: dict) -> dict:
-        if cmd == _CODEX_KEN:
-            _tsukau(kyoka)
-            with WJ.app_server() as kiku:
-                return kiku(2, _CODEX_KEN, **args)
-        if cmd in (_KIRIKAE, _KEN) or cmd in (_NOZOKU, _NAMAE) and self.iru() == BUHIN:      # 外すのと名前は、mycmux の API には無い
-            return self._account(cmd, args, kyoka)
-        raise KakenaiError("頼みの名前を確認できない")
+        if cmd not in (_KIRIKAE, _KEN, _NOZOKU, _NAMAE):
+            raise KakenaiError("この操作にはアカウントの登録が必要")
+        return self._account(cmd, args, kyoka)
 
 
 class Nise(Kuchi):
@@ -282,7 +280,7 @@ class Nise(Kuchi):
 
     def _kaku(self, kyoka: Any, cmd: str, args: dict) -> dict:
         _tsukau(kyoka)
-        return self._henji("codex_ken" if cmd == _CODEX_KEN else cmd, args)
+        return self._henji(cmd, args)
 
     def login(self, kyoka: Any, ai: str, provider: str = "", profile_id: str = "") -> dict:
         _tsukau(kyoka)
@@ -297,6 +295,6 @@ def tsukuru(port: int, okuranai: bool) -> Kuchi:
         return Nise(Path(d))
     if port == kishu.HONBAN and not okuranai:
         k = Honmono()
-        threading.Thread(target=k.b.mawaru, args=(soto.mycmux_iru,), daemon=True).start()
+        threading.Thread(target=k.b.mawaru, daemon=True).start()
         return k
     return Yomu()

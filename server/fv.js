@@ -30,7 +30,7 @@ function fvNaka(m){
   }
 }
 /* 「大きく見る」。iPhone の HTML だけは、枠の下まで送らずに押せるように、枠の上に置く */
-const ookiB = m => `<button class="bt" data-ookii="${m.k}" data-na="${esc(m.n)}">${IC.big}大きく見る</button>`;
+const ookiB = m => `<button class="bt" data-ookii="${m.k}" data-na="${esc(m.n)}">${IC.big}${IP && !GD_LAYOUT.tablet && m.s === 'html' ? '<span>大きく見る</span>' : '大きく見る'}</button>`;
 /* 操作の段。PC は実物の上、iPhone は全画面の中だけに置く */
 const fvBotan = (a, icon, w) => `<button type="button" class="bt" ${a} title="${w}" aria-label="${w}">${icon}<span>${w}</span></button>`;
 const fvHiro = () => document.body.classList.contains('hiroi');
@@ -49,7 +49,7 @@ const HIRAKU = /\.(html?|pdf|png|jpe?g|gif|webp|bmp|svg|md|txt|log|json|mp4|mov|
 const hirakuB = m => {
   if (m.nai || !m.p || document.body.dataset.hoka) return '';
   const of = OFK.has(m.s) && !/\.(csv|tsv)$/i.test(m.n), w = of ? `${ofNa(m)} で開く` : 'いつものソフトで開く';
-  return of || HIRAKU.test(m.n) ? `<button type="button" class="bt" data-${of ? 'sofuto' : 'hiraku'}="${esc(m.k)}" title="${w}" aria-label="${w}">${hirakuE}<span>開く</span></button>` : '';
+  return of || HIRAKU.test(m.n) ? `<button type="button" class="bt" data-${of ? 'sofuto' : 'fhiraku'}="${esc(m.k)}" title="${w}" aria-label="${w}">${hirakuE}<span>開く</span></button>` : '';
 };
 async function fairuHiraku(k){
   let r; try { r = await okuruS('api/hiraku', {k}); } catch { r = {ok:false, w:'サーバーに届かなかった'}; }
@@ -67,14 +67,15 @@ async function bashoUtsusu(b){
 function fvBar(m, of){
   const bai = fvKano(m), h = fvHiro();
   const ookisa = bai ? `<div class="fvbai"><button type="button" class="bt" data-bai="minus" title="縮小" aria-label="縮小">−</button><button type="button" class="bt" data-bai="reset" title="はじめの大きさ" aria-label="はじめの大きさ">100%</button><button type="button" class="bt" data-bai="plus" title="拡大" aria-label="拡大">＋</button></div>${fvE(m) || fvKami(m) ? fvBotan('data-bai="haba"', fvHabaE, '幅に合わせる') : ''}` : '';
-  if (IP) return ookisa || of ? `<div class="fvbar">${ookisa}${of}</div>` : '';
+  if (IP) { const y = fvE(m) || fvKami(m) ? '' : ookisa; return y || of ? `<div class="fvbar">${y}${of}</div>` : ''; }
   const basho = m.p ? `<button type="button" class="bt" data-basho="${esc(m.k)}" title="パスをコピー" aria-label="パスをコピー">${pasuE}<span>パスコピー</span></button>` : '';
   return `<div class="fvbar">${ookisa}${basho}${hirakuB(m)}${fvBotan('data-act="hirogeru"', h ? IC.small : IC.big, h ? '元の幅に戻す' : '広げる')}${penHtml()}</div>${of}`;
 }
 function fvHtml(m, zen){
   const of = OFK.has(m.s) && fvKano(m) ? ofUe(m) : '', ip = IP && !zen, o = ip && fvKano(m) ? ookiB(m) : '';
-  const ue = ip ? (m.s === 'html' && o ? `<div class="fvt">${o}</div>` : of) : fvBar(m, of);
-  return `${ue}<div class="fvmen">${fvNaka(m)}</div>${o && m.s !== 'html' ? `<p class="bashoy">${o}</p>` : ''}`;
+  const above = ip && o && (m.s === 'html' || GD_LAYOUT.split());
+  const ue = ip ? (above ? of + `<div class="fvt">${o}</div>` : of) : fvBar(m, of);
+  return `${ue}<div class="fvmen">${fvNaka(m)}</div>${o && !above ? `<p class="bashoy">${o}</p>` : ''}`;
 }
 /* 版の絵と添付画像。ファイルの番号や保存場所の無い絵にも同じ操作を付ける */
 const fvTane = (id, html, name = '') => `<div class="fv" data-tane="${esc(id)}" data-na="${esc(name)}">${IP ? '' : fvBar({s:'e'}, '')}<div class="fvmen">${html}</div></div>`;
@@ -104,12 +105,14 @@ function fvHajime(b, m){
   if (a.p || a.g) b.classList.add('fve');
   if (a.f) b.classList.add('fvweb');
   if (a.ip) {
+    if (a.g || a.p) b.addEventListener('touchstart', e => { const pg = e.touches.length === 2 && !S.shusei && e.target.closest('.pg'); if (pg && e.cancelable) { e.preventDefault(); fvZenkai(b, pg); } }, {passive:false});
     const modo = () => { if (b.isConnected && !a.f && o) $('#men').scrollTop = o.y; };
     requestAnimationFrame(modo);
     if (a.g && !a.g.complete) a.g.addEventListener('load', modo, {once:true});
     if (!a.t) { a.deki = true; return; }
   }
   fvAwase(b);
+  if (IP && !a.ip && (a.g || a.p || a.t)) fvSawaru(b);
   new ResizeObserver(() => { if (b.isConnected) fvAwase(b); }).observe(b);
 }
 /* 縦長の画像は上から、横長の紙面はキャプションまで見せる。スクロールバーが出たらその幅を引いて合わせ直す */
@@ -131,6 +134,8 @@ function fvAwase(b){
       if (!a.jibun || !a.tw) { a.t.style.zoom = ''; a.tw = Math.max(1, a.t.offsetWidth); }
       a.haji = Math.min(1, w / a.tw); a.min = Math.min(.1, a.haji / 2);
     }
+    /* iPhone は、面に収まる大きさより小さくしない */
+    if (IP && (a.g || a.p || a.t)) { a.min = a.haji; a.max = Math.max(a.haji * 5, a.g ? 1 : 3); if (a.jibun) a.z = fvHasami(a, a.z); }
     if (!a.jibun) a.z = a.haji;
     fvKaku(b);
     if (w === b.clientWidth && h === b.clientHeight) break;
@@ -147,7 +152,7 @@ const fvPgHaba = (a, n) => {
 /* 幅と全体の切り替えは、いま見ているページの縦横比で決める */
 function fvHaba(b, n){
   const a = b._fv;
-  if (!a?.bar || !a.p && !a.g) return;
+  if (IP || !a?.bar || !a.p && !a.g) return;
   if (a.p) {
     if (n == null) {
       const top = b.getBoundingClientRect().top;
@@ -173,6 +178,7 @@ function fvKaku(b){
     const e = a.t || a.ji;
     e.style.zoom = z; e.style.setProperty('--fvsuu', z);
   }
+  b.classList.toggle('fvooki', z > a.haji + .001);
   if (!a.bar) return;
   const x = a.bar.querySelector('[data-bai=reset]');
   if (!x) return;
@@ -181,7 +187,6 @@ function fvKaku(b){
   if (x.textContent !== w) x.textContent = w;
   a.bar.querySelector('[data-bai=minus]').disabled = z <= a.min + .00001;
   a.bar.querySelector('[data-bai=plus]').disabled = z >= a.max - .00001;
-  b.classList.toggle('fvooki', z > a.haji + .001);
 }
 /* 拡大後に足りない絵だけを先に復号し、表示中の絵と取り替える */
 function fvKossai(b){
@@ -296,37 +301,84 @@ document.addEventListener('pointermove', fvHiku);
   if (k === 'pointerup') fvHiku(e);
   FVOSU.b.classList.remove('fvhiki'); FVOSU = null;
 }));
-/* 全画面では、2 本指の中心を基準に実物だけ拡大する。等倍では 1 本指の縦送りをブラウザに任せる */
+/* iPhone の全画面の指の操作。2 本指の間は transform だけを動かし、大きさは指を離したときに 1 回だけ決める (動くたびに幅を変えると、レイアウトの計算で引っかかる)。
+   1 本指の移動はブラウザのスクロールに任せるので、慣性が付く。受け口は実物の面だけに付ける (document に付けると、ほかの画面のスクロールまで待たせる) */
 const fvYubi = t => {
   const [a, b] = t;
   return b ? {x:(a.clientX + b.clientX) / 2, y:(a.clientY + b.clientY) / 2, d:Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY))} : {x:a.clientX, y:a.clientY};
 };
-if (IP) ['touchstart','touchmove','touchend','touchcancel'].forEach(k => document.addEventListener(k, e => {
-  const b = e.target.closest('#zoom .fvmen.fve'), a = b?._fv;
-  if (!a?.deki || e.target.closest('.nao,.bd,button,a')) return;
-  const n = e.touches.length, t = a.yubi;
-  if (k === 'touchcancel') { a.yubi = a.tap = null; return; }
-  if (n > 1 && e.cancelable) e.preventDefault();
-  if (k === 'touchstart') {
-    a.yubi = {...fvYubi(e.touches), z:a.z, l:b.scrollLeft, t:b.scrollTop, at:Date.now()};
-    if (n > 1) a.tap = null;
-  } else if (k === 'touchmove' && t) {
-    const u = fvYubi(e.touches);
-    if (n > 1 && t.d) {
-      fvBai(b, t.z * u.d / t.d, t.cx ?? t.x, t.cy ?? t.y, u.x, u.y); t.cx = u.x; t.cy = u.y;
-    } else if (n === 1 && !S.shusei) {
-      const dx = u.x - t.x, dy = u.y - t.y;
-      if (Math.hypot(dx, dy) > 5) t.ido = true;
-      if (t.ido && a.z > a.haji + .001) { if (e.cancelable) e.preventDefault(); b.scrollLeft = t.l - dx; b.scrollTop = t.t - dy; }
-    }
-  } else if (k === 'touchend' && t) {
-    a.yubi = null;
-    if (t.d || n || t.ido || S.shusei || Date.now() - t.at > 350) { a.tap = null; return; }
-    if (a.tap && t.at - a.tap.at < 400 && Math.hypot(a.tap.x - t.x, a.tap.y - t.y) < 30) {
-      if (e.cancelable) e.preventDefault(); fvTen(b, t.x, t.y); a.tap = null;
-    } else a.tap = t;
+const fvNakami = a => a.p || a.t || a.g.closest('.pg');
+const fvHasami = (a, z) => Math.max(a.min, Math.min(z, a.max));
+/* 端を超えて縮めた・広げた分は、少しだけ付いてくる */
+const fvGomu = (a, z) => z < a.min ? a.min * (z / a.min) ** .35 : z > a.max ? a.max * (z / a.max) ** .25 : z;
+/* 表は CSS の zoom で大きさを変えるので、移動の px も zoom の分だけ割る */
+const fvUgokasu = (a, x, y, k) => { const s = a.t ? 1 / a.z : 1; return `translate(${x * s}px,${y * s}px) scale(${k})`; };
+/* 指した点に一番近い絵 */
+function fvChikai(a, x, y){
+  if (!a.p) return a.g || a.t;
+  let e = null, m = Infinity;
+  for (const g of a.p.querySelectorAll('.pg img[data-n]')) {
+    const r = g.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (d < m) { m = d; e = g; }
   }
-}, {passive:false}));
+  return e;
+}
+/* 倍率 z を確定し、いまの見え方から確定後の見え方までを短い動きでつなぐ。(x, y) にある点は、端で動かせない分を除いて、その場に残る */
+function fvKettei(b, z, x, y){
+  const a = b._fv, c = fvNakami(a), q = fvChikai(a, x, y);
+  if (!q) return;
+  const u = q.getBoundingClientRect(), i = (x - u.left) / u.width, j = (y - u.top) / u.height;
+  c.style.transform = ''; b.classList.remove('fvtsumami');
+  a.z = fvHasami(a, z); a.jibun = a.z > a.haji + .001; a.fit = '';
+  fvKaku(b);
+  const w = q.getBoundingClientRect();
+  b.scrollLeft += w.left + w.width * i - x; b.scrollTop += w.top + w.height * j - y;
+  const f = q.getBoundingClientRect(), r = c.getBoundingClientRect(), k = u.width / f.width;
+  const tx = u.left - r.left - (f.left - r.left) * k, ty = u.top - r.top - (f.top - r.top) * k;
+  if (!document.documentElement.classList.contains('tomeu') && (Math.abs(k - 1) > .002 || Math.hypot(tx, ty) > 1))
+    c.animate([{transform:fvUgokasu(a, tx, ty, k)}, {transform:fvUgokasu(a, 0, 0, 1)}], {duration:240, easing:'cubic-bezier(.2,.8,.2,1)'});
+  if (a.p) fvKossai(b);
+  fvKioku(b);
+}
+function fvSawaru(b){
+  const a = b._fv, c = fvNakami(a);
+  let t = null, tap = null, yotei = 0;                                    // いまの指・1 回目に押した所・次の描画の予約
+  const kaku = () => {
+    yotei = 0; if (!t?.d) return;
+    const {u} = t, k = fvGomu(a, t.z * u.d / t.d) / t.z;
+    c.style.transform = fvUgokasu(a, u.x - t.x + (t.x - t.l) * (1 - k), u.y - t.y + (t.y - t.t) * (1 - k), k);
+  };
+  const owaru = () => { cancelAnimationFrame(yotei); kaku(); const {u, d, z} = t; t = tap = null; fvKettei(b, z * u.d / d, u.x, u.y); };
+  const uke = e => {
+    if (!a.deki) return;
+    const n = e.touches.length, k = e.type;
+    if (n > 1 && e.cancelable) e.preventDefault();
+    if (k === 'touchstart') {
+      if (t?.d) return;                                                   // 3 本目の指
+      if (n === 1 && e.target.closest('.nao,.bd,button,a')) { t = tap = null; return; }
+      const u = fvYubi(e.touches);
+      if (n === 1) { t = {...u, at:Date.now()}; return; }
+      kakoOwari({type:'pointercancel'});                                  // 裁定で、1 本目の指が描き始めた四角をやめる
+      tap = null; c.getAnimations().forEach(x => x.finish()); b.classList.add('fvtsumami');      // 慣性で動いている途中でも、ここで止める
+      const r = c.getBoundingClientRect(); t = {...u, u, z:a.z, l:r.left, t:r.top};
+    } else if (k === 'touchmove') {
+      if (!t) return;
+      if (t.d) { if (n > 1) { t.u = fvYubi(e.touches); yotei ||= requestAnimationFrame(kaku); } }
+      else if (Math.hypot(e.touches[0].clientX - t.x, e.touches[0].clientY - t.y) > 8) t.ido = true;
+    } else {
+      if (t?.d) { if (n < 2) owaru(); return; }
+      const o = t; t = null;
+      if (k === 'touchcancel' || !o || n || o.ido || a.t || S.shusei || Date.now() - o.at > 350) { tap = null; return; }
+      if (tap && o.at - tap.at < 400 && Math.hypot(tap.x - o.x, tap.y - o.y) < 30) {
+        if (e.cancelable) e.preventDefault();
+        tap = null; fvKettei(b, a.z > a.haji + .001 ? a.haji : fvNibai(b), o.x, o.y);
+      } else tap = o;
+    }
+  };
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel'].forEach(k => b.addEventListener(k, uke, {passive:false}));
+}
+/* 2 回続けて押したときの倍率。横長の画像は、面の高さいっぱいまで広げる */
+const fvNibai = b => { const a = b._fv; return Math.max(a.haji * 2.5, a.g ? Math.min(b.clientHeight / a.g.naturalHeight, a.haji * 5) : 0); };
 
 /* 「あなたの番」の実物は、押す前に中身を読んでおく */
 async function sakiYomu(){ for (const k of [...JUN]) { const f = miru(k)[0]; if (f?.[0] !== 'f' || FM[f[1]]) continue; try { const m = await totte(`api/mono/${f[1]}?saki=1`); if (!m.ts && !m.u) FM[f[1]] ??= m; } catch { /* 読めない物は、開いたときに理由を出す */ } } }

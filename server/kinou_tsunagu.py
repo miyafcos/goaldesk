@@ -10,6 +10,7 @@
   seirian  過去の会話からの整理案。AI に聞くのは、ボタンを押したときだけ。AI (Claude か Codex)・モデル・effort は画面で選ぶ
   kako     12/8 より前の会話
   tsuke    始めたセッションと、ゴールに結び付けたセッションを、そのゴールのタスクに付ける。AI (Sonnet・medium) に聞くのは、「頼む」か「結び付ける」を押したときと、その会話の最初の報告が届いたとき
+  gowiki   ゴールの、決まったこと・前提・トークン数
   task     ゴールのタスクと、整理の案 (data/task/)。分けるのは task_ai、整理の案を作るのは gosei。AI に聞くのは、ボタンを押したときと、指示を書いて送ったときだけ
 
 kinou/ のファイルは、サーバーのデータを HTTP で読んで動く。重ねる前のデータが要るので、/moto/api/… から読ませる。
@@ -17,6 +18,7 @@ kinou/ のファイルは、サーバーのデータを HTTP で読んで動く�
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import threading
@@ -32,6 +34,8 @@ sys.path.insert(0, str(HERE / "kinou"))
 import agento as AG  # noqa: E402
 import ai_seki as AI  # noqa: E402
 import gosei as GO  # noqa: E402
+import gowiki as GW  # noqa: E402
+import henji as HN  # noqa: E402
 import hensei as HE  # noqa: E402
 import hikkoshi as HK  # noqa: E402
 import jimae as JM  # noqa: E402
@@ -82,11 +86,12 @@ class Kinou:
             TK.kensa(d / "kensa_task")
         SET.junbi(self.okiba, okuranai, self.codex_dame)
         TK.oboeru()
+        GW.oboeru()
         TS.HIRAKI = self.hiraki
         if not okuranai:
             threading.Thread(target=TS.mawaru, args=(td.gb.z,), daemon=True).start()
         TE.MOTO = f"http://127.0.0.1:{port}/moto"
-        self.mi = TA.Miharu(TE.MOTO)
+        self.mi = TA.Miharu(TE.MOTO, (self._soto_seki, self._gamen))      # 見るだけなので、休ませない印 (gamen) は付けない
         self.soto = SO.Soto(okuranai, self.miteru, td)
         self.hikkoshi = HK.Hikkoshi(td, self.soto)
         td.gb.iru, AG.SEKI, JM.PORT, self.ai = SO.mycmux_iru, JM.seki, port, AI.AiSeki(self)
@@ -94,6 +99,8 @@ class Kinou:
         self.settei = ST.Uke(self, self.okiba)
         if honban and not okuranai:
             threading.Thread(target=TE.mawaru, args=(self.miteru,), daemon=True).start()
+            if not okuranai:
+                GW.hajimeru(port)
 
     def miteru(self) -> bool:
         """画面を開いているか"""
@@ -162,9 +169,11 @@ class Kinou:
             return self._e(TA.haritsuke(m[1], haba))
         if p == "/api/seirian":
             return js(SE.ima()), JSON, 200, 0
+        if p == "/api/henji_ari":
+            return js(HN.ari()), JSON, 200, 0
         if p == "/api/task":
             try:
-                return js({**TK.ima(), **TS.ima()}), JSON, 200, 0
+                return js({**TK.ima(), **TS.ima(), **GW.ima()}), JSON, 200, 0
             except (OSError, ValueError) as e:    # 読めないファイルを空とみなすと、画面から全部のタスクが消えて見える
                 print("タスクを読めない", repr(e), flush=True)
                 return b"{}", JSON, 503, 0
@@ -244,6 +253,8 @@ class Kinou:
 
     def ukeru(self, p: str, o: dict[str, Any]) -> dict[str, Any] | None:
         """この中の機能への頼みでなければ None"""
+        if (r := HN.ukeru(p, o, self.okuranai and not os.environ.get("GOALDESK_HENJI"))) is not None:
+            return r
         if p.startswith("/api/settei/"):
             return self.settei.ukeru(p, o)
         if p == "/api/ai":

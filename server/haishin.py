@@ -42,6 +42,7 @@ import mycmux_yomu as MY
 import noko as NO
 import naosu as NA
 import office as OC
+import ryou as RY                                 # kinou/ にある。kinou_tsunagu が、読む場所を足したあとで読む
 import tanomi_ban as TB
 import todokeru as TO
 import tsuchi as TS
@@ -176,9 +177,9 @@ def page(ip: bool = False, mac: bool = False, hoka: bool = False) -> bytes:
     """画面 1 枚。iPhone 版は、共通のコードに iPhone だけの並べ方を足す"""
     def r(n: str) -> str:
         return (HERE / n).read_text(encoding="utf-8")
-    l = [*JS[:-1], *(["iphone3.js", "goruhyou.js"] if ip else ["goruhyou.js", "gorupc.js"] if (HERE / "gorupc.js").exists() else []), JS[-1]]
+    l = [*JS[:-1], *(["iphone3.js", "goruhyou.js"] if ip else ["goruhyou.js", "gorupc.js"] if (HERE / "gorupc.js").exists() else []), "henji.js", JS[-1]]
     bj, bc = bot_ga()
-    h = r("iphone.html" if ip else "pc.html").replace("__CSS__", r("iphone.css" if ip else "pc.css") + "\n" + r("totonoe.css") + "\n" + r("task.css") + "\n" + r("ko.css") + "\n" + bc + "\n" + r("settei.css")).replace("__JS__", "window.IE=" + js(Path.home().as_posix()).decode().replace("<", "\\u003c") + ";\n" + dgmoto() + "\n".join(r(n) for n in l) + "\n;" + bj + "\n;" + ("BZ.start();" if BOT else "BZ.S.offline = BZ.S.nashi = true;")).replace("__AIKOTOBA__", AIKOTOBA)
+    h = r("iphone.html" if ip else "pc.html").replace("__CSS__", r("iphone.css" if ip else "pc.css") + "\n" + r("totonoe.css") + "\n" + r("task.css") + "\n" + r("ko.css") + "\n" + ("" if ip else r("henji.css") + "\n") + bc + "\n" + r("settei.css")).replace("__JS__", "window.IE=" + js(Path.home().as_posix()).decode().replace("<", "\\u003c") + ";\n" + dgmoto() + "\n".join(r(n) for n in l) + "\n;" + bj + "\n;" + ("BZ.start();" if BOT else "BZ.S.offline = BZ.S.nashi = true;")).replace("__AIKOTOBA__", AIKOTOBA)
     h = h.replace("<body", '<body data-hoka="1"', 1) if hoka else h
     if not TSUKAIKATA.is_file():
         h = h.replace("</head>", '<style>li:has(>a[href="/tsukaikata"]){display:none}</style></head>', 1)
@@ -200,11 +201,13 @@ def zenbu_rep(k: str = "") -> bytes:
     """返事の全文。k (会話の番号をコンマでつないだ物) があれば、その分だけ"""
     with GB.jou:
         l = [i for i in dict.fromkeys(k.split(",")) if i in GB.z] if k else list(GB.z)
+        so = {s.id: KN.soto.gb for s in list(getattr(KN.soto.gb, "seki", {}).values()) if s.id in KN.soto.gb.z}      # GoalDesk が起動して開いている会話。本体の方は、最大 1 分遅れている
         for i in l:
             # claude-codex は一言を最終報告と差し替えると、件数が同じまま本文だけ変わる。
-            n = GB.kver.get(i, 0) if GB.z[i].get("ai") == US.AS.CC else len(GB.z[i]["rep"])
+            g = so.get(i, GB)
+            n = g.kver.get(i, 0) if g.z[i].get("ai") == US.AS.CC else len(g.z[i]["rep"])
             if TAME_R.get(i, (-1, b""))[0] != n:
-                TAME_R[i] = (n, js(i) + b":" + js(GB.z[i]["rep"]))
+                TAME_R[i] = (n, js(i) + b":" + js(g.z[i]["rep"]))
         return b"{" + b",".join(TAME_R[i][1] for i in l) + b"}"
 
 
@@ -360,6 +363,11 @@ class Uke(BaseHTTPRequestHandler):
             except OSError:
                 pass
 
+    @staticmethod
+    def hiraiteru() -> list[tuple[str, str]]:
+        """開いている会話の (AI, 記録のファイル)。外のターミナルの会話も入る"""
+        return [(k[2], str(k[1])) for g in (GB, KN.soto.gb) for s in list(g.seki.values()) if (k := KD.kaiwa(s.id)) and k[1]]
+
     def michi(self, p: str, q: dict[str, str], u: str = "") -> None:
         moto = p.startswith("/moto/api/")            # 決めた分を重ねる前のデータ。kinou/ が、このサーバーの中から読む
         if moto:
@@ -400,7 +408,7 @@ class Uke(BaseHTTPRequestHandler):
         elif p == "/api/hajime":
             self.dasu(hajime() if moto else KN.hajime())
         elif p == "/api/nagare":
-            self.dasu(js(GB.nagare()))
+            self.dasu(js({**KN.soto.gb.nagare(), **GB.nagare()}))
         elif p == "/api/rep":
             b = zenbu_rep(q.get("k") or "")
             if not q.get("k"):
@@ -431,12 +439,16 @@ class Uke(BaseHTTPRequestHandler):
         elif p == "/api/ko":                         # セッションが動かした子の一覧と、子 1 つの会話
             r = KD.hitori(q.get("s") or "", q["i"], int(q.get("n") or 0)) if q.get("i") else KD.kotaeru(q.get("s") or "", q.get("v") or "")
             self.dasu(js(r)) if r else self.dame(404, "この記録は見つからない")
+        elif p == "/api/ryou":                       # 開いている会話の、CTX と総額
+            k = KD.kaiwa(q.get("s") or "")
+            r = RY.ima(k[2], str(k[1])) if k and k[1] else None
+            self.dasu(js(r)) if r else self.dame(404, "この会話の、使った量は分からない")
         elif p == "/api/dougu":
             self.dasu(js(dougu()))
         elif p == "/api/waku":
             self.dasu(js(KN.waku_ima()))
         elif p == "/api/zentei":
-            self.dasu(js(ZE.zentei([z for i in dict.fromkeys((q.get("k") or "").split(",")) if (z := GB.z.get(i) or next((s.kari for s in GB.seki.values() if s.id == i and s.kari), None))])))
+            self.dasu(js(ZE.zentei([z for i in dict.fromkeys((q.get("k") or "").split(",")) if (z := KD.hiraki_matome(i) or next((s.kari for g in (GB, KN.soto.gb) for s in list(g.seki.values()) if s.id == i and s.kari), None))])))
         elif p == "/api/gamen":
             r = (not moto and KN.gamen(q.get("s") or "")) or TD.gamen(q.get("s") or "")
             self.dasu(js(r)) if r else self.dame(404, "このセッションは、もう開いていない")
@@ -453,9 +465,8 @@ class Uke(BaseHTTPRequestHandler):
 
     def seki_e(self, i: str, at: int) -> None:
         """席が開いた画像。会話の記録の中から取り出す"""
-        s = next((x for x in GB.seki.values() if x.id == i), None)
-        x = next((y for y in list(s.k.te) if y.e and y.e[0] == at), None) if s and s.k else None
-        b = s.k.gazou(x) if s and s.k and x else None
+        k, x = next(((s.k, y) for g in (GB, KN.soto.gb) for s in list(g.seki.values()) if s.id == i and s.k for y in list(s.k.te) if y.e and y.e[0] == at), (None, None))
+        b = k.gazou(x) if k and x else None
         self.dasu(ME.seki_e(b), "image/jpeg", tame=86400) if b else self.dame()
 
     def fairu(self, k: str, na: str, aka: bool = False) -> None:
@@ -735,10 +746,14 @@ def main() -> None:
     GB.ichiran()
     GB.mawasu()
     KN.soto.junbi()
+    if x.port == KS.HONBAN and not x.okuranai:
+        KN.settei.jidou.hajimeru(GB.tomare)
     ME.EDGE.start()
     OC.OF.start()
     th = threading.Thread(target=GB.mawaru, daemon=True)
     th.start()
+    if x.port == KS.HONBAN and not x.okuranai or os.environ.get("GOALDESK_RYOU"):      # 検査用のサーバーは、記録を読む負荷を重ねないように、書いたときだけ
+        threading.Thread(target=RY.mawaru, args=(Uke.hiraiteru, GB.tomare), daemon=True).start()
     if x.port == KS.HONBAN and not x.okuranai and not KS.MAC:
         TC = TS.Tsuchi(GB, KN.soto.gb, lambda: kidou.adoresu(x.port))
         TC.start()

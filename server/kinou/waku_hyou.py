@@ -77,6 +77,8 @@ def uketori(ai: str, accounts: list, now: int):
         name = moji(a.get("label")) or moji(mail) or "名前なし"
         if name == pid:
             name = moji(mail) if moji(mail) and moji(mail) != pid else "名前なし"
+        if pid.startswith("live:") and not mail:
+            name = "名前の無いログイン"          # API キーなど。元の名前は英語 (Codex live login)
         st = "ok"
         if a.get("needs_relogin") or a.get("state") == "needs_relogin":
             st = "login"
@@ -112,6 +114,37 @@ def uketori(ai: str, accounts: list, now: int):
             g["na"] = f"{na} ({n})"
         tsukatta.add(g["na"])
     return l, moto
+
+
+def _jidou_waku(ai, accounts):
+    """表示用の丸め・同名への連番・取得日の補完より前の値で判定する。"""
+    na = [moji(a.get("label")) or moji(a.get("email") or a.get("token_owner_email")) for a in accounts]
+    kazu = Counter(s.casefold() for s in na)
+    ids = Counter(shirushi(a["profile_id"]) for a in accounts if isinstance(a.get("profile_id"), str))
+    waku = {}
+    for a, s in zip(accounts, na):
+        pid = a.get("profile_id")
+        owner = a.get("token_owner_email")
+        if owner and a.get("email") and str(owner).casefold() != str(a["email"]).casefold():
+            continue
+        if (not isinstance(pid, str) or not pid or pid.startswith(("live:", "cli:", "nai:"))
+                or not s or kazu[s.casefold()] != 1 or ids[shirushi(pid)] != 1
+                or a.get("registered") is not True or type(a.get("is_active")) is not bool
+                or a.get("provider", PROVIDER[ai]) != PROVIDER[ai] or a.get("state") != "ok"
+                or a.get("error_code") or a.get("needs_relogin") or not KC.toki(a.get("fetched_at"))):
+            continue
+        ni = []
+        for k in ("seven_day", "five_hour"):
+            z = a.get(k)
+            if z is None:
+                continue
+            if not _mado(z) or z.get("resets_at") and not KC.toki(z["resets_at"]):
+                break
+            ni.append(z.get("pct", z.get("usedPercent")))
+        else:
+            if ni:
+                waku[shirushi(pid)] = ni
+    return waku
 
 
 def _koushiki(o: dict, now: int) -> dict:
@@ -152,12 +185,14 @@ def _hyouji(g, now):
     else:
         x["mo"] = [m for m in x["mo"] if not sugi(m[1:])]
         if x["st"] == "ok":
-            x["st"] = "kara" if not x["wk"] else "mae" if age > 600 else "ok"
+            # Gemini などがモデル別の使用率だけを返しても、週の値は作らない。
+            model_only = x["mo"] and not x["h5"]
+            x["st"] = "kara" if not (x["wk"] or model_only) else "mae" if age > 600 else "ok"
     hi = nichiji(t)
     ato = nichiji(x["retry"], False) if x.get("retry") else ""
     x["w"] = {"mae": nichiji(t, False) + " の値", "furui": hi + " から更新できていない",
-              "kara": "枠が返ってきていない", "matsu": nichiji(t, False) + " の値。" + (ato + " ごろに更新する" if ato else "一時停止中"),
-              "login": "ログイン切れ。mycmux の「設定」→「アカウント・使用量」でログインし直す",
+              "kara": "週の枠が返ってきていない" if x["h5"] else "枠が返ってきていない", "matsu": nichiji(t, False) + " の値。" + (ato + " ごろに更新する" if ato else "一時停止中"),
+              "login": "ログイン切れ。設定でログインし直す",
               "dame": "取得できない。更新してもう一度確かめる"}.get(x["st"], "")
     if k := x.get("ken"):
         if k["made"] and k["made"] <= now:
@@ -217,7 +252,10 @@ class Hyou:
         self.login = set()
         self._tokumei = ""
         self._moto = {}
+        self.jidou_waku = {}       # 起動後に部品から直接取得できた枠だけ。控えからは復元しない
         o = KC.yomu(self.p)
+        if type(kuchi) is KS.Honmono and o.get("moto") == MOTO[KS.MYCMUX]:
+            o = {**o, "moto": "cli"}      # mycmux に頼んでいた版の控え。値は見せるが、操作は付けない
         self.kiita = o.get("kiita", {})
         self.dame = o.get("dame", {})
         self.rows = o.get("l", [])
@@ -237,7 +275,7 @@ class Hyou:
         now = time.time()
         with self.jou:
             x = deepcopy(self._ichiran())
-            x.update(mycmux=self.mycmux, kiku=list(self.sagyou), shippai=dict(self.dame),
+            x.update(account_mode=self.mycmux, mycmux=self.mycmux, kiku=list(self.sagyou), shippai=dict(self.dame),
                      mae={}, kiji={}, okurinaoseru={}, keikoku=None, v=self.ver)
         x["l"] = [_hyouji(g, now) for g in x["l"]]
         for g in x["l"]:
@@ -300,7 +338,8 @@ class Hyou:
             for ai in PROVIDER:
                 t = self.kiita.get(ai, 0)
                 # 3 分は前回の開始から数える。返事に数秒かかっても 1 回飛ばさない。
-                if kikkake == "oshita" or (now - self._hajime.get(ai, t) >= 180 if kikkake == "jidou" else now - t > 60):
+                shokai = self._renkei[ai] == KS.BUHIN and ai not in self._hajime
+                if shokai or kikkake == "oshita" or (now - self._hajime.get(ai, t) >= 180 if kikkake == "jidou" else now - t > 60):
                     self._hajimeru(ai)
 
     def login_ato(self, ai, yame):
@@ -338,27 +377,28 @@ class Hyou:
             self.ver += 1
         self.ato_de(ai)
 
-    def _hajimeru(self, ai):
+    def _hajimeru(self, ai, jidou=""):
         with self.jou:
             if ai in self.login:
                 return None
             if ai in self.sagyou:
-                return self.sagyou[ai]
+                return None if jidou else self.sagyou[ai]
             e = threading.Event()
             self.sagyou[ai] = e
             self._hajime[ai] = int(time.time())
             self.ver += 1
-            threading.Thread(target=self._yaru, args=(ai, e), daemon=True).start()
+            args = (ai, e, jidou) if jidou else (ai, e)
+            threading.Thread(target=self._yaru, args=args, daemon=True).start()
             return e
 
     def ato_de(self, ai):
         threading.Thread(target=self.torinaoshi, args=(ai,), kwargs={"ato": True}, daemon=True).start()
 
-    def torinaoshi(self, ai, byou=35, *, ato=False):
+    def torinaoshi(self, ai, byou=35, *, ato=False, jidou=""):
         """ato = 登録が変わったあと。いま進んでいる読み直しは変わる前の答えかもしれないので、終わってから読む"""
         if ato and (e := self.sagyou.get(ai)):
             e.wait(byou * self.kuchi.bairitsu)
-        e = self._hajimeru(ai)
+        e = self._hajimeru(ai, jidou) if jidou else self._hajimeru(ai)
         return e is not None and e.wait(byou * self.kuchi.bairitsu) and ai not in self.dame
 
     def tashikameru(self, ai, byou, itsu=60, *, kigen=None):
@@ -367,7 +407,7 @@ class Hyou:
                 or ai in self.dame or time.time() - self.kiita.get(ai, 0) > itsu):
             if not self.torinaoshi(ai, byou):
                 return None
-            # mycmux は成功した読み直しでも 150 秒間は同じ取得時刻を返す。
+            # 使用量の応答は、再取得に成功しても同じ時刻を返すことがある。
             g = self.shiyou(ai)
             if kigen is not None:
                 itsu = kigen
@@ -388,8 +428,14 @@ class Hyou:
                      email=mail, is_active=True, five_hour={"pct": r[0]},
                      seven_day={"pct": r[1], "resets_at": r[2]})], {}
 
-    def _toru(self, ai):
+    def _toru(self, ai, jidou=""):
         iru = self.kuchi.iru()
+        if jidou:
+            # 監視は GoalDesk の部品だけを使う。切り替え直前は部品の控えも使わない。
+            if iru != KS.BUHIN:
+                raise ValueError
+            f = self.kuchi.waku_jidou if jidou == "chokuzen" else self.kuchi.waku
+            return iru, f(PROVIDER[ai])["accounts"], {}
         if not iru:
             return 0, *self._cli(ai)
         try:
@@ -407,9 +453,9 @@ class Hyou:
             return iru, *self._cli(ai)
         return iru, accounts, {}
 
-    def _yaru(self, ai, e):
+    def _yaru(self, ai, e, jidou=""):
         try:
-            iru, a, o = jikangire(lambda: self._toru(ai), 35 * self.kuchi.bairitsu)
+            iru, a, o = jikangire(lambda: self._toru(ai, jidou) if jidou else self._toru(ai), 35 * self.kuchi.bairitsu)
             l, moto = uketori(ai, a, int(time.time()))
             if not l and iru != KS.BUHIN:         # 部品の答えなら、まだ 1 つも登録していない
                 raise ValueError
@@ -422,7 +468,9 @@ class Hyou:
                         self.credit.oboeru(g["i"], o.get("credits") or o.get("rateLimits", {}).get("credits"),
                                            int(time.time()), "kuchi")
                     g["kc"] = self.credit.joutai(g)
+            waku = _jidou_waku(ai, a) if iru == KS.BUHIN else {}
             with self.jou:
+                self.jidou_waku[ai] = waku
                 mae = {g["i"]: g for g in self.rows if g["ai"] == ai}
                 for g in l:
                     if g["st"] == "matsu" and g["i"] in mae:
