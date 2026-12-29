@@ -172,9 +172,25 @@ struct GeminiRequest<'a, S> {""", 1),
     let snapshot::StoredSnapshot::Claude(copy) = snapshot::load(d.path(), &other.id).unwrap() else { panic!("not a claude login") };
     assert!(copy.credentials_text.contains("synthetic-access-other"));
 """, 1),
-    # 画面でログインし直したときに、置き換える前のログインの印を残す
-    ("cli_accounts/mod.rs", "    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;\n    registry::upsert_by_identity_key(&mut file, profile.clone());\n",
-     "    keep::remember_replaced(base, &id, &stored);\n    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;\n    registry::upsert_by_identity_key(&mut file, profile.clone());\n", 1),
+    # Codex の番号は会社の物。同じ会社の別の人のログインでは、控えを書き換えない・「使用中」と出さない
+    ("cli_accounts/mod.rs", ".find(|profile| profile.provider == live.provider && profile.identity_key == key)",
+     ".find(|profile| profile.provider == live.provider && profile.identity_key == key && keep::same_mail(profile, &live))", 1),
+    ("cli_accounts/mod.rs", "                        // A login renewed for the account in use waits in its saved copy for\n",
+     "                        keep::same_person(base, &profile.id, &current)?;\n"
+     "                        // A login renewed for the account in use waits in its saved copy for\n", 1),
+    ("cli_accounts/live_sync.rs", "    // The first tick after a start sees every file as changed, a renewed login's\n",
+     "    if let Err(error) = super::keep::same_person(base, &profile_id, &stored) {\n        return SyncOutcome::Failed(error);\n    }\n"
+     "    // The first tick after a start sees every file as changed, a renewed login's\n", 1),
+    # 画面でログインし直したときに、置き換える前のログインの印を残す。登録簿を書けなければ、いま作った控えを残さない
+    ("cli_accounts/mod.rs", """    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+    registry::upsert_by_identity_key(&mut file, profile.clone());
+    registry::save(base, &file).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+""", """    keep::same_person(base, &id, &stored)?;
+    keep::remember_replaced(base, &id, &stored);
+    snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+    registry::upsert_by_identity_key(&mut file, profile.clone());
+    registry::save(base, &file).map_err(|_| keep::not_listed(base, &id))?;
+""", 1),
     # claude をまだ 1 度も動かしていない PC には、~/.claude.json が無い
     ("cli_accounts/claude.rs", """    let live =
         fs::read_to_string(&paths.claude_json).map_err(|_| ERR_RESTORE_FAILED.to_string())?;

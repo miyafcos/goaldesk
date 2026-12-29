@@ -131,9 +131,11 @@ fn run() -> Result<(), String> {
             if gate::gone() {
                 leave(&home, &copy);
             }
-            if last.elapsed() >= MIRROR_INTERVAL && gate::open() {
-                renewal::flush(copy.base());
-                mirror(&copy);
+            if last.elapsed() >= MIRROR_INTERVAL {
+                if gate::open() {
+                    renewal::flush(copy.base());
+                }
+                mirror(&copy); // mycmux の置き場は読むだけなので、mycmux が動いている間も続ける。--copy は、この部品が動いている間は何もしない
                 last = Instant::now();
             }
         }

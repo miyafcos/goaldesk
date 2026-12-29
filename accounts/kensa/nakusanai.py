@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from buhin_dai import EXE, UGOITEIRU, Buhin, gyou, ie, kaku, koushin_token, login, miru, tsuika, tsukamu, yomu
-from nise_saba import N
+from nise_saba import N, jwt
 
 IRU = "goaldesk.error.mycmux_running"
 
@@ -276,6 +276,30 @@ def okiba(ba: Path) -> None:
     miru(k, "控えと 1 つも合わない登録簿では、控えを消さない", all(hikae(ba / "own2", x).is_file() for x in pid.values()) and len(yomu(ba / "own2/cli_accounts.json")["profiles"]) == 3)
 
 
+def ato_kara(ba: Path) -> None:
+    """部品が動いている間に、mycmux が起動する"""
+    k, h, own, my = "あとから mycmux が起動", ie(ba), ba / "own", ba / "mycmux"
+    b = Buhin(h, my)
+    b.matsu("ready")
+    pid = touroku(b, "claude", "hanaT", "soraT")
+    b.shimeru()
+    for x in ("goaldesk_store.json", "accounts.lock"):
+        (my / x).unlink(missing_ok=True)
+    b = Buhin(h, own, my)
+    r = b.matsu("ready")
+    (h / UGOITEIRU).write_text("", encoding="utf-8")
+    p = hikae(my, pid["soraT"])
+    p.write_text(p.read_text(encoding="utf-8").replace("r-soraT-1", "r-soraT-2"), encoding="utf-8")      # mycmux が更新した
+    mae = {q.name: q.read_bytes() for q in my.rglob("*.json")}
+    x = b.tanomu("account.list")
+    t = time.monotonic()
+    while koushin_token(hikae(own, pid["soraT"])) != "r-soraT-2" and time.monotonic() - t < 80:
+        time.sleep(1)
+    miru(k, "頼みは断るが、控えは取り続ける", r.get("shared") is True and x.get("dame") == IRU and koushin_token(hikae(own, pid["soraT"])) == "r-soraT-2", (r, x))
+    miru(k, "mycmux の側のファイルは変えない", mae == {q.name: q.read_bytes() for q in my.rglob("*.json")})
+    b.shimeru()
+
+
 def namae_nashi(ba: Path) -> None:
     """Codex に API キーでログインしている"""
     k, h = "Codex の API キー", ie(ba)
@@ -345,6 +369,71 @@ def mitouroku(ba: Path) -> None:
     login("claude", h / ".claude", "kiretaN", nokori=-60)
     x = b.tanomu("account.switch", provider="claude", profile_id=pid_claude(b, "motoclaudeN"))
     miru(k, "持ち主を確かめられなければ、一覧に入れず、替えない", x.get("status") == "failed" and koushin_token(h / ".claude/.credentials.json") == "r-kiretaN-1" and not pid_claude(b, "kiretaN"), x)
+    b.shimeru()
+
+
+def tourokubo(ba: Path) -> None:
+    """一覧に無いアカウントのログインを一覧に入れるとき、登録簿だけを書けない"""
+    k, saki = "登録簿を書けない", {}
+    for ai, f in (("claude", ".credentials.json"), ("codex", "auth.json"), ("grok", "auth.json")):
+        h, own, moto, betsu = ie(ba / ai), ba / ai / "own", f"moto{ai}R", f"betsu{ai}R"
+        b = Buhin(h, own)
+        b.matsu("ready")
+        saki[ai] = touroku(b, ai, moto)[moto]
+        login(ai, h / f".{ai}", betsu)
+        with tsukamu(own / "cli_accounts.json"):
+            x = b.tanomu("account.switch", provider=ai, profile_id=saki[ai])
+        aru = sorted(p.stem for p in (own / "cli_account_snapshots").glob("*.json"))
+        miru(k, f"{ai}: 替えずに、保存できないと断る。作りかけの控えを残さない", x.get("error_code") == "cli_account.error.registry_save_failed" and aru == [saki[ai]]
+             and f"r-{betsu}-1" in (h / f".{ai}" / f).read_text(encoding="utf-8"), (x, aru))
+        b.shimeru()
+    h, own = ba / "claude/home", ba / "claude/own"
+    ima, sute = h / ".claude/.credentials.json", hikae(own, "claude-0badc0de")
+    kaku(sute, {**yomu(hikae(own, saki["claude"])), "credentials_text": ima.read_text(encoding="utf-8")})      # 前の版で残った、一覧に無い控え
+    with N.jou:
+        N.mukou.add("a-betsuclaudeR-1")
+    login("claude", h / ".claude", "betsuclaudeR", nokori=-60)
+    b = Buhin(h, own)
+    b.matsu("ready")
+    x = b.tanomu("account.switch", provider="claude", profile_id=saki["claude"])
+    miru(k, "一覧に無い控えに同じ物があっても、持ち主を確かめられなければ替えない", x.get("status") == "failed" and koushin_token(ima) == "r-betsuclaudeR-1" and koushin_token(sute) == "r-betsuclaudeR-1", x)
+    with N.jou:
+        N.mukou.discard("a-betsuclaudeR-1")
+    login("claude", h / ".claude", "betsuclaudeR")      # ターミナルの claude に 1 度送って、確かめられるようになった
+    x = b.tanomu("account.switch", provider="claude", profile_id=saki["claude"])
+    miru(k, "確かめられるようになれば、一覧に入れてから替える", x.get("status") == "switched" and pid_claude(b, "betsuclaudeR") and koushin_token(ima) == "r-motoclaudeR-1", x)
+    b.shimeru()
+
+
+def onaji_kaisha(ba: Path) -> None:
+    """Codex のアカウントの番号は、会社 (ワークスペース) の物。同じ会社の別の人のログインで、前の人のログインを置き換えない"""
+    k, dame, h, own = "同じ会社の 2 人", "cli_account.error.codex_same_workspace", ie(ba), ba / "own"
+    b, ima = Buhin(h, own), h / ".codex/auth.json"
+
+    def hito(doko: Path, na: str, ban: int = 1) -> None:
+        t = jwt(na, ban, int(time.time() + 28800), "kaishaS")
+        kaku(doko / "auth.json", {"auth_mode": "chatgpt", "tokens": {"access_token": t, "id_token": t, "refresh_token": f"r-{na}-{ban}", "account_id": "kaishaS"}})
+
+    def tasu(na: str, ban: int = 1) -> dict[str, Any]:
+        hito(Path(next(iter(b.tanomu("account.login_begin", provider="codex")["env"].values()))), na, ban)
+        return b.matsu("cli-login-completed", 8) or b.matsu("cli-login-failed", 1)
+    b.matsu("ready")
+    ueda, hoka = str(tasu("uedaS")["profile"]["id"]), touroku(b, "codex", "hokaS")["hokaS"]
+    x = tasu("onoS")
+    nokori = [p["email"].split("@")[0] for p in b.tanomu("account.list")["profiles"]]
+    miru(k, "あとの人は足さずに、理由を返す。前の人の控えは、そのまま", x.get("code") == dame and sorted(nokori) == ["hokaS", "uedaS"] and koushin_token(hikae(own, ueda)) == "r-uedaS-1", (x, nokori))
+    miru(k, "同じ人のログインし直しは、いままでどおり", tasu("uedaS", 2).get("profile", {}).get("id") == ueda and koushin_token(hikae(own, ueda)) == "r-uedaS-2")
+    hito(ima.parent, "onoS")                     # ターミナルで codex login をした
+    live = next(z for z in b.tanomu("account.list")["live"] if z["provider"] == "codex")
+    miru(k, "前の人を「使用中」と出さない", live["email"] == "onoS@example.test" and not live["matched_profile_id"], live)
+    r = [b.tanomu("account.switch", provider="codex", profile_id=i) for i in (hoka, ueda)]
+    miru(k, "切り替えも断る。どちらのログインも残る", all(x.get("error_code") == dame for x in r) and koushin_token(ima) == "r-onoS-1" and koushin_token(hikae(own, ueda)) == "r-uedaS-2", r)
+    time.sleep(22)                               # 20 秒ごとの、自動の控え
+    miru(k, "自動の控えでも、書き換えない", koushin_token(hikae(own, ueda)) == "r-uedaS-2")
+    b.tanomu("account.remove", profile_id=ueda)
+    x = b.tanomu("account.switch", provider="codex", profile_id=hoka)
+    nokori = [p["email"].split("@")[0] for p in b.tanomu("account.list")["profiles"]]
+    miru(k, "前の人を一覧から外すと、いまの人を一覧に入れてから替える", x.get("status") == "switched" and sorted(nokori) == ["hokaS", "onoS"] and koushin_token(ima) == "r-hokaS-1", (x, nokori))
     b.shimeru()
 
 
@@ -441,7 +530,7 @@ def chigau_nakami(ba: Path) -> None:
         miru(k, f"{kotoba}、確かめられれば、持ち主の控えに入れてから替える", x.get("status") == "switched" and koushin_token(hikae(own, pid[xx])) == f"r-{xx}-3" and koushin_token(ima) == f"r-{zz}-1", x)
 
 
-SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (kasanari, tochuu, hikaerarenai, mcp, kakenai, okiba, namae_nashi, shinaoshi, mitouroku, kieru, hajimete_pc, chigau_nakami)}
+SHINARIO: dict[str, Callable[[Path], None]] = {f.__name__: f for f in (kasanari, tochuu, hikaerarenai, mcp, kakenai, okiba, ato_kara, namae_nashi, shinaoshi, mitouroku, tourokubo, onaji_kaisha, kieru, hajimete_pc, chigau_nakami)}
 
 
 if __name__ == "__main__":

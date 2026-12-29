@@ -67,13 +67,13 @@ def dare(token: str) -> str:
     return token.split("-")[1] if token.count("-") == 2 else ""
 
 
-def jwt(na: str, ban: int, kireru: int) -> str:
+def jwt(na: str, ban: int, kireru: int, kaisha: str = "") -> str:
     import base64
 
     def b(o: Any) -> str:
         return base64.urlsafe_b64encode(json.dumps(o).encode()).decode().rstrip("=")
     return ".".join([b({"alg": "none"}), b({"email": f"{na}@example.test", "exp": kireru, "ban": ban,
-                                            "https://api.openai.com/auth": {"chatgpt_account_id": na, "chatgpt_plan_type": "pro"}}), "x"])
+                                            "https://api.openai.com/auth": {"chatgpt_account_id": kaisha or na, "chatgpt_plan_type": "pro"}}), "x"])
 
 
 class Uke(BaseHTTPRequestHandler):

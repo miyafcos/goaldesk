@@ -30,7 +30,7 @@ IRU = re.compile(r"""
   | (?:agento|bunrui|claude_toi|cmd_yomi|dougu|fumi|fusekata|goaldesk_seki|haishin|hensei|ki_yomu|kidou|kinou_tsunagu|kishu|kitei|ko_hitokoto|ko_nagare|ko_yomu|kotoba|kura
       |mitodoke|moderu|mono_e|mycmux_yomu|naosu|naosu_ji|naosu_xl|noko|nyuuryoku|office|okuri|okuri_arau|okuri_erabu|okuri_ji|okuri_kiroku|okuri_kotoba|okuri_moto
       |seki_kagi|tanomi_ban|todokeru|tsuchi|tsunagari|ugoku_seki|yomu|yomu_hoka|zentei)\.py
-  | kinou/\w+\.py | kinou/bridge/\w+\.py | kinou/mycmux_kuchi/(?:mycmux_agent_cli\.py|_moto\.txt)
+  | kinou/\w+\.py | kinou/henji_prompt\.txt | kinou/bridge/\w+\.py | kinou/mycmux_kuchi/(?:mycmux_agent_cli\.py|_moto\.txt)
   | bot/bot_(?:kidou|sv)\.py | bot/ga/\w+\.(?:js|css|json) | bot/sv/\w+\.py
 """, re.X)
 # 開発で使う物。検査・調べもの・使い方のページを作るスクリプト・前の版の CSS
@@ -46,6 +46,7 @@ KAERU: list[tuple[str, str, str]] = [
     ("ki_yomu.py", r're:^FAIRU_KAWARI = \{.*?\}.*$', "FAIRU_KAWARI: dict[str, str] = {}                    # 木の中だけで通じる絵の名前 → ファイル"),
     ("gamen.js", r"re:\n   直したら [A-Z]:/\S+ で、過去の質問に当てて見る \*/", " */"),
     ("kinou/task_ai.py", r"re:(?<=kasanaru にその名前を書く): 窓口 bot .*$", ""),
+    ("kinou/henji.py", r're:^# .*返事 \d+ 通の方向.*\nKATAYORI = ".*"$', 'KATAYORI = ""                                       # 使う人の、返事の書き方の偏り。1 文で書くと、返信文の提案が寄る'),
 ]
 # 場所・アドレス・API キー。1 行ずつ当てる。例に使う名前 (example など) は通す
 DAME = [

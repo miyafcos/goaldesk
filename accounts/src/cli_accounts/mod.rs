@@ -275,7 +275,7 @@ fn match_live(mut live: CliLiveLogin, profiles: &[CliAccountProfile]) -> CliLive
     if let Some(key) = live.identity_key.as_deref() {
         live.matched_profile_id = profiles
             .iter()
-            .find(|profile| profile.provider == live.provider && profile.identity_key == key)
+            .find(|profile| profile.provider == live.provider && profile.identity_key == key && keep::same_mail(profile, &live))
             .map(|profile| profile.id.clone());
     }
     live
@@ -588,10 +588,11 @@ pub(super) fn save_captured_account(
         refresh_rejected_at: None,
         foreign_token_owner: None,
     };
+    keep::same_person(base, &id, &stored)?;
     keep::remember_replaced(base, &id, &stored);
     snapshot::save(base, &id, &stored).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
     registry::upsert_by_identity_key(&mut file, profile.clone());
-    registry::save(base, &file).map_err(|_| ERR_REGISTRY_SAVE_FAILED.to_string())?;
+    registry::save(base, &file).map_err(|_| keep::not_listed(base, &id))?;
     Ok(profile)
 }
 
@@ -674,6 +675,7 @@ fn switch_account_locked(
                 ClaudeLiveFiling::Claimed => {
                     if let Some(profile) = file.profiles.iter_mut()
                         .find(|profile| profile.provider == provider && profile.identity_key == identity) {
+                        keep::same_person(base, &profile.id, &current)?;
                         // A login renewed for the account in use waits in its saved copy for
                         // this switch; the live file still holds the one it replaces.
                         if !snapshot::saved_login_is_newer(base, profile, &current,

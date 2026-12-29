@@ -95,6 +95,7 @@ Section "GoalDesk"
   Rename "$INSTDIR\python" "$INSTDIR\mae\$2\python"
   Rename "$INSTDIR\server" "$INSTDIR\mae\$2\server"
   Rename "$INSTDIR\goaldesk-accounts.exe" "$INSTDIR\mae\$2\goaldesk-accounts.exe"
+  Delete "$INSTDIR\server\_ichiran.json" ; server を動かせなかったとき。これが残っていると、このあと途中で止まったときに、GoalDesk.exe が「入っている」と見て、書きかけの Python で止めようとする
   ClearErrors
   File "${AKAUNTO}"
   File /oname=LICENSE-accounts.txt "..\accounts\LICENSE"

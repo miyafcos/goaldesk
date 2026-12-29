@@ -24,6 +24,8 @@ pub(crate) const ERR_LIVE_LOGIN_UNSAVED: &str = "cli_account.error.live_login_un
 pub(crate) const ERR_LIVE_LOGIN_UNREGISTERED: &str = "cli_account.error.live_login_unregistered";
 /// アカウントの名前が無い (Codex の API キーなど)
 pub(crate) const ERR_LIVE_LOGIN_NAMELESS: &str = "cli_account.error.live_login_nameless";
+/// 一覧にあるアカウントと同じ会社の、別の人の物
+pub(crate) const ERR_SAME_WORKSPACE: &str = "cli_account.error.codex_same_workspace";
 
 // ---------- 切り替えの前: 使用中のログインを上書きしてよいか ----------
 
@@ -55,15 +57,43 @@ pub(super) fn has_login_to_file(
     }
 }
 
+/// Codex のアカウントの番号は、人ではなく会社 (ワークスペース) の物。番号が同じでも、メールアドレスが違えば別の人
+fn is_other_mail(saved: Option<&str>, now: Option<&str>) -> bool {
+    matches!((saved, now), (Some(saved), Some(now)) if !saved.eq_ignore_ascii_case(now))
+}
+
+/// 控えを new で書き換えてよいか。別の人の物なら断る。書き換えると、前の人のログインが無くなる
+pub(super) fn same_person(base: &Path, id: &str, new: &StoredSnapshot) -> Result<(), String> {
+    let (Ok(StoredSnapshot::Codex(saved)), StoredSnapshot::Codex(new)) = (snapshot::load(base, id), new) else { return Ok(()) };
+    let mail = |text: &str| codex::identity_from_text(text).email;
+    if is_other_mail(mail(&saved.auth_text).as_deref(), mail(&new.auth_text).as_deref()) {
+        return Err(ERR_SAME_WORKSPACE.to_string());
+    }
+    Ok(())
+}
+
+/// 番号の同じアカウント profile を、「使用中」と出してよいか
+pub(super) fn same_mail(profile: &CliAccountProfile, live: &CliLiveLogin) -> bool {
+    live.provider != CliProvider::Codex || !is_other_mail(profile.email.as_deref(), live.email.as_deref())
+}
+
 /// 使用中のログインが、まだ一覧に無いアカウントの物だった (ターミナルでログインしたばかり)。その場で一覧に入れて、番号を返す。入れられなければ、切り替えを断る
 pub(super) fn register_live(
     base: &Path, file: &mut registry::CliAccountsFile, live: CliLiveLogin, copy: StoredSnapshot, lookup: OwnerLookup,
 ) -> Result<String, String> {
     let profile = save_captured_account(base, copy, live, None, lookup, UnverifiedPolicy::Refuse)
-        .map_err(|_| ERR_LIVE_LOGIN_UNREGISTERED.to_string())?;
+        .map_err(|error| if [ERR_REGISTRY_SAVE_FAILED, ERR_SAME_WORKSPACE].contains(&error.as_str()) { error } else { ERR_LIVE_LOGIN_UNREGISTERED.to_string() })?;
     let id = profile.id.clone();
     registry::upsert_by_identity_key(file, profile);
     Ok(id)
+}
+
+/// 登録簿を書けなかった。いま作った控えは、一覧に無くて使う手段が無いので消す。一覧にあるアカウントの控えは残す
+pub(super) fn not_listed(base: &Path, id: &str) -> String {
+    if registry::load(base).is_ok_and(|file| file.profiles.iter().all(|profile| profile.id != id)) {
+        let _ = snapshot::remove(base, id);
+    }
+    ERR_REGISTRY_SAVE_FAILED.to_string()
 }
 
 /// 持ち主の控えに入れられなかった Claude のログインを、上書きしてよいか。よければ、画面に出す知らせを返す。
@@ -107,11 +137,16 @@ fn all_kept(base: &Path) -> Option<impl Iterator<Item = Result<StoredSnapshot, S
     Some(files.flatten().filter_map(|file| Some(file.path().file_stem()?.to_str()?.to_owned())).map(|id| snapshot::load(base, &id)))
 }
 
-/// 上書きしても失わないログインか。同じ物が控えにあるか、画面でログインし直したときに、そのアカウントの新しい物に置き換えてある
+/// 上書きしても失わないログインか。一覧にあるアカウントの控えに同じ物があるか、画面でログインし直したときに、そのアカウントの新しい物に置き換えてある。
+/// 一覧に無い控えは、画面から使う手段が無いので数えない
 fn is_spare(base: &Path, token: &str) -> bool {
-    let kept = |saved| matches!(saved, Ok(StoredSnapshot::Claude(saved)) if claude_token(&saved.credentials_text).as_deref() == Some(token));
-    all_kept(base).is_some_and(|mut all| all.any(kept)) || replaced_logins(base).1.iter()
-        .any(|(id, old)| old.iter().any(|old| old.token == fingerprint(token)) && snapshot::load(base, id).is_ok())
+    let Ok(file) = registry::load(base) else { return false };
+    let replaced = replaced_logins(base).1;
+    file.profiles.iter().any(|profile| match snapshot::load(base, &profile.id) {
+        Ok(StoredSnapshot::Claude(saved)) => claude_token(&saved.credentials_text).as_deref() == Some(token)
+            || replaced.get(&profile.id).is_some_and(|old| old.iter().any(|old| old.token == fingerprint(token))),
+        _ => false,
+    })
 }
 
 // ---------- 画面でログインし直したとき ----------
@@ -188,7 +223,7 @@ fn holds_secret(copy: &StoredSnapshot) -> bool {
     serde_json::from_str(text).is_ok_and(|value| search(&value))
 }
 
-/// 画面でログインし直した物が、控えで待っているか。使用中のログインが使えそうに見えても、新しい方に替える
+/// 画面でログインし直した物が、控えで待っているか。使用中のログインが使えそうに見えても、新しい方に替える。別の人の物なら、切り替えの中で断る
 pub(super) fn renewal_is_waiting(
     base: &Path, target: &CliAccountProfile, claude_paths: &claude::ClaudePaths, codex_paths: &codex::CodexPaths, grok_paths: &grok::GrokPaths,
 ) -> bool {
@@ -197,7 +232,7 @@ pub(super) fn renewal_is_waiting(
         None => claude::capture(claude_paths).ok().map(|(copy, _)| StoredSnapshot::Claude(copy)),
     };
     let files = paths_for(target.provider, claude_paths, codex_paths, Some(grok_paths));
-    live.is_some_and(|live| snapshot::saved_login_is_newer(base, target, &live, &files))
+    live.is_some_and(|live| same_person(base, &target.id, &live).is_err() || snapshot::saved_login_is_newer(base, target, &live, &files))
 }
 
 /// Mac の Claude のログインは Keychain にあり、ファイルの控えに入らない。同じフォルダに、同じ名前で置く
