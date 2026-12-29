@@ -111,7 +111,7 @@ def tooshi(d: Dai) -> None:
     miru("記録が増えない間も、圧縮中だと分かる", j and j[0] == "a", (j, ima().get(asu)))
     tanomu("/api/tojiru", s=asu)
     matsu(lambda: asu not in ima(), 15)
-    mae = {p.pid for p in ugoku(d.ne) if "claude" in p.name()}
+    mae = {p.pid for p in ugoku(d.ne) if "claude" in p.na}
     d.kidou("--tomeru")
     d.hajimeru()
     z3 = matsu(lambda: (y := ima()).get(ko) and any(g.get("se") == ko for g in y.get(oya, {}).get("ag") or []) and y, 30)
@@ -120,7 +120,7 @@ def tooshi(d: Dai) -> None:
     c2, r2 = yaru(d, oya, f"close {ko} --force")
     miru("質問が開いたままの物は、--force が無ければ閉じない", c == 1 and c2 == 0 and matsu(lambda: ko not in ima(), 15), (c, r, c2, r2))
     r = tanomu("/api/tojiru", s=oya)
-    miru("画面から閉じると、プロセスも終わる", r["ok"] and matsu(lambda: not [p for p in ugoku(d.ne) if "claude" in p.name()], 15), (r, [p.cmdline() for p in ugoku(d.ne)]))
+    miru("画面から閉じると、プロセスも終わる", r["ok"] and matsu(lambda: not [p for p in ugoku(d.ne) if "claude" in p.na], 15), (r, [p.cmd for p in ugoku(d.ne)]))
 
 
 def main() -> int:

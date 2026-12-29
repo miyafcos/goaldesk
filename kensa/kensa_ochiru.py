@@ -14,7 +14,7 @@ from kensa_dai import Dai, dai, ima, matsu, miru, owari, rep, tanomu, ugoku
 
 
 def claude(d: Dai) -> list[str]:
-    return [p.name() for p in ugoku(d.ne) if "claude" in p.name().lower()]
+    return [p.na for p in ugoku(d.ne) if "claude" in p.na]
 
 
 def tooshi(d: Dai) -> None:
@@ -23,8 +23,8 @@ def tooshi(d: Dai) -> None:
     mae = {i: ima()[i] for i in (hima, sagyou, toi)}
     for p in ugoku(d.ne, shita=True):
         with contextlib.suppress(psutil.Error):
-            p.kill()
-    miru("サーバーも Claude も、全部止まった", matsu(lambda: not ugoku(d.ne), 20), [p.cmdline() for p in ugoku(d.ne)])
+            p.p.kill()
+    miru("サーバーも Claude も、全部止まった", matsu(lambda: not ugoku(d.ne), 20), [p.cmd for p in ugoku(d.ne)])
 
     d.hajimeru()
     z = matsu(lambda: (y := ima()).keys() >= mae.keys() and y[sagyou].get("st") == "kire" and y, 40) or ima()

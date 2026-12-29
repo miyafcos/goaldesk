@@ -2,7 +2,7 @@
 
     python -X utf8 kensa/kensa_app_win.py [--mado] [--nokosu]
 
-先に、ふつうのビルド (scripts/win.py) と、アカウントの部品の検査用ビルド (accounts/README.md) を済ませておく。インストーラーを作るのに 2 分ほどかかる。
+先に、ふつうのビルド (scripts/win.py) と、アカウントの部品の検査用ビルド (accounts/README.md) を済ませておく。インストーラーを作るのに 2 分ほどかかる (PC が混んでいると 10 分を超える)。
 本物の置き場・スタートメニュー・ブラウザの設定・本番のポート・本物のホームフォルダは使わない。使うレジストリは HKCU/Software/GoalDesk_kensa だけで、終わりに消す。
 --mado   ウィンドウも開いて確かめる (見えない別のデスクトップに出す。メモリを 0.4 GB ほど使う)
 """
@@ -134,7 +134,7 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
 
     (kumu / "pc.html").write_text((kumu / "pc.html").read_text(encoding="utf-8") + "\n<!-- kensa-han-a1 -->\n", encoding="utf-8", newline="\n")
     (kumu / "_ichiran.json").write_text(json.dumps({**k, "han": "a1"}), encoding="utf-8")
-    r = subprocess.run([sys.executable, "-X", "utf8", str(R / "scripts/win.py"), "--ima", "--kensa", str(ne / "ireru"), str(kumu)], capture_output=True, encoding="utf-8", timeout=900)
+    r = subprocess.run([sys.executable, "-X", "utf8", str(R / "scripts/win.py"), "--ima", "--kensa", str(ne / "ireru"), str(kumu)], capture_output=True, encoding="utf-8", timeout=2400)      # 混んだ PC では 11 分かかった
     if r.returncode:
         return miru("検査用のインストーラーができる", False, r.stdout[-800:] + r.stderr[-1500:])
     print(f"{time.monotonic() - t:.0f} 秒", r.stdout.strip(), flush=True)
@@ -144,15 +144,15 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
 
     c = ura()
     miru("アプリが、入れてあるサーバーを起動する", c == 0 and han() == "a1", (c, han(), kidou_log()))
-    l = [p for p in ugoku(ne) if p.name().startswith("python")]
-    miru("動いている Python は、全部アプリに入れてある物", l and all(Path(p.exe()).resolve() == (oki / "python/python.exe").resolve() for p in l), [p.exe() for p in l])
+    l = [p for p in ugoku(ne) if p.na.startswith("python")]
+    miru("動いている Python は、全部アプリに入れてある物", l and all(Path(p.exe).resolve() == (oki / "python/python.exe").resolve() for p in l), [p.exe for p in l])
     s, b = ko("/api/hajime")
     miru("画面のデータが返る", s == 200 and not json.loads(b).get("kaiwa"), (s, b[:300]))
     bl = server / f"bot/data/log_{BOT}.txt"
     miru("bot のサーバーも起動する", matsu(lambda: bl.is_file() and "http://" in bl.read_text(encoding="utf-8", errors="replace"), 40))
     ko("/api/settei/waku?kiku=hiraita")          # 設定の画面を開いたとき
     w = matsu(lambda: (r := json.loads(ko("/api/settei/waku")[1] or b"{}")).get("mycmux") == 2 and r, 30)
-    miru("アプリに入れてあるアカウントの部品につながる", w and any(Path(p.exe()).name == "goaldesk-accounts.exe" for p in ugoku(oki)), ko("/api/settei/waku")[1][:500])
+    miru("アプリに入れてあるアカウントの部品につながる", w and any(Path(p.exe).name == "goaldesk-accounts.exe" for p in ugoku(oki)), ko("/api/settei/waku")[1][:500])
     miru("部品の置き場は、GoalDesk の置き場", (deta / "accounts.lock").is_file(), [p.name for p in deta.iterdir()])
     log = (server / f"data/log_{PORT}.txt").read_text(encoding="utf-8", errors="replace")
     miru("サーバーの記録に、エラーが無い", not ERAA.search(log), log[-2500:])
@@ -202,7 +202,7 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     mado(exe, env, mou_ichido) if "--mado" in sys.argv else mou_ichido()
     miru("動いている部品と Python は、そのまま動き、新しい物が置かれる", all(p.poll() is None for p in l2) and ban(oki / "goaldesk-accounts.exe") != b1 and (oki / "python/python.exe").is_file() and (oki / "server/kidou.py").is_file() and (oki / "mae").is_dir(), ([p.poll() for p in l2], [p.name for p in oki.iterdir()]))
     owaru(l2)
-    miru("インストールのあと、サーバーは止まっている", ko("/ping")[0] == 0 and matsu(lambda: not ugoku(oki), 70), [p.cmdline() for p in ugoku(oki)])
+    miru("インストールのあと、サーバーは止まっている", ko("/ping")[0] == 0 and matsu(lambda: not ugoku(oki), 70), [p.cmd for p in ugoku(oki)])
     c = ura()
     miru("入れ直したあとも起動し、データも残る", c == 0 and han() == "a1" and (server / "data/kensa_no_deta.txt").is_file() and (server / "icon-180.png").is_file(), (c, han()))
     print(f"{time.monotonic() - t:.0f} 秒 入れ直した", flush=True)
@@ -211,7 +211,7 @@ def tooshi(ne: Path, env: dict[str, str]) -> None:
     c = subprocess.run([str(oki / "uninstall.exe"), "/S"], env=env, timeout=120).returncode
     miru("アンインストールすると、アプリと登録が消える", matsu(lambda: not oki.exists(), 90) and not (ne / "ireru/GoalDesk.lnk").exists() and not yomu_rj(r"Classes\goaldesk", "URL Protocol") and not yomu_rj(r"Microsoft\Windows\CurrentVersion\Uninstall\GoalDesk", "DisplayName"), (c, [p.name for p in oki.glob("*")] if oki.exists() else ""))
     miru("アンインストールしても、データは残る", (server / "data/kensa_no_deta.txt").is_file())
-    miru("アンインストールのあと、動いている物が無い", matsu(lambda: not ugoku(ne), 30), [p.cmdline() for p in ugoku(ne)])
+    miru("アンインストールのあと、動いている物が無い", matsu(lambda: not ugoku(ne), 30), [p.cmd for p in ugoku(ne)])
     miru("この PC の本物の置き場には、何もできていない", mae_honmono == honmono(), mae_honmono)
 
 

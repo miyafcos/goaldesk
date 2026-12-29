@@ -64,40 +64,51 @@ def oru(w: str, hiro: int) -> list[str]:
     return r
 
 
+def konsooru(byou: float | None) -> str | None:
+    """Windows のコンソールに届いている打鍵の字を、まとめて受け取る。矢印などの、字の無いキーは捨てる。byou 秒のうちに何も届かなければ None"""
+    import ctypes as C
+    from ctypes import wintypes as W
+
+    class Kiroku(C.Structure):                   # INPUT_RECORD。打鍵 (ru が 1) のとき
+        _fields_ = [("ru", W.WORD), ("osu", W.BOOL), ("kai", W.WORD), ("vk", W.WORD), ("sc", W.WORD), ("ji", W.WCHAR), ("st", W.DWORD)]
+    k = C.WinDLL("kernel32")
+    k.GetStdHandle.restype = W.HANDLE
+    h = W.HANDLE(k.GetStdHandle(-10))
+    if k.WaitForSingleObject(h, 0xFFFFFFFF if byou is None else round(byou * 1000)):
+        return None
+    l, n = (Kiroku * 1024)(), W.DWORD()
+    k.ReadConsoleInputW(h, l, 1024, C.byref(n))
+    return "".join(x.ji for x in l[:n.value] if x.ru == 1 and x.osu and x.ji != "\0")
+
+
 class Kagi:
-    """打たれた字を 1 つずつ読む。長い文の区切りに入る Delete (「\\x1b[3~」) のようなキーの合図は、本物と同じに、字として扱わない"""
+    """打たれた字を 1 つずつ渡す。長い文の区切りに入る Delete (「\\x1b[3~」) のようなキーの合図は、本物と同じに、字として扱わない"""
 
     def __init__(self) -> None:
         self.l, self.d = deque[str](), codecs.getincrementaldecoder("utf-8")()
 
+    def uketoru(self, byou: float | None) -> bool:
+        """届いている分を、まとめて受け取る (本物と同じ)。byou 秒のうちに何も届かなければ False"""
+        if WIN:
+            w = konsooru(byou)
+        else:
+            w = self.d.decode(os.read(0, 65536)) if byou is None or select.select([0], [], [], byou)[0] else None
+        self.l.extend(w or "")
+        return w is not None
+
     def tsugi(self, byou: float | None = None) -> str:
         """次の 1 字。byou 秒のうちに来なければ空"""
-        if WIN:
-            import msvcrt
-            t = time.time()
-            while byou is not None and not msvcrt.kbhit():
-                if time.time() - t > byou:
-                    return ""
-                time.sleep(.005)
-            return msvcrt.getwch()
         while not self.l:
-            if byou is not None and not select.select([0], [], [], byou)[0]:
+            if not self.uketoru(byou):
                 return ""
-            self.l.extend(self.d.decode(os.read(0, 65536)))
         return self.l.popleft()
 
     def aru(self) -> bool:
-        """もう届いていて、まだ読んでいない字があるか"""
-        if WIN:
-            import msvcrt
-            return bool(msvcrt.kbhit())
-        return bool(self.l or select.select([0], [], [], 0)[0])
+        """もう届いていて、まだ渡していない字があるか"""
+        return bool(self.l) or self.uketoru(0) and bool(self.l)
 
     def __call__(self) -> str:
         c = self.tsugi()
-        if WIN and c in "\x00\xe0":              # 矢印などは、2 字で来る
-            self.tsugi()
-            return ""
         if c != "\x1b" or (c := self.tsugi(.05)) != "[":
             return c
         while (c := self.tsugi(.05)) and not "@" <= c <= "~":
@@ -217,7 +228,7 @@ class Claude:
             threading.Thread(target=self.oya, daemon=True).start()
         if w:
             self.machi.put(w)
-        kagi = Kagi()
+        kagi, kaita = Kagi(), 0.0
         while True:
             c = kagi()
             with self.jou:
@@ -233,8 +244,9 @@ class Claude:
                     self.ran = self.ran[:-1]
                 elif c == "\n" or c >= " ":
                     self.ran += c
-            if not kagi.aru():                   # 本物と同じに、続けて届いた字はまとめて描く。1 字ごとに描くと、混んだ Windows で 40 行の文に 100 秒を超えてかかった (12/30)
+            if not kagi.aru() or time.monotonic() - kaita > .1:      # 本物と同じに、続けて届く字は 0.1 秒ごとにまとめて描く。1 字ごとに描くと、混んだ Windows で 40 行の文に 100 秒かかる。終わりにだけ描くと、画面が動かず、送る側がやめる
                 self.egaku()
+                kaita = time.monotonic()
 
 
 def main() -> None:

@@ -68,7 +68,7 @@ def tooshi(d: Dai) -> None:
     r = tanomu("/api/hikkoshi", k="hoka")
     miru("ほかのターミナルから移し始める", r["ok"] and "1 件" in r["w"], r)
     miru("移すと、休んでいるセッションとして残る", matsu(lambda: utsutta(i), 40), (ima().get(i), zenbu().get("hiki"), d.log()[-1200:]))
-    miru("元のプロセスは終わり、ターミナルは残る", matsu(lambda: not psutil.pid_exists(pid), 15) and matsu(f.is_file, 5) and any(p.name().lower().startswith(NA.lower()) for p in ugoku(d.ne)), (psutil.pid_exists(pid), f.exists()))
+    miru("元のプロセスは終わり、ターミナルは残る", matsu(lambda: not psutil.pid_exists(pid), 15) and matsu(f.is_file, 5) and any(p.na.startswith(NA.lower()) for p in ugoku(d.ne)), (psutil.pid_exists(pid), f.exists()))
     if WIN:                                      # Mac では SIGTERM を送る。本物の Claude は、それを受けて片付ける
         miru("自分で片付けて終わっている", not (d.ie / f".claude/sessions/{pid}.json").exists(), f.read_text(encoding="utf-8") if f.is_file() else "")
     n = len(rep(i))
